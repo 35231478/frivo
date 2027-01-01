@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import type { MemoriaDoPedido } from "@/lib/ia/base";
 
 /**
  * Frivo IA, Fase 5: a ASSINATURA da proposta que o chat prepara (nova OS, agendamento, cobrança). O modelo só escolhe
@@ -38,6 +39,8 @@ export interface ConteudoProposta {
   expira: number;
   /** O Desfazer do que já foi confirmado (app/api/ia/acoes/desfazer): os passos que voltam atrás. Só o servidor sela */
   volta?: unknown;
+  /** Memória da empresa: as regras usadas e o que o cartão sugeriu, para comparar com o confirmado. Só o servidor sela */
+  memoria?: MemoriaDoPedido;
   /** Uma proposta só grava uma vez: a referência vai para o registro (ia_uso) */
   ref: string;
 }

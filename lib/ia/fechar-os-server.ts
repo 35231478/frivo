@@ -50,6 +50,8 @@ import { noTermoDaTela } from "@/lib/ia/termos-da-tela";
 import { acharCliente, nivelBloqueia, selar, type ResultadoAcao } from "@/lib/ia/ferramentas-acoes";
 import { prepararBoleto, prepararNota } from "@/lib/ia/ferramentas-cobranca";
 import { normalizarFala } from "@/lib/ia/entender";
+import { vencimentoDaRegra } from "@/lib/ia/memoria";
+import { anotarNome, comMemoriaDoPedido, naoResolveu, naoUsou, padraoAprendido, regraDoNome, sugeriu } from "@/lib/ia/memoria-uso";
 import { condicaoDaFala } from "@/lib/ia/condicao-da-fala";
 import { falaPede } from "@/lib/ia/falhas";
 import { lancadosNoApp } from "@/lib/os/material-lancado-app";
@@ -194,13 +196,22 @@ async function acharMateriais(i: EntradaFechar, os: { id: string; clienteId: str
     else m.falta.push(`${nome}: já lançado pelo app (${texto}). Corrija na tela da OS.`);
     return true;
   };
-  let catalogo: { id: string; nome: string; unidade: string; controlaEstoque: boolean; saldo: Prisma.Decimal }[] | null = null;
+  const lerCatalogo = () => prisma.produto.findMany({ where: { empresaId: ctx.empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true, unidade: true, controlaEstoque: true, saldo: true } });
+  let catalogo: Awaited<ReturnType<typeof lerCatalogo>> | null = null;
+  const semCadastro: string[] = [];
   for (const dito of i.materiais ?? []) {
     const chave = `m${m.linhas.length + 1}`;
     const nome = t(dito.nome, 60)!;
     const quantidadeEm = (unidade: string) => (dito.quantidade === undefined ? null : naUnidadeDoCadastro(dito.quantidade, dito.unidade, unidade));
     const emOutra = (unidade: string) => (dito.quantidade !== undefined && quantidadeEm(unidade) === null ? `Dito: ${formatarQtd(dito.quantidade)} ${t(dito.unidade, 20)}. O cadastro é em ${siglaNaTela(unidade)}. ` : "");
-    const naOs = porNome(dito.nome, daOs, (x) => x.descricao);
+    // Memória da empresa: o outro nome do produto. O nome igual ao do cadastro ganha
+    const regra = await regraDoNome(ctx.empresaId, "produto", dito.nome);
+    if (regra) catalogo ??= await lerCatalogo();
+    const mesmoNome = (n: string) => termoDoMaterial(n) === termoDoMaterial(dito.nome);
+    const aprendido = regra && ![...catalogo!.map((p) => p.nome), ...daOs.map((x) => x.descricao)].some(mesmoNome) ? catalogo!.find((p) => p.id === regra.valor) : undefined;
+    if (regra && aprendido) anotarNome(ctx.memoria, "produto", regra, aprendido.nome);
+    const naOs = aprendido ? daOs.filter((x) => x.produtoId === aprendido.id) : porNome(dito.nome, daOs, (x) => x.descricao);
+    if (naOs.length > 1) naoResolveu(ctx, "produto", dito.nome, naOs.flatMap((x) => x.produtoId ?? []));
     if (naOs.length > 1) return { escolher: `material para "${nome}"`, opcoes: naOs.slice(0, MAX_OPCOES).map((x) => x.descricao) };
     if (naOs.length === 1) {
       const x = naOs[0], quantidade = quantidadeEm(x.unidade), consumida = Number(x.quantidadeConsumida), un = siglaNaTela(x.unidade);
@@ -212,12 +223,14 @@ async function acharMateriais(i: EntradaFechar, os: { id: string; clienteId: str
       }
       if (jaNoApp(x.descricao, x.produtoId, x.unidade, quantidade)) continue;
       m.linhas.push({ chave, nome: x.descricao, unidade: un, quantidade, detalhe: `${emOutra(x.unidade)}Já está na OS: ${formatarQtd(Number(x.quantidade))} ${un} ${Number(x.quantidade) === 1 ? "previsto" : "previstos"}` });
+      sugeriu(ctx, { tipo: "produto", dito: dito.nome, valor: x.produtoId });
       m.selados.push({ chave, produtoId: x.produtoId, osMaterialId: x.id, nome: x.descricao, unidade: un, consumido: consumida, preco: 0 });
       continue;
     }
-    catalogo ??= await prisma.produto.findMany({ where: { empresaId: ctx.empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true, unidade: true, controlaEstoque: true, saldo: true } });
-    const achados = porNome(dito.nome, catalogo, (p) => p.nome);
-    if (!achados.length) { m.falta.push(`Nenhum produto com "${nome}" no cadastro.`); continue; }
+    catalogo ??= await lerCatalogo();
+    const achados = aprendido ? [aprendido] : porNome(dito.nome, catalogo, (p) => p.nome);
+    if (!achados.length) { semCadastro.push(dito.nome); m.falta.push(`Nenhum produto com "${nome}" no cadastro.`); continue; }
+    if (achados.length > 1) naoResolveu(ctx, "produto", dito.nome, achados.slice(0, MAX_OPCOES).map((p) => p.id));
     if (achados.length > 1) return { escolher: `material para "${nome}"`, opcoes: achados.slice(0, MAX_OPCOES).map((p) => p.nome) };
     const p = achados[0], un = siglaNaTela(p.unidade);
     if (m.selados.some((s) => s.produtoId === p.id)) { m.falta.push(`${p.nome}: dito mais de uma vez.`); continue; }
@@ -238,8 +251,11 @@ async function acharMateriais(i: EntradaFechar, os: { id: string; clienteId: str
       detalhe: [emOutra(p.unidade).trim(), verValor ? (preco > 0 ? `Entra na OS a ${formatarMoeda(preco)} por ${un}.` : "Entra na OS sem preço de venda.") : "Entra na OS.", p.controlaEstoque ? `Estoque: ${formatarQtd(Number(p.saldo))} ${un}` : ""].filter(Boolean).join(" "),
       ...(verValor && { valorUnitario: preco }),
     });
+    sugeriu(ctx, { tipo: "produto", dito: dito.nome, valor: p.id });
     m.selados.push({ chave, produtoId: p.id, osMaterialId: null, nome: p.nome, unidade: un, consumido: 0, preco });
   }
+  // Depois dos outros: o que já foi achado neste pedido não é a resposta para o nome que falta
+  for (const nome of semCadastro) naoResolveu(ctx, "produto", nome);
   return m;
 }
 
@@ -264,7 +280,8 @@ const falta = (textos: string[], resolver?: PassoDoFechamento["resolver"], linha
 const pronto = (linhas: string[], precisa: PassoFechar[] = []): Montado => ({ situacao: "pronto", linhas, falta: [], precisa });
 const feito = (linhas: string[]): Montado => ({ situacao: "feito", linhas, falta: [], precisa: [] });
 
-export async function prepararFechamento(i: EntradaFechar, ctx: ContextoIA): Promise<ResultadoAcao> {
+export async function prepararFechamento(i: EntradaFechar, sessao: ContextoIA): Promise<ResultadoAcao> {
+  const ctx = comMemoriaDoPedido(sessao, "preparar_fechamento_os");
   const achada = await acharOsDoFechamento(i, ctx);
   if (!("os" in achada)) return achada;
   const { os } = achada;
@@ -371,14 +388,25 @@ export async function prepararFechamento(i: EntradaFechar, ctx: ContextoIA): Pro
       if (podeCtx(ctx, "financeiro", "contasReceber")) {
         const soProdutos = !adicionais.length && [...itens, ...m.selados.filter((x) => !x.osMaterialId).map(() => ({ tipo: "PRODUTO" }))].every((x) => x.tipo === "PRODUTO");
         cobranca = await classificacaoSugerida(empresaId, os.id, { soProdutos, hoje });
+        // Sem forma dita nem no orçamento de origem: a que a empresa aprendeu para o cliente
+        if (cobranca.formaPagamento === null && dito.forma === undefined && !pedidos.has("boleto")) {
+          cobranca.formaPagamento = await padraoAprendido(ctx, "forma_pagamento", d.clienteId);
+          sugeriu(ctx, { tipo: "forma_pagamento", clienteId: d.clienteId, valor: cobranca.formaPagamento });
+        }
         // "Manda o boleto": a forma foi dita
         if (pedidos.has("boleto")) cobranca.formaPagamento = "BOLETO";
         if (dito.forma !== undefined) cobranca.formaPagamento = dito.forma;
       } else if (dito.forma) avisos.push("A forma de pagamento dita depende da permissão de Contas a receber.");
       avisos.push(...dito.avisos);
       const p = partesBR(agora);
-      vencimento = vencimentoDito ?? (dito.comecaHoje ? hoje : undefined) ?? chaveDiaCivil(vencimentoAvulso(d.cliente.diaFaturamento, { ano: p.ano, mes0: p.mes, dia: p.dia }));
+      const vencimentoNaFrase = vencimentoDito ?? (dito.comecaHoje ? hoje : undefined);
+      // O dia 1 é o de fábrica do cadastro, não uma escolha (vencimentoAvulso)
+      const regra = vencimentoNaFrase ? null : await padraoAprendido(ctx, "vencimento", d.clienteId, { soDoCliente: (d.cliente.diaFaturamento ?? 1) > 1 });
+      vencimento = vencimentoNaFrase ?? (regra && vencimentoDaRegra(regra, hoje)) ?? chaveDiaCivil(vencimentoAvulso(d.cliente.diaFaturamento, { ano: p.ano, mes0: p.mes, dia: p.dia }));
     }
+    if (vencimento && !vencimentoDito && !dito.comecaHoje) sugeriu(ctx, { tipo: "vencimento", clienteId: d.clienteId, valor: vencimento });
+    // Sem fatura neste cartão, a regra dela não foi usada
+    if (faltas.length) { naoUsou(ctx, "vencimento"); naoUsou(ctx, "forma_pagamento"); }
     passos.faturar = faltas.length ? falta(faltas, resolver, linhas, ["concluir"]) : pronto(linhas, ["concluir"]);
     if (avisos.length) passos.faturar.avisos = avisos;
   }

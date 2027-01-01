@@ -265,7 +265,7 @@ const entradaRenovar = z.object({ cliente: textoCurto(120).optional(), contrato:
 
 async function prepararRenovacao(i: z.infer<typeof entradaRenovar>, ctx: ContextoIA): Promise<Resultado> {
   if (!i.cliente && !i.contrato) return { faltando: "o cliente ou o número do contrato" };
-  const clientes = i.cliente ? await acharClientesIA(i.cliente, ctx.empresaId) : [];
+  const clientes = i.cliente ? await acharClientesIA(i.cliente, ctx.empresaId, { memoria: ctx.memoria }) : [];
   if (i.cliente && !clientes.length) return { erro: `Nenhum cliente encontrado com "${t(i.cliente, 60)}".` };
   const achados = await prisma.contrato.findMany({
     where: {
