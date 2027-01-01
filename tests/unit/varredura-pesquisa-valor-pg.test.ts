@@ -51,7 +51,7 @@ describe.skipIf(!URL_PG || !chegou)("varredura: pesquisa pelo valor", () => {
     for (const texto of ["3.217,45", "3217,45", "R$ 3.217,45"]) expect(await acha(true, texto)).toEqual({ ids: ["luz"], folha: null });
     expect(await acha(true, "2100")).toEqual({ ids: [], folha: null });
     entrar(sessao, "a", "financeiro", { financeiro: { folha: false } });
-    const r = await exportado("contas-pagar/exportar", { fornecedor: "3.217,45" });
+    const r = await exportado("contas-pagar/exportar", { ...FAIXA, fornecedor: "3.217,45" });
     expect(r.status).toBe(200);
     expect(r.texto).toContain("Conta de luz");
     expect(r.texto).not.toMatch(/Salário|Pessoa Um|Pessoa Dois/);
@@ -78,7 +78,7 @@ describe.skipIf(!URL_PG || !chegou)("varredura: pesquisa pelo valor", () => {
     expect(await banco.prisma.contaPagar.count({ where: (await filtroListaPagar(B, { fornecedor: "3.217,45" }, DIA)).where })).toBe(0);
     expect((await extratoDaEmpresa(B, { ...FAIXA, q: "777,77" }, DIA)).visiveis).toEqual([]);
     entrar(sessao, "b", "administrador");
-    for (const [rota, busca] of [["contas-pagar/exportar", { fornecedor: "3.217,45" }], ["contas-receber/exportar", { q: "777,77" }], ["financeiro/extrato/exportar", { ...FAIXA, q: "777,77" }]] as const) {
+    for (const [rota, busca] of [["contas-pagar/exportar", { ...FAIXA, fornecedor: "3.217,45" }], ["contas-receber/exportar", { ...FAIXA, q: "777,77" }], ["financeiro/extrato/exportar", { ...FAIXA, q: "777,77" }]] as const) {
       const r = await exportado(rota, busca as Record<string, string>);
       expect([rota, /CANARIO_A|Conta de luz|Serviço da A|Salário/.test(r.texto)]).toEqual([rota, false]);
     }
