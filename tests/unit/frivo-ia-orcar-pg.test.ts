@@ -114,6 +114,31 @@ describe.skipIf(!URL_PG)("Frivo IA: orçamento pela conversa (PostgreSQL real)",
     expect(await prisma.orcamento.count({ where: { empresaId: "e1" } })).toBe(0);
   });
 
+  it("sem preço em lugar nenhum: o sugerido da formação de preço, e o que falta quando a conta não fecha", async () => {
+    const cassete = async (ctx = ctxDe("dono")) => { const r = await pedir("orçamento pra escola horizonte de 2 higienizações de cassete", { cliente: "escola horizonte", itens: [{ descricao: "higienização de cassete", quantidade: 2 }] }, ctx); return { ...r, i: r.p!.orcar!.itens[0] }; };
+    expect((await cassete()).i).toMatchObject({ preco: null, origem: "SEM", faltas: ["Tempo previsto", "Custo da hora por pessoa", "Custo por visita ou por km", "Margem padrão"] });
+    // 2 h × 2 pessoas × R$ 40 + 0,5 un × R$ 30 + 1 visita × R$ 25 = R$ 200; margem de 40% e impostos de 10%: R$ 400
+    await prisma.servico.update({ where: { id: "sk" }, data: { horasPrevistas: 2, equipePessoas: 2 } });
+    await prisma.servicoMaterial.create({ data: { servicoId: "sk", produtoId: "psup", quantidade: 0.5, comportamento: "INCLUSO_NO_SERVICO" } });
+    await prisma.orcamentoPrecoCusto.create({ data: { empresaId: "e1", margemPct: 40, impostosPct: 10, custoHora: 40, custoVisita: 25 } });
+    expect((await cassete()).i).toMatchObject({ preco: null, origem: "SEM", faltas: ["Custo de Suporte para condensadora"] });
+    await prisma.produto.update({ where: { id: "psup" }, data: { custoInformado: 30 } });
+    const { formarPreco } = await import("@/lib/servicos/formacao-preco");
+    const daTela = formarPreco({ horas: 2, pessoas: 2, visitas: null, materiais: [{ produtoId: "psup", nome: "Suporte", unidade: "un", quantidade: 0.5, comportamento: "INCLUSO_NO_SERVICO", origem: { tipo: "solto" }, inativo: false }], custos: new Map([["psup", 30]]), config: { margemPct: 40, impostosPct: 10, custoKm: null, custoVisita: 25, custoHora: 40, kmVisita: null }, custoHora: 40 });
+    const r = await cassete();
+    expect([r.i.preco, r.i.origem, r.i.faltas, daTela.preco]).toEqual([400, "SUGERIDO", undefined, 400]);
+    expect(r.p!.linhas.map(limpa)).toContain("Higienização de cassete: 2 x R$ 400,00");
+    // Quem não vê custo de compra não recebe o sugerido nem o que falta
+    const semCusto = (await cassete({ ...ctxDe("gestor"), permissoes: { orcamentos: { visualizar: true, criar: true } } })).i;
+    expect([semCusto.preco, semCusto.origem, semCusto.faltas]).toEqual([null, "SEM", undefined]);
+    // O preço do cadastro e o de orçamento anterior valem antes; confirmar não muda o cadastro
+    const c = await confirmar(r.p!.token, montarEdicaoOrcar(r.p!.orcar!)!);
+    expect(c.status, c.texto).toBe(200);
+    expect([Number((await novo()).servicos[0].valorUnitario), (await prisma.servico.findUnique({ where: { id: "sk" } })).valorPadrao]).toEqual([400, null]);
+    await prisma.servico.update({ where: { id: "sk" }, data: { valorPadrao: 350 } });
+    expect((await cassete()).i).toMatchObject({ preco: 350, origem: "CADASTRO" });
+  });
+
   /** Um orçamento que já existe, com itens [servicoId ou texto, preço] */
   async function anterior(id: string, clienteId: string, dia: string, itens: [string, number][], x: Record<string, unknown> = {}, linha: Record<string, unknown> = {}) {
     const quando = new Date(`${dia}T15:00:00Z`);

@@ -11,32 +11,36 @@ import { prepararServicosComMateriais, regraDeCobranca, type CobrancaMateriais, 
 import { formatarMoeda } from "@/lib/utils";
 
 /** De onde veio o preço do item */
-export const ORIGENS_PRECO = ["DITO", "TABELA", "ORCAMENTO", "CADASTRO", "DIGITADO", "SEM"] as const;
+export const ORIGENS_PRECO = ["DITO", "TABELA", "ORCAMENTO", "CADASTRO", "SUGERIDO", "DIGITADO", "SEM"] as const;
 export type OrigemPreco = (typeof ORIGENS_PRECO)[number];
 const TEXTO_ORIGEM: Record<Exclude<OrigemPreco, "SEM">, string> = {
   DITO: "Preço dito na conversa",
   TABELA: "Preço da tabela do cliente",
   ORCAMENTO: "Preço de orçamento anterior",
   CADASTRO: "Preço do cadastro",
+  SUGERIDO: "Preço sugerido pela formação de preço do serviço",
   DIGITADO: "Preço digitado no cartão",
 };
 /** O orçamento anterior de onde veio o preço. `cliente` vazio: é do mesmo cliente */
 export interface BaseDoPreco { id: string; codigo: string; /** AAAA-MM-DD */ data: string; cliente: string; preco: number }
 const dataCurta = (d: string) => d.split("-").reverse().join("/");
 /** De onde veio o preço, ou por que está em branco. O preço do cadastro aparece quando não é o do orçamento anterior */
-export function textoDaOrigem(i: Pick<ItemOrcar, "origem" | "catalogoId" | "opcoes"> & Partial<Pick<ItemOrcar, "base" | "cadastro">>): string {
+export function textoDaOrigem(i: Pick<ItemOrcar, "origem" | "catalogoId" | "opcoes"> & Partial<Pick<ItemOrcar, "base" | "cadastro" | "faltas">>): string {
   if (i.origem === "ORCAMENTO" && i.base) {
     const { codigo, data, cliente, preco } = i.base;
     return `Preço do orçamento ${codigo}, ${dataCurta(data)}, ${cliente || "mesmo cliente"}${i.cadastro != null && round2(i.cadastro) !== round2(preco) ? `. No cadastro: ${formatarMoeda(i.cadastro)}` : ""}`;
   }
   if (i.origem !== "SEM") return `${TEXTO_ORIGEM[i.origem]}${i.catalogoId ? "" : ", item fora do cadastro"}`;
-  if (i.catalogoId) return "Sem preço no cadastro. Informe o preço.";
+  if (i.catalogoId) {
+    const f = i.faltas ?? [];
+    return f.length ? `Sem preço no cadastro. Falta para o preço sugerido: ${f[0].charAt(0).toLowerCase()}${f[0].slice(1)}${f.length > 1 ? ` e mais ${f.length - 1}` : ""}.` : "Sem preço no cadastro. Informe o preço.";
+  }
   return i.opcoes.length ? "Item não identificado. Escolha no cadastro ou informe o preço." : "Item fora do cadastro. Informe o preço.";
 }
 
 export type TipoItemOrcar = "SERVICO" | "PRODUTO";
 /** Um item do cadastro parecido com o que a pessoa disse */
-export interface OpcaoItem { id: string; tipo: TipoItemOrcar; nome: string; preco: number | null; origem: OrigemPreco; /** O preço da tabela do cliente, quando o item está nela */ tabela: number | null; base: BaseDoPreco | null; /** O preço do cadastro, para comparar com o do orçamento anterior */ cadastro: number | null }
+export interface OpcaoItem { id: string; tipo: TipoItemOrcar; nome: string; preco: number | null; origem: OrigemPreco; /** O preço da tabela do cliente, quando o item está nela */ tabela: number | null; base: BaseDoPreco | null; /** O preço do cadastro, para comparar com o do orçamento anterior */ cadastro: number | null; /** Sem preço: o que falta informar para a formação de preço sugerir um */ faltas?: string[] }
 /** Os metros de linha do kit do serviço: os do cartão, o que o kit cobre e o valor do metro a mais */
 export interface MetrosDoItem { linha: number; padrao: number; valor: number }
 
@@ -54,6 +58,8 @@ export interface ItemOrcar {
   /** O orçamento anterior com este item (o preço só vem dele quando `origem` é ORCAMENTO) */
   base: BaseDoPreco | null;
   cadastro: number | null;
+  /** Sem preço: o que falta informar para a formação de preço sugerir um */
+  faltas?: string[];
   metros: MetrosDoItem | null;
   materiais: MaterialOrcamento[];
   opcoes: OpcaoItem[];
@@ -178,7 +184,7 @@ export function comOpcao(i: ItemOrcar, o: OpcaoItem | null, podeAlterarTabela: b
   const dito = i.origem === "DITO" || i.origem === "DIGITADO";
   const daPessoa = dito && !(o?.tabela != null && !podeAlterarTabela);
   return {
-    ...i, catalogoId: o?.id ?? null, nome: o?.nome ?? i.dito, tipo: o?.tipo ?? i.tipo, tabela: o?.tabela ?? null, base: o?.base ?? null, cadastro: o?.cadastro ?? null, metros: null, materiais: [],
+    ...i, catalogoId: o?.id ?? null, nome: o?.nome ?? i.dito, tipo: o?.tipo ?? i.tipo, tabela: o?.tabela ?? null, base: o?.base ?? null, cadastro: o?.cadastro ?? null, faltas: o?.faltas, metros: null, materiais: [],
     ...(daPessoa ? {} : { preco: o?.preco ?? null, origem: o?.origem ?? "SEM" as const }),
   };
 }
