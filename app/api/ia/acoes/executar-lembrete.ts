@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { ConteudoProposta } from "@/lib/ia/acoes-token";
 import type { ContextoIA } from "@/lib/ia/base";
@@ -5,11 +6,28 @@ import type { FeitoIA } from "@/lib/ia/proposta";
 import type { Execucao } from "@/app/api/ia/acoes/executar-banco";
 import { contasDoLembrete, contatosDoLembrete, totalDoLembrete, type LembreteSelado } from "@/lib/ia/lembrete-server";
 import { inadimplentesDaEmpresa } from "@/lib/financeiro/inadimplentes-server";
-import { mensagemLembreteCliente, URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
+import { mensagemLembreteCliente, URL_INADIMPLENTES, type ParcelaVencida } from "@/lib/financeiro/inadimplentes";
+import { mensagemCobranca } from "@/lib/financeiro/mensagem-cobranca";
+import { descricaoParaCobranca } from "@/lib/financeiro/parcelas";
+import { SELECT_SERIE_RECEBER, serieDaConta } from "@/lib/financeiro/serie";
+import { diaBR } from "@/lib/ia/base";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { formatarMoeda, whatsappLink } from "@/lib/utils";
 
 const cent = (n: number) => Math.round(n * 100);
+
+/**
+ * Uma conta só: a mesma mensagem do Enviar cobrança da conta ("venceu em 01/12/2026 e está em aberto"), com a mesma regra
+ * do vencimento: o boleto que caiu em dia sem banco segue no prazo. Do boleto, só lê.
+ */
+const SELECT_CONTA = { id: true, descricao: true, boletoStatus: true, boletoLinhaDigitavel: true, boletoPixCopiaECola: true, ...SELECT_SERIE_RECEBER } as const;
+function mensagemDeUmaConta(p: ParcelaVencida, c: Prisma.ContaReceberGetPayload<{ select: typeof SELECT_CONTA }>, o: { cliente: string; pix?: string | null; empresa?: string }): string {
+  const emitido = c.boletoStatus === "EMITIDO";
+  return mensagemCobranca({
+    cliente: o.cliente, descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), valor: formatarMoeda(p.saldo), vencimento: diaBR(p.vencimento),
+    linhaDigitavel: emitido ? c.boletoLinhaDigitavel : null, pixBoleto: emitido ? c.boletoPixCopiaECola : null, linkBoleto: p.linkBoleto, pix: o.pix, empresa: o.empresa, vencida: !p.semJuros,
+  });
+}
 
 /**
  * O Confirmar do lembrete de cobrança, cliente por cliente, pela rota do "Enviar lembrete" da tela. Antes de cada um, o
@@ -25,6 +43,12 @@ export async function executarLembrete(c: ConteudoProposta, ctx: ContextoIA, a: 
   ]);
   const { porEmpresa, de } = await contatosDoLembrete(ctx.empresaId, clientes.filter((x) => pedidos.some((p) => p.clienteId === x.clienteId)));
 
+  // Lidas antes do primeiro envio: uma falha de leitura não para a lista no meio
+  const contas = new Map((await prisma.contaReceber.findMany({
+    where: { empresaId: ctx.empresaId, id: { in: clientes.filter((x) => pedidos.some((p) => p.clienteId === x.clienteId)).flatMap((x) => x.parcelas.map((y) => y.id)) } }, select: SELECT_CONTA,
+  })).map((x) => [x.id, x]));
+  const quem = { pix: empresa?.pixChave, empresa: empresa ? nomeExibido(empresa) : undefined };
+
   const linhas: string[] = [], mensagens: { rotulo: string; url: string }[] = [], enviados: string[] = [], erros: string[] = [];
   let abertos = 0, incertos = 0;
   for (const p of pedidos) {
@@ -34,7 +58,8 @@ export async function executarLembrete(c: ConteudoProposta, ctx: ContextoIA, a: 
     if (cent(totalDoLembrete(parcelas)) !== cent(p.valor)) { ficou("O valor mudou depois do cartão."); continue; }
     if (de.get(p.clienteId)?.[p.canal] !== p.para) { ficou("O contato mudou depois do cartão."); continue; }
     const enviar = p.canal === "email" && porEmpresa;
-    const msg = mensagemLembreteCliente({ parcelas, formatar: formatarMoeda, pix: empresa?.pixChave, empresa: empresa ? nomeExibido(empresa) : undefined });
+    const conta = parcelas.length === 1 ? contas.get(parcelas[0].id) : undefined;
+    const msg = conta ? mensagemDeUmaConta(parcelas[0], conta, { cliente: cli.nome, ...quem }) : mensagemLembreteCliente({ parcelas, formatar: formatarMoeda, ...quem });
     const url = p.canal === "whatsapp" ? whatsappLink(cli.whatsapp, msg)
       : `mailto:${cli.email}?subject=${encodeURIComponent(parcelas.length === 1 ? `Pendência financeira — ${parcelas[0].numero}` : "Pendências financeiras")}&body=${encodeURIComponent(msg)}`;
     if (!enviar && !a.linkValido(url)) { ficou("A mensagem não coube no link. O envio é em Análise de inadimplentes."); continue; }

@@ -118,13 +118,17 @@ describe.skipIf(!URL_PG)("o valor do orçamento no PDF, no link, no e-mail e no 
       antes: () => proposta(700, "MENSAL"), depois: () => proposta(650.35, "MENSAL") },
     { caso: "valor da cobrança a cada 3 meses", nome: "Valor da cobrança, a cada 3 meses", campo: "Valor da cobrança, a cada 3 meses", valor: "R$ 1.850,90", frase: "R$ 1.850,90 a cada 3 meses",
       antes: () => proposta(1900, "TRIMESTRAL"), depois: () => proposta(1850.9, "TRIMESTRAL") },
+    // A frequência das visitas é outra escolha da proposta: o valor segue a da cobrança
+    { caso: "cobrança mensal com visita a cada 3 meses", nome: "Valor mensal", campo: "Valor mensal", valor: "R$ 480,25", frase: "R$ 480,25 por mês",
+      antes: () => proposta(500, "MENSAL", { intervaloVisitas: 3 }), depois: () => proposta(480.25, "MENSAL", { intervaloVisitas: 3 }) },
   ];
 
   it.each(casos)("$caso: o mesmo centavo e o mesmo nome", async ({ nome, campo, valor, frase, parcelas, antes, depois }) => {
     const id = await criar(antes());
     await editar(id, depois());
     await banco.prisma.orcamento.update({ where: { id }, data: { status: "ENVIADO", enviadoEm: new Date() } });
-    const { tokenPublico } = await banco.prisma.orcamento.findUniqueOrThrow({ where: { id } });
+    const { tokenPublico, intervaloVisitas } = await banco.prisma.orcamento.findUniqueOrThrow({ where: { id } });
+    expect(intervaloVisitas).toBe((depois() as { intervaloVisitas?: number }).intervaloVisitas ?? null);
 
     const doPdf = await pdf(tokenPublico);
     expect([doPdf.nome, doPdf.valor]).toEqual([nome, valor]);

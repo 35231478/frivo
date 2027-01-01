@@ -18,15 +18,14 @@ import { normalizarFala } from "@/lib/ia/contar";
 import { semEntrada } from "@/lib/ia/entrada-da-fala";
 import { valoresFalados } from "@/lib/ia/valor-falado";
 import { PEDE_AVISO_DE_ATRASO } from "@/lib/ia/pedido-atraso";
-import { valoresFalados } from "@/lib/ia/valor-falado";
 import { semCapacidade, semPrazoNemMedida } from "@/lib/ia/orcar-fala";
 import { PEDE_CADASTRO } from "@/lib/ia/pedido-cadastro";
 import { AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha } from "@/lib/ia/falhas-mensagens";
 import { baixaEmDuvida, falaBaixa } from "@/lib/ia/pedido-baixa";
-
 import { falaLembrete, tiraAlguem } from "@/lib/ia/pedido-lembrete";
-export { AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha };
 import { falaCompra } from "@/lib/ia/pedido-compra";
+
+export { AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha };
 
 /* ───────── 1. Falha do serviço ───────── */
 

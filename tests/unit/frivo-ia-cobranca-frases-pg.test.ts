@@ -90,9 +90,23 @@ describe.skipIf(!process.env.PG_TESTE_URL)("Frivo IA: cobrar os atrasados na fal
     expect([x.status, y.status].sort()).toEqual([200, 409]);
     const feito = (x.status === 200 ? x : y).json.feito;
     expect(feito.abrir).toMatchObject({ rotulo: "Abrir o WhatsApp", url: expect.stringMatching(/^https:\/\/wa\.me\/5562991110002\?text=/) });
-    expect(decodeURIComponent(feito.abrir.url).replace(/\s/g, " ")).toContain("Limpeza de splits (CR-203): R$ 450,00, venceu em 01/12/2026");
+    expect(decodeURIComponent(feito.abrir.url).replace(/\s/g, " ")).toContain("A cobrança de Limpeza de splits, no valor de R$ 450,00, venceu em 01/12/2026 e está em aberto.");
     expect([await cobrancas("CR-203"), enviados.length]).toEqual([1, 0]);
     expect(feito.desfazer).toBeUndefined();
+  });
+
+  it("com boleto em aberto, a mensagem leva a linha digitável, como a da conta, e não a chave PIX", async () => {
+    await b.prisma.empresa.update({ where: { id: "e1" }, data: { pixChave: "pix@frio.exemplo" } });
+    const antes = await b.prisma.contaReceber.findFirstOrThrow({ where: { empresaId: "e1", numero: "CR-206" } });
+    await b.prisma.contaReceber.update({ where: { id: antes.id }, data: { boletoStatus: "EMITIDO", boletoLinhaDigitavel: "07790.00116 00000.000000", boletoPixCopiaECola: "00020126-copia" } });
+    const { json } = await b.confirmar((await b.cartao({ quem: ["filial"] }, "cobra a filial")).token);
+    const texto = decodeURIComponent(json.feito.abrir.url);
+    expect(texto).toContain("está em aberto.");
+    expect(texto).toContain("Linha digitável do boleto: 07790.00116 00000.000000");
+    expect(texto).toContain("00020126-copia");
+    expect(texto).not.toContain("Chave PIX");
+    await b.prisma.contaReceber.update({ where: { id: antes.id }, data: { boletoStatus: antes.boletoStatus, boletoLinhaDigitavel: antes.boletoLinhaDigitavel, boletoPixCopiaECola: antes.boletoPixCopiaECola } });
+    await b.prisma.contaReceberEvento.deleteMany({ where: { contaReceberId: antes.id, tipo: "COBRANCA_ENVIADA" } });
   });
 
   it("quem já foi cobrado há pouco aparece no aviso", async () => {
