@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { HREF_ATIVIDADES_ATRASADAS, HREF_NAO_INICIADAS, HREF_PARADAS, HREF_PRAZO_HOJE } from "@/lib/dashboard/visao-geral";
+import { DIAS_ORCAMENTO_PARADO, hrefSemResposta } from "@/lib/orcamentos/ciclo";
 import { montarPermissoes } from "@/lib/permissoes";
 
 const URL_PG = process.env.PG_TESTE_URL;
@@ -93,10 +94,36 @@ describe.skipIf(!URL_PG)("O Início: os números urgentes e as listas (PostgreSQ
     expect(await Promise.all([HREF_ATIVIDADES_ATRASADAS, HREF_NAO_INICIADAS, HREF_PARADAS, HREF_PRAZO_HOJE].map((h) => naLista(h, soDela)))).toEqual([0, 1, 1, 1]);
   });
 
+  it("orçamento parado: enviado há 7 dias ou mais sem resposta, igual à lista; só os da pessoa e só para quem vê Orçamentos", async () => {
+    const orc = (id: string, dias: number, extra: object = {}) => ({ id, empresaId: "e1", codigo: id, nome: id, clienteId: "c1", criadoPorId: "u1", vendedorId: "u1", tokenPublico: id, status: "ENVIADO", enviadoEm: antes(dias * 24 * 60), ...extra });
+    await prisma.orcamento.createMany({ data: [
+      orc("o7", 7), orc("o30", 30, { vendedorId: "u2", criadoPorId: "u2", validadeEm: new Date("2026-12-01T00:00:00.000Z") }), orc("o6", 6), orc("oAprovado", 30, { status: "APROVADO" }),
+      orc("oRascunho", 30, { status: "RASCUNHO", enviadoEm: null }), orc("oOutra", 30, { empresaId: "e2", clienteId: "c9", criadoPorId: "u9", vendedorId: "u9" }),
+    ] });
+    const vendeSo = { id: "u2", role: "OPERADOR", permissoes: montarPermissoes({ ordens: ["visualizar"], orcamentos: ["visualizar", "verSoProprios"] }) } as any;
+    const { whereListaOrcamentos } = await import("@/lib/listas/filtros");
+    const { lerPeriodo } = await import("@/lib/periodo");
+    const { comEscopo, filtroOrcamentos } = await import("@/lib/escopo/proprios");
+    const sp = Object.fromEntries(new URL(hrefSemResposta(DIAS_ORCAMENTO_PARADO), "http://x").searchParams);
+    for (const [quem, total] of [[adm, 2], [vendeSo, 1]] as const) {
+      expect((await servidor.dadosAtencao("e1", quem, AGORA, null, true)).orcamentosParados).toBe(total);
+      expect(await prisma.orcamento.count({ where: comEscopo(whereListaOrcamentos("e1", sp, lerPeriodo(sp, AGORA, { permitirTodos: true }), AGORA) as any, filtroOrcamentos(quem)) })).toBe(total);
+    }
+    expect((await servidor.dadosAtencao("e1", adm, AGORA)).orcamentosParados).toBe(0);
+  });
+
   it("sem sinal: só quem tem visita na mão e o app calado há mais de uma hora, e só para quem vê Conversas", async () => {
     const sinais = async (ver: boolean) => Object.fromEntries((await servidor.dadosEquipe("e1", AGORA, {}, ver)).linhas.filter((l) => l.chave.startsWith("t")).map((l) => [l.chave, l.semSinal]));
     expect(await sinais(true)).toEqual({ t1: "Sem sinal há 1 h 20 min", t2: null, t3: null });
     expect(await sinais(false)).toEqual({ t1: null, t2: null, t3: null });
+  });
+
+  it("Equipe hoje diz há quanto tempo a visita devia ter começado; quem já saiu, sem horário ou em execução, não", async () => {
+    const atrasos = async () => Object.fromEntries((await servidor.dadosEquipe("e1", AGORA)).linhas.filter((l) => l.chave.startsWith("t")).map((l) => [l.chave, l.atraso]));
+    expect(await atrasos()).toEqual({ t1: null, t2: "Não iniciada há 40 min", t3: null });
+    await prisma.atividadeAviso.create({ data: { id: "indo", empresaId: "e1", atividadeId: "tarde1", evento: "A_CAMINHO", dia: new Date("2026-12-16T00:00:00.000Z"), registradoEm: antes(5), usuarioId: "u1" } });
+    expect(await atrasos()).toEqual({ t1: null, t2: null, t3: null });
+    await prisma.atividadeAviso.delete({ where: { id: "indo" } });
   });
 
   it("com mais técnicos do que o bloco mostra, quem está sem sinal vem primeiro e não fica escondido no \"+ N\"", async () => {

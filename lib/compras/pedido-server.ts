@@ -6,7 +6,8 @@
 import { custosDe, itemComRecebido, recebidoDoItem, recebimentosParaCustos } from "@/lib/compras/recebimento-calc";
 import { PEDIDO_ABERTO_PARA_NF } from "@/lib/compras/conciliacao";
 import { custosLevados, custosQueFaltam, valorDasNotas, lerParcelas, movimentoDoPedido, parcelasQueFaltam, resumoDaCompra, totaisDaCompra, type TipoCompra } from "@/lib/compras/movimento";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { aplicarMedidas, mesmoPreco, type ComMedida } from "@/lib/compras/item-medida-server";
 import { prisma } from "@/lib/prisma";
 import { lerPorPartes } from "@/lib/ler-por-partes";
 import { chaveDiaBR, chaveDiaCivil, horaBR } from "@/lib/fuso";
@@ -161,8 +162,20 @@ export const INCLUDE_PEDIDO = {
 
 export type PedidoCompleto = Prisma.PedidoCompraInternoGetPayload<{ include: typeof INCLUDE_PEDIDO }>;
 
-export function carregarPedido(id: string, empresaId: string) {
-  return lerPorPartes({ where: { id, empresaId }, include: INCLUDE_PEDIDO } satisfies Prisma.PedidoCompraInternoFindFirstArgs, (a) => prisma.pedidoCompraInterno.findFirst(a), 4);
+/** Os itens com a quantidade e o valor exatos e a medida da compra; o preço dos recebimentos volta inteiro também */
+export async function comMedidas<P extends { itens: PedidoCompleto["itens"]; recebimentos: PedidoCompleto["recebimentos"] }>(pedidos: readonly P[]): Promise<void> {
+  const itens = await aplicarMedidas(prisma, pedidos.flatMap((p) => p.itens));
+  const valorDe = new Map(itens.map((i) => [i.id, i.valorEstimado == null ? null : Number(i.valorEstimado)]));
+  for (const r of pedidos.flatMap((p) => p.recebimentos)) for (const i of r.itens) {
+    const v = valorDe.get(i.pedidoItemId);
+    if (v != null && mesmoPreco(i.valorUnitario, v)) i.valorUnitario = new Prisma.Decimal(v);
+  }
+}
+
+export async function carregarPedido(id: string, empresaId: string) {
+  const p = await lerPorPartes({ where: { id, empresaId }, include: INCLUDE_PEDIDO } satisfies Prisma.PedidoCompraInternoFindFirstArgs, (a) => prisma.pedidoCompraInterno.findFirst(a), 4);
+  if (p) await comMedidas([p]);
+  return p;
 }
 
 /**
@@ -312,7 +325,7 @@ function telaCompleta(p: PedidoCompleto, u: UsuarioPedido, acesso: PedidoAcesso)
       valorEstimado: i.valorEstimado == null ? null : Number(i.valorEstimado), valorReal: i.valorReal == null ? null : Number(i.valorReal),
       recebido: recebidos[k].recebido,
       valorPago: recebidos[k].recebido > 0 ? recebidos[k].valorRecebido / recebidos[k].recebido : recebidos[k].valorReal,
-      valorCompra: precoDaCompra(p, i),
+      valorCompra: precoDaCompra(p, i), medida: (i as typeof i & ComMedida).medida ?? null,
     })),
     compra: compraDoPedido(p, u, acesso),
     recebimentos: p.recebimentos.filter((r) => r.observacao !== RECEBIMENTO_DESFEITO).map((r) => ({

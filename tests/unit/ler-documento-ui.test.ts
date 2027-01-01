@@ -295,6 +295,25 @@ describe("Ler documento: categoria pelo histórico e documento anexado (PR3)", (
     expect(await enviado.text()).toBe(XML_4521);
   });
 
+  it("a foto que não deu para ler fica no Anexo, sem apagar o que já foi digitado; outra foto troca a anterior", async () => {
+    leituraResposta = { status: 503, corpo: { erro: "Leitura de foto e PDF indisponível. Preencha à mão ou tente de novo.", fallback: true } };
+    await montar();
+    await digitar($('[data-campo-nome="descricao"] input'), "Almoço da equipe");
+    await enviarArquivo("foto", "cupom.pdf", "[data-arquivo-foto]", "application/pdf");
+    expect(txt($("[data-erro-leitura]"))).toBe("Leitura de foto e PDF indisponível. Preencha à mão ou tente de novo. O arquivo está no Anexo.");
+    expect(anexosNaTela()).toEqual(["cupom.pdf"]);
+    expect(valorDe("descricao")).toBe("Almoço da equipe");
+    await clicar($("[data-botao-ler-documento]"));
+    await enviarArquivo("foto 2", "cupom-2.pdf", "[data-arquivo-foto]", "application/pdf");
+    expect(anexosNaTela()).toEqual(["cupom-2.pdf"]);
+    expect(valorDe("descricao")).toBe("Almoço da equipe");
+    // A linha do boleto que não confere não tem arquivo: a mensagem não fala em Anexo
+    await clicar($("[data-colar-linha]"));
+    await digitar($("[data-linha-documento]"), "123");
+    await clicar($("[data-ler-linha]"));
+    expect(txt($("[data-erro-leitura]"))).not.toContain("Anexo");
+  });
+
   it("a pessoa pode tirar o documento da aba Anexo antes de salvar: aí nada é anexado", async () => {
     leituraResposta = { status: 200, corpo: completa(lerXmlNfeDespesa(XML_4521), { id: "f1", nome: "Frigelar", ativo: true }) };
     await montar();

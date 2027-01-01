@@ -141,6 +141,31 @@ describe("central da NF: sugestão antes de lançar", () => {
     await central({ pedidos: [], sugestoes: [], automaticoId: null });
     expect($("[data-pedido-compra]")).toBeNull();
   });
+
+  const RECEBIDA = { pedidoId: "pcR", numero: "PCI-2026-0009", completa: true, valor: 900, itens: ["Gás R410A: 1 un"] };
+  it("compra já recebida sem NF: avisa, vincula com 1 clique, e lançar pede confirmação", async () => {
+    respostas["POST /api/compras/notas/n1/vinculos"] = { status: 201, corpo: { criados: 1 } };
+    avisos.confirmar = false;
+    await central({ recebidas: [RECEBIDA], podeVincular: true });
+    expect(txt($('[data-compra-recebida="pcR"]'))).toContain("A compra PCI-2026-0009 já entrou sem NF: R$ 900,00.Gás R410A: 1 un");
+    await clicar(lancarBtn());
+    expect(avisos.perguntas.at(-1).mensagem).toBe("A compra PCI-2026-0009 já entrou sem NF. Lançar esta nota soma de novo o estoque e as contas a pagar.");
+    expect(ultima("/api/compras/notas/n1/lancar")).toBeUndefined(); // Voltar: nada foi lançado
+    await clicar($('[data-vincular-recebida="pcR"]'));
+    expect(ultima("/api/compras/notas/n1/vinculos")).toMatchObject({ metodo: "POST", corpo: { pedidoId: "pcR" } });
+    avisos.confirmar = true;
+    await clicar(lancarBtn());
+    expect(ultima("/api/compras/notas/n1/lancar")).toBeTruthy();
+  });
+
+  it("recebida em parte: pede o restante na compra, sem botão de vincular; sem Compras, só mostra", async () => {
+    await central({ recebidas: [{ ...RECEBIDA, completa: false }], podeVincular: true });
+    expect(txt($("[data-compra-recebida]"))).toContain("Receber o restante na compra antes de vincular a nota.");
+    expect($("[data-vincular-recebida]")).toBeNull();
+    act(() => root.unmount()); caixa.remove();
+    await central({ recebidas: [RECEBIDA], podeVincular: false });
+    expect($("[data-compra-recebida]")).toBeTruthy(); expect($("[data-vincular-recebida]")).toBeNull();
+  });
 });
 
 const VINCULO = {

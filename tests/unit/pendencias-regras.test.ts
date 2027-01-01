@@ -109,7 +109,7 @@ describe("catálogo do painel", () => {
       pmocsVencendo: "pmoc", pmocOsAtrasadas: "pmoc", pmocDevolvidos: "pmoc", pmocParaAprovar: "pmoc", ocorrenciasNovas: "pmoc", obrasAtrasadas: "projetos", medicoesAEmitir: "medicoesObra", medicoesAguardando: "medicoesObra",
       // Projetos O-3 (PR C): os avisos de custo da obra, para quem vê o custo
       osObraSemMaterial: "custoObra", notasSemObra: "notasSemObra", obrasCustoAcima: "custoObra",
-      laudosVencidos: "pmoc", laudosAusentes: "pmoc", laudosVencendo: "pmoc", orcamentosVencendo: "orcamentosVencendo", osAFaturar: "osAFaturar", faturasAuto: "osAFaturar",
+      laudosVencidos: "pmoc", laudosAusentes: "pmoc", laudosVencendo: "pmoc", orcamentosVencendo: "orcamentosVencendo", descontosAAprovar: "descontosAAprovar", osAFaturar: "osAFaturar", faturasAuto: "osAFaturar",
       // R5: o orçamento a fazer (no prazo e vencido), para quem faz orçamento
       orcamentosAFazer: "orcamentosAFazer", orcamentosAFazerVencidos: "orcamentosAFazer",
       // Rotinas: rotina automática com falha, para o administrador (Configurações › Gerenciar)

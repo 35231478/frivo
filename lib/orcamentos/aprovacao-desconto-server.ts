@@ -155,6 +155,28 @@ export async function quemDecideDesconto(quem: QuemDecide) {
   return { id: quem.id, podeAprovar, administrador: podeAprovar && await ehAdministrador(quem, prisma) };
 }
 
+export const SEM_DESCONTOS_A_APROVAR = { descontosAAprovar: 0, descontoAAprovarId: null as string | null };
+
+/**
+ * Os orçamentos com desconto esperando a decisão desta pessoa (o sino e Pendências), com o pedido mais recente. A mesma
+ * regra de `motivoNaoDecide`: quem pediu não conta o próprio pedido, salvo o administrador; o cancelado fica fora.
+ */
+export async function contarDescontosAAprovar(empresaId: string, quem: QuemDecide, escopo: Prisma.OrcamentoWhereInput = {}) {
+  const pessoa = await quemDecideDesconto(quem);
+  if (!pessoa.podeAprovar) return SEM_DESCONTOS_A_APROVAR;
+  const where: Prisma.OrcamentoWhereInput = { AND: [
+    { empresaId, status: { not: "CANCELADO" }, descontoAprovacao: "AGUARDANDO" },
+    // O pedido sem autor guardado também espera: no SQL, NULL não passa no "diferente de"
+    pessoa.administrador ? {} : { OR: [{ descontoPedidoPorId: null }, { descontoPedidoPorId: { not: quem.id } }] },
+    escopo,
+  ] };
+  const [descontosAAprovar, ultimo] = await Promise.all([
+    prisma.orcamento.count({ where }),
+    prisma.orcamento.findFirst({ where, orderBy: [{ descontoPedidoEm: "desc" }, { id: "asc" }], select: { id: true } }),
+  ]);
+  return { descontosAAprovar, descontoAAprovarId: ultimo?.id ?? null };
+}
+
 export type ResultadoDecisao = { ok: true; situacao: SituacaoDesconto } | { ok: false; status: number; erro: string };
 
 export async function decidirDesconto(empresaId: string, orcamentoId: string, d: { acao: "aprovar" } | { acao: "recusar"; motivo: string }, quem: QuemDecide): Promise<ResultadoDecisao> {

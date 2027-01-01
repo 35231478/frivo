@@ -191,7 +191,7 @@
  "lib/os/materiais-server.ts": 10,
  "lib/os/trocar-cliente-server.ts": 11,
  "lib/os/compartilhar-server.ts": 1,
- "lib/os/material-campo-cobranca-server.ts": 11,
+ "lib/os/material-campo-cobranca-server.ts": 10,
  "lib/os/legenda-foto-server.ts": 2,
  "lib/push/eventos.ts": 3,
  "lib/push/revogados.ts": 1,

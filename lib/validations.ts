@@ -1,3 +1,5 @@
+import { MSG_CASAS, quantidadeCabe } from "@/lib/compras/item-medida";
+import { FATOR_MAX } from "@/lib/estoque/preco";
 import { lerTemperatura, MSG_TEMPERATURA } from "@/lib/equipamento/temperatura";
 import { MSG_QTD_ALTA, MSG_TOTAL_ALTO, MSG_VALOR_ALTO, QTD_MAX, somaCabe, temCentavo, VALOR_MAX, VALOR_MAX_CONTRATO } from "@/lib/valor-minimo";
 import "@/lib/forms/zod-ptbr";
@@ -900,6 +902,10 @@ export const orcamentoSchema = z.object({
     valor: z.coerce.number().nonnegative("Valor da parcela não pode ser negativo. Informe zero ou mais."),
     /** Vazia = a forma da venda */
     forma: z.enum(["BOLETO", "PIX", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"]).nullish(),
+    /** Só na primeira: a entrada, em valor ou porcentagem (lib/orcamentos/entrada) */
+    entrada: z.object({
+      tipo: z.enum(["VALOR", "PERCENTUAL"]), valor: z.coerce.number().positive("Informe o valor da entrada.").max(9_999_999.99, "Entrada muito alta. Confira o valor."),
+    }).refine((e) => e.tipo === "VALOR" || e.valor < 100, "A entrada precisa ser menor que 100%.").nullish(),
   })).min(1).max(48, "No máximo 48 parcelas").nullable().optional(),
   observacaoPagamento: z.string().max(1000, "Observações de pagamento: no máximo 1000 caracteres.").nullable().optional(),
   observacaoNota: z.string().max(500, "Observação da nota: no máximo 500 caracteres.").nullable().optional(),
@@ -1231,9 +1237,11 @@ export const pedidoCompraItemSchema = z.object({
   descricao: z.string().trim().min(1, "Informe a descrição."),
   quantidade: z.preprocess(
     (v) => (v === "" || v == null ? 1 : Number(v)),
-    z.number().positive("Quantidade deve ser > 0").max(QTD_MAX, MSG_QTD_ALTA)
+    z.number().positive("Quantidade deve ser > 0").max(QTD_MAX, MSG_QTD_ALTA).refine(quantidadeCabe, MSG_CASAS)
   ),
   unidade: z.string().trim().min(1).default("un"),
+  /** Conversão de unidade de medida: 1 [unidade] = fator [unidade do produto]. Vazio = a unidade é a do produto */
+  fatorConversao: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(0.000001, "Maior que zero.").max(FATOR_MAX, "Conversão alta demais. Confira o valor.").nullable()).optional(),
   valorEstimado: z.preprocess(
     (v) => (v === "" || v == null ? null : Number(v)),
     z.number().nonnegative("Valor não pode ser negativo. Informe zero ou mais.").max(VALOR_MAX, MSG_VALOR_ALTO).nullable()

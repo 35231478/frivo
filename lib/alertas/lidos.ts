@@ -32,7 +32,7 @@ export const AVISOS_DO_NUMERO = {
   aceitesRessalva: "aceiteRessalvaOsId", aceitesConfirmados: "aceiteConfirmadoOsId", avaliacoesBaixas: "avaliacaoBaixaOsId",
   admissoesAssinadas: "admissaoAssinadaId", fimExperiencia: "fimExperienciaId", estoqueNegativoCampo: null, atividadesEsquecidas: "atividadeEsquecidaOsId",
   impedimentosAbertos: "impedimentoOsId", visitasNaoConcluidas: "naoConcluidaOsId", visitasEquipeInativa: "visitaEquipeInativaOsId",
-  comentariosCampo: "comentarioCampoOsId", despesasCampo: null, osSemTecnico: "osSemTecnicoId", orcamentosVencendo: "orcamentoVencendoId",
+  comentariosCampo: "comentarioCampoOsId", despesasCampo: null, osSemTecnico: "osSemTecnicoId", orcamentosVencendo: "orcamentoVencendoId", descontosAAprovar: "descontoAAprovarId",
   pedidosAtrasados: "pedidoAtrasadoOsId", pedidosConferir: "pedidoConferirId",
   materiaisConferir: "materialConferirOsId",
   ocorrenciasComigo: "ocorrenciaComigoId",

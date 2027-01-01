@@ -71,6 +71,7 @@ import { SEM_OS_A_FATURAR } from "@/lib/os/a-faturar";
 import { avisoDoFaturarMes } from "@/lib/faturamento/faturar-mes-auto-server";
 import { contarAlarmesWhatsapp, SEM_ALARMES_WHATSAPP } from "@/lib/whatsapp/alarmes-server";
 import { papelNoAtendimento } from "@/lib/whatsapp/atendimento";
+import { contarDescontosAAprovar, SEM_DESCONTOS_A_APROVAR } from "@/lib/orcamentos/aprovacao-desconto-server";
 import { contarOrcamentosAFazer, SEM_ORCAMENTOS_A_FAZER } from "@/lib/orcamentos/pendencia-server";
 import { SEM_RELATORIOS_SEM_CONTATO, contarRelatoriosSemContato } from "@/lib/relatorio-envio/server";
 import { contarAvisosChegada, SEM_AVISOS_CHEGADA } from "@/lib/os/aviso-chegada-server";
@@ -139,6 +140,12 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     const where = comEscopo(whereOrcamentos(empresaId, { validade: FILTRO_VENCENDO }, agora, await diasOrcamentoVencendo(empresaId)), ec);
     return Promise.all([prisma.orcamento.count({ where }), prisma.orcamento.findFirst({ where, orderBy: { validadeEm: "asc" }, select: { id: true } })]);
   };
+  // Desconto acima do limite esperando decisão: só o que ESTA pessoa decide (a regra da rota, motivoNaoDecide). Nunca
+  // derruba o sino
+  const descontosAAprovar = e.descontosAAprovar && temOrcamentos
+    ? contarDescontosAAprovar(empresaId, { id: usuarioId, role: quem?.role, permissoes: quem?.permissoes }, ec)
+      .catch((err) => { console.error("[sino] descontos a aprovar", err); return SEM_DESCONTOS_A_APROVAR; })
+    : Promise.resolve(SEM_DESCONTOS_A_APROVAR);
   const whereSemTecnico = comEscopo({ empresaId, ...whereOsSemTecnico() } as Prisma.OrdemServicoWhereInput, eo);
   // Pedido do cliente: o painel conta as OS que esperam (e o R$); o sino, só as que passaram do prazo da empresa.
   // Empresa sem cliente que exige o pedido: nem consulta. COM-1: as contagens de OS respeitam o "Ver só os próprios"
@@ -376,6 +383,8 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     etapasVencendoHoje: verOrdens ? prazosBrutos?.etapasVencendoHoje ?? 0 : 0,
     atendimentosAtraso: verOrdens ? prazosBrutos?.atendimentosAtraso ?? 0 : 0,
     chamadosPortal: verOrdens ? prazosBrutos?.chamadosPortal ?? 0 : 0,
+    chamadosUrgentes: verOrdens ? prazosBrutos?.chamadosUrgentes ?? 0 : 0,
+    chamadoPortalId: verOrdens ? prazosBrutos?.chamadoPortalId ?? null : null,
     atendimentoVencendo: verOrdens ? prazosBrutos?.atendimentoVencendo ?? 0 : 0,
     atendimentoEstourado: verOrdens ? prazosBrutos?.atendimentoEstourado ?? 0 : 0,
     pedidosPendentes: verCompras ? prazosBrutos?.pedidosPendentes ?? 0 : 0,
@@ -430,6 +439,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     ...whatsapp,
     ...datasLicitacao,
     ...(await aFazer),
+    ...(await descontosAAprovar),
     ...(await ocorrenciasComigo),
     ...(await filaFaturar),
     faturasAuto: await faturasAuto,

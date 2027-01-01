@@ -50,7 +50,7 @@ export const BLOCOS: BlocoDef[] = [
   /* ───────── Painel operacional (o Início do Field) ───────── */
   {
     id: "atencao", painel: "operacional", titulo: "Precisa da sua atenção",
-    descricao: "Atividades atrasadas, não iniciadas e paradas, OS com prazo hoje e solicitações a triar",
+    descricao: "Atividades atrasadas, não iniciadas e paradas, OS com prazo hoje, solicitações a triar e orçamentos sem resposta",
     visivel: (p, r) => pode(p, "ordens", "visualizar", r),
   },
   {

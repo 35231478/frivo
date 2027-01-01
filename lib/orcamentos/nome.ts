@@ -10,6 +10,15 @@
  * A tela mostra a prévia; ao salvar com o nome em branco, o servidor compõe com a MESMA função.
  * Nome digitado pelo usuário é sempre respeitado (até NOME_MAX). Orçamentos já gravados não mudam.
  */
+import { partesItemDocumento } from "./proposta";
+
+/**
+ * Os itens como entram no nome: do serviço ou produto do cadastro, só o nome ("Instalação de split 12.000 BTU/h"), sem a
+ * descrição cadastrada que vem depois do " — ". Com ela, o nome estourava o teto: a proposta, a OS, a fatura e o aviso
+ * saíam com a descrição cortada no meio e sem o cliente. Item digitado à mão entra inteiro.
+ */
+export const itensParaNome = (itens: readonly { descricao: string; catalogoId?: string | null }[]): string[] =>
+  itens.map((i) => partesItemDocumento(i.descricao, { vinculado: !!i.catalogoId }).nome);
 
 export interface ContextoNomeOrcamento {
   tipoOs?: string | null;

@@ -30,7 +30,7 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 | Colaborador | Técnico (como cadastro) | A pessoa cadastrada. "Técnico" fica só como função da pessoa (e em "responsável técnico", "visita técnica"). Aprovado em 09/12/2026; substitui a regra da Onda 7, que usava "Técnico" para o papel em campo. |
 | Etiqueta | QR Code (quando é o adesivo) | O adesivo físico com o QR, colado no equipamento. "QR Code" continua como o código. Aprovado em 09/12/2026. |
 | Atendente | Dono (da conversa) | Quem está com a conversa do WhatsApp no Atendimento: "Sem atendente", "em atendimento por". Varredura 16/12/2026. |
-| Pedidos da equipe | Comando, Bot, Robô | As ações que a equipe pede pelo WhatsApp da empresa e confirma na conversa. Chave em Configurações › WhatsApp; em Meu perfil, "Pedidos pelo WhatsApp". |
+| Pedidos da equipe | Comando, Bot, Robô | As ações que a equipe pede pelo WhatsApp da empresa e confirma na conversa ou pelo link, dentro do Frivo. Chave em Configurações › WhatsApp; em Meu perfil, "Pedidos pelo WhatsApp". |
 | Celular conectado | Número autorizado, Número vinculado | O celular que o próprio usuário conectou com o código de Meu perfil. Ações: "Conectar celular", "Trocar celular", "Desconectar". |
 | Plano e faturamento | Plano e assinatura, Minha assinatura | A tela da empresa cliente com o plano do Frivo, a forma de pagamento e as faturas. Decisão do Edione em 22/12/2026. |
 | Adiantamento de salário | Vale (do colaborador) | O dinheiro pago antes do salário e descontado na folha. Botão "Novo adiantamento", coluna "Adiantamentos", categoria Adiantamento Salarial. "Vale" fica só em vale-transporte e vale-alimentação. Decisão do Edione em 25/12/2026. |

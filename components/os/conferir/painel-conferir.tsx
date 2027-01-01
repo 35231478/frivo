@@ -2,14 +2,16 @@
 
 import { forwardRef, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, CheckCheck, ChevronRight, FileText, Loader2, Pencil, X } from "lucide-react";
+import { Camera, Check, CheckCheck, ChevronRight, FileText, Loader2, Pencil, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Lightbox } from "@/components/ui/lightbox";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { CampoNumero } from "@/components/orcamento/itens-tabela";
 import { avisarFaturado, hrefEmitirFatura } from "@/components/faturamento/botao-faturar";
-import { cn, formatarMoeda } from "@/lib/utils";
+import { cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
+import { nomeArquivoFoto, type FotoGaleria } from "@/lib/os/galeria";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { ROTULO_DESTAQUE, type TipoDestaque } from "@/lib/materiais/regras";
 import type { ItemFila, SituacaoConferenciaOs } from "@/lib/materiais/conferencia-server";
@@ -36,7 +38,7 @@ interface Resposta {
  *  - Corrigir a quantidade lançada: PATCH /api/ordens/[id]/materiais-campo/[linhaId] (Editar a OS);
  *  - Aprovar a conferência: POST /api/materiais/conferencia (Conferir materiais);
  *  - Aprovar e faturar: depois, POST /api/ordens/[id]/faturar (Medições), que ainda recusa o que não pode.
- * As fotos e o relato do técnico continuam logo abaixo, no atendimento.
+ * As fotos da OS abrem daqui, em tela cheia, sem sair da conferência; o relato do técnico está logo abaixo, no atendimento.
  */
 export const PainelConferir = forwardRef<HTMLElement, {
   os: any;
@@ -59,6 +61,8 @@ export const PainelConferir = forwardRef<HTMLElement, {
   const [falhou, setFalhou] = useState(false);
   const [enviando, setEnviando] = useState<null | "aprovar" | "proxima" | "faturar">(null);
   const [editando, setEditando] = useState<string | null>(null);
+  const fotos: FotoGaleria[] = os.galeria?.fotos ?? [];
+  const [foto, setFoto] = useState<number | null>(null);
 
   const carregar = useCallback(async () => {
     const r = await fetch(`/api/ordens/${os.id}/conferencia-materiais`, { cache: "no-store" }).catch(() => null);
@@ -131,10 +135,15 @@ export const PainelConferir = forwardRef<HTMLElement, {
           <p className="text-sm text-ink-muted mt-0.5">
             {quemLancou(item?.lancados ?? [], item?.tecnicos ?? [])}
           </p>
+          {pendente && fotos.length > 0 && (
+            <Button type="button" variant="secondary" size="sm" className="mt-2 max-sm:min-h-11" onClick={() => setFoto(0)} data-fotos-conferir={fotos.length}>
+              <Camera className="w-4 h-4" aria-hidden /> Ver as fotos ({fotos.length})
+            </Button>
+          )}
         </div>
         <div className="flex items-center gap-2 shrink-0 max-sm:w-full max-sm:justify-between">
           {pendente && <StatusPill tom={resumo.paraOlhar ? "atencao" : "ok"} data-para-olhar={resumo.paraOlhar}>{rotuloParaOlhar(resumo.paraOlhar)}</StatusPill>}
-          <button type="button" onClick={onFechar} aria-label="Fechar o painel Conferir" className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-page" data-fechar-conferir>
+          <button type="button" onClick={onFechar} aria-label="Fechar o painel Conferir" className="ml-auto p-1.5 max-sm:min-w-11 max-sm:min-h-11 max-sm:inline-flex max-sm:items-center max-sm:justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-surface-page" data-fechar-conferir>
             <X className="w-4 h-4" aria-hidden />
           </button>
         </div>
@@ -175,7 +184,7 @@ export const PainelConferir = forwardRef<HTMLElement, {
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <p className="text-xs text-ink-muted max-w-prose">
                 {resumo.aprovadas === 1 ? "1 linha já vem aprovada" : `${resumo.aprovadas} linhas já vêm aprovadas`} (como orçado ou já decididas).
-                {" "}As fotos e o relato do técnico estão logo abaixo, no atendimento.
+                {" "}O relato do técnico está logo abaixo, no atendimento.
               </p>
               {verValores && (
                 <p className="text-sm text-ink-muted whitespace-nowrap" data-a-cobrar={resumo.aCobrar} data-ja-faturado={faturado || undefined}>
@@ -207,6 +216,13 @@ export const PainelConferir = forwardRef<HTMLElement, {
             )}
           </div>
         </>
+      )}
+      {foto !== null && fotos[foto] && (
+        <Lightbox indice={foto} onIndice={setFoto} onFechar={() => setFoto(null)}
+          itens={fotos.map((f) => ({
+            src: f.src, baixar: f.baixar, nomeArquivo: nomeArquivoFoto(f.legenda, f.id), titulo: f.legenda,
+            detalhes: [f.atividade ? `Atividade: ${f.atividade.titulo}` : null, [f.enviadoPor, formatarDataHora(f.enviadoEm)].filter(Boolean).join(" · ")],
+          }))} />
       )}
     </section>
   );
