@@ -56,7 +56,7 @@ export function AvisoGarantiaNovaOs({ consulta, emGarantia, onEmGarantia, onUsar
   const vigente = s?.situacao === "vigente";
   const cortesia = !vigente && !!s && consulta.podeCortesia && !!onMotivoCortesia;
   return (
-    <div className={cn("rounded-card border px-4 py-3 text-sm space-y-2", vigente ? "border-atencao/40 bg-atencao-claro/40" : "border-surface-border bg-white")} data-aviso-garantia-nova-os={s?.situacao ?? "equipamento"}>
+    <div className={cn("min-w-0 max-lg:-order-1 rounded-card border px-4 py-3 text-sm space-y-2", vigente ? "border-atencao/40 bg-atencao-claro/40" : "border-surface-border bg-white")} data-aviso-garantia-nova-os={s?.situacao ?? "equipamento"}>
       {verServico && s && (
         <>
           <p className="flex items-start gap-2 text-ink">
