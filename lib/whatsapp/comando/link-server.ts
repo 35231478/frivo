@@ -1,0 +1,50 @@
+/**
+ * COMANDO PELO WHATSAPP: a página do link (/frivo-ia/pedido/<id>). O endereço sozinho não dá direito a nada:
+ *  - exige login, e só acha o cartão da pessoa e da empresa que pediram (para qualquer outra, não existe);
+ *  - vale uma vez e vence com o cartão, em 30 minutos;
+ *  - celular desconectado ou pedidos desligados: o cartão deixa de valer, como na conversa;
+ *  - o selo da proposta não vai ao navegador.
+ */
+import { prisma } from "@/lib/prisma";
+import { lerProposta } from "@/lib/ia/acoes-token";
+import { iaLigada, podeUsar, type ContextoIA } from "@/lib/ia/ferramentas";
+import { feitoValido, propostaValida, type FeitoIA, type PropostaIA } from "@/lib/ia/proposta";
+import { REQUISITOS_ACAO } from "@/lib/ia/requisitos-acao";
+import { motivoDaSituacao } from "./confirmar-server";
+import { donoDoCelular } from "./numero-server";
+import { comandoAtivo, MSG } from "./regras";
+
+export const ROTA_DO_CARTAO = "/frivo-ia/pedido";
+
+/** O cartão desta pessoa nesta empresa (null: não existe para ela) */
+export async function cartaoDaPessoa(id: string, ctx: Pick<ContextoIA, "empresaId" | "usuarioId">) {
+  if (!/^[a-z0-9]{8,40}$/i.test(id)) return null;
+  const c = await prisma.whatsappComando.findFirst({ where: { id, empresaId: ctx.empresaId, usuarioId: ctx.usuarioId }, include: { conta: { select: { ativo: true, config: true } } } });
+  return c?.proposta ? c : null;
+}
+type Cartao = NonNullable<Awaited<ReturnType<typeof cartaoDaPessoa>>>;
+
+/** O que a conversa também exige: pedidos ligados e o celular ainda conectado pela mesma pessoa */
+export const celularAindaVale = async (c: Cartao) => c.conta.ativo && comandoAtivo(c.conta.config) && (await donoDoCelular(c.empresaId, c.telefone)) === c.usuarioId;
+
+export type EstadoDoCartao =
+  | { situacao: "aberto"; proposta: PropostaIA; vence: string }
+  | { situacao: "feito"; proposta: PropostaIA; feito: FeitoIA }
+  | { situacao: "encerrado"; titulo: string; motivo: string };
+
+export async function estadoDoCartao(c: Cartao, ctx: ContextoIA): Promise<EstadoDoCartao | null> {
+  const proposta = propostaValida(c.proposta);
+  if (!proposta) return null;
+  const encerrado = (motivo: string): EstadoDoCartao => ({ situacao: "encerrado", titulo: proposta.titulo, motivo });
+  // A permissão é a de agora: o cartão mostra valores
+  if (!iaLigada(ctx)) return encerrado(MSG.iaDesligada);
+  if (!podeUsar(REQUISITOS_ACAO[proposta.tipo], ctx)) return encerrado(MSG.semPermissao);
+  const semSelo = { ...proposta, token: "" };
+  const feito = c.situacao === "CONFIRMADO" ? feitoValido(c.feito) : null;
+  if (feito) return { situacao: "feito", proposta: semSelo, feito };
+  if (!(await celularAindaVale(c))) return encerrado(MSG.celularFora);
+  if (c.situacao !== "AGUARDANDO") return encerrado(motivoDaSituacao(c.situacao));
+  const lida = lerProposta(proposta.token);
+  if (!lida.ok) return encerrado(MSG.vencido);
+  return { situacao: "aberto", proposta: semSelo, vence: new Date(lida.conteudo.expira).toISOString() };
+}

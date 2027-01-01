@@ -4,9 +4,12 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { lerAviso } from "@/lib/whatsapp/aviso";
 import {
-  ALFABETO_CODIGO, comandoAtivo, faltasDaOs, gravarComandoAtivo, idDoBotao, lerBotao, lerCodigo, MSG, paraOAtendimento, pedeComando, respostaDigitada, resumoDoCartao, textoDoCodigo,
+  ALFABETO_CODIGO, comandoAtivo, faltasDaOs, gravarComandoAtivo, idDoBotao, lerBotao, lerCodigo, MSG, paraOAtendimento, pedeComando, pedidosDaFala, respostaDigitada, resumoDoCartao, textoDoCodigo,
 } from "@/lib/whatsapp/comando/regras";
-import { enviarBotoes } from "@/lib/whatsapp/meta";
+import { confirmaNaConversa } from "@/lib/whatsapp/comando/cartao";
+import { enviarBotoes, enviarLink } from "@/lib/whatsapp/meta";
+import { TIPOS_ACAO } from "@/lib/ia/acoes-token";
+import { PASSOS_FECHAR } from "@/lib/ia/fechar-os";
 
 const doCookie = vi.hoisted(() => vi.fn(async () => ({ user: { id: "do-cookie" } })));
 vi.mock("next-auth", () => ({ default: () => ({ handlers: {}, signIn: vi.fn(), signOut: vi.fn(), auth: doCookie }), CredentialsSignin: class extends Error {} }));
@@ -42,7 +45,9 @@ describe("a mensagem", () => {
     expect(paraOAtendimento("Atendimento: falar com o financeiro")).toBe(true);
     expect(paraOAtendimento("abre um atendimento pra padaria")).toBe(false);
     expect(pedeComando(["abre uma os pra padaria"])).toBe(true);
-    for (const t of ["bom dia", "fecha a OS-107", "lança a despesa de 50 reais", "emite a nota da OS-107", "cobra o cliente"]) expect(pedeComando([t])).toBe(false);
+    for (const t of ["fecha a OS-107", "terminei na padaria, usei 2 m de tubo", "faz um orçamento pra clínica", "instalação de 3 splits na clínica"]) expect(pedeComando([t])).toBe(true);
+    expect(pedidosDaFala(["fecha a OS-107 e manda o boleto"])).toEqual(["preparar_fechamento_os"]);
+    for (const t of ["bom dia", "lança a despesa de 50 reais", "emite a nota da OS-107", "cobra o cliente"]) expect(pedeComando([t])).toBe(false);
   });
   it("o id do botão vem do aviso da Meta; a mensagem comum não ganha o campo", () => {
     const aviso = (msg: object) => lerAviso({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: { metadata: { phone_number_id: "100000000000001" }, messages: [{ id: "wamid.1", from: "5511900000001", timestamp: "1797339600", ...msg }] } }] }] }).mensagens[0];
@@ -71,6 +76,31 @@ describe("o cartão na conversa", () => {
     expect(JSON.parse(String(f.mock.calls[0][1].body))).toEqual({
       messaging_product: "whatsapp", recipient_type: "individual", to: "5511900000001", type: "interactive", context: { message_id: "wamid.IN" },
       interactive: { type: "button", body: { text: "a".repeat(1024) }, action: { buttons: [{ type: "reply", reply: { id: "cmd:confirmar:x", title: "Confirmar" } }] } },
+    });
+  });
+});
+
+describe("onde cada ação confirma", () => {
+  const c = (tipo: string, dados = {}) => ({ tipo, dados }) as never;
+  it("na conversa, só abrir OS, o fechamento sem dinheiro nem cliente e o orçamento com todos os preços; o resto, nunca", () => {
+    const sela = { relatorioAutomatico: false, edicao: {} };
+    expect(TIPOS_ACAO.filter((t) => confirmaNaConversa(c(t, sela), ["concluir"]))).toEqual(["criar_os", "novo_orcamento", "fechar_os"]);
+    expect(PASSOS_FECHAR.filter((p) => confirmaNaConversa(c("fechar_os", sela), [p]))).toEqual(["materiais", "concluir"]);
+    for (const p of ["faturar", "boleto", "nota", "relatorio"] as const) expect(confirmaNaConversa(c("fechar_os", sela), ["materiais", "concluir", p])).toBe(false);
+  });
+  it("relatório que sai sozinho ao concluir é mensagem ao cliente; sem passo, sem preço e Desfazer também não confirmam", () => {
+    expect(confirmaNaConversa(c("fechar_os", { relatorioAutomatico: true }), ["concluir"])).toBe(false);
+    expect(confirmaNaConversa(c("fechar_os", {}), ["concluir"])).toBe(false);
+    expect(confirmaNaConversa(c("fechar_os", { relatorioAutomatico: false }))).toBe(false);
+    expect(confirmaNaConversa(c("novo_orcamento"))).toBe(false);
+    expect(confirmaNaConversa({ tipo: "criar_os", dados: {}, volta: {} })).toBe(false);
+  });
+  it("o link sai no formato da Meta", async () => {
+    const f = vi.fn(async (_u: string, _i: RequestInit) => new Response(JSON.stringify({ messages: [{ id: "wamid.X" }] })));
+    vi.stubGlobal("fetch", f);
+    await enviarLink({ phoneNumberId: "1", wabaId: "2", token: "t" }, "5511900000001", "a".repeat(2000), { titulo: "Conferir e confirmar", url: "https://app.frivo.test/x" });
+    expect(JSON.parse(String(f.mock.calls[0][1].body))).toMatchObject({
+      type: "interactive", interactive: { type: "cta_url", body: { text: "a".repeat(1024) }, action: { name: "cta_url", parameters: { display_text: "Conferir e confirmar", url: "https://app.frivo.test/x" } } },
     });
   });
 });
