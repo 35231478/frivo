@@ -12,7 +12,7 @@ import { pedidoCompraEdicaoSchema } from "@/lib/validations";
 import { colunasDaCompra, conferirClassificacao, criarRepeticao, daTelaDaCompra, historicoDaCompra, lancarCompra, mexeNoLancamento, recusaDaCompra, respostaDaCompra } from "@/lib/compras/compra-server";
 import { ErroRecebimento, desfazerRecebimentos, modulosDaCompra } from "@/lib/compras/recebimento-server";
 import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
-import { movimentoDoPedido, statusDoMovimento } from "@/lib/compras/movimento";
+import { LABEL_TIPO_COMPRA, movimentoDoPedido, statusDoMovimento, type TipoCompra } from "@/lib/compras/movimento";
 import { erroNoCampo } from "@/lib/forms/erros-server";
 import { MSG_PEDIDO_MUDOU, mudancasPedido, pedidoEditavel, problemaDoRecebido, podeEditarPedido, podeVerPedido, podeVincularNf, veValoresDoPedido, type PedidoComparavel } from "@/lib/compras/pedido";
 import { classificarContasDaNota, dadosDaCompraComNota } from "@/lib/compras/compra-com-nota-server";
@@ -220,6 +220,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const h = await historicoDaCompra(empresaId, telaAntes!.compra!, compra);
     antes.campos = h.antes; depois.campos = h.depois;
   }
+  // O editor da OS, do orçamento e da obra só troca entre produtos e serviços; o resto da compra fica como estava
+  const tipoCompra = d.tipoCompra;
+  if (!compra && tipoCompra) {
+    antes.campos = { "Tipo de compra": LABEL_TIPO_COMPRA[pedido.tipoCompra as TipoCompra] };
+    depois.campos = { "Tipo de compra": LABEL_TIPO_COMPRA[tipoCompra] };
+  }
   const mudancas = mudancasPedido(antes, depois);
   // A compra já lançada só sai e entra de novo quando muda o que mexe no estoque ou nas contas
   const relancar = !!compra && recebida && (soTipo || mexeNoLancamento({ compra: telaAntes!.compra!, fornecedorId: pedido.fornecedorId, itens: telaAntes!.itens }, compra, fornecedorId));
@@ -267,7 +273,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       where: { id },
       data: {
         compradorId, fornecedorId, prazoNecessario: prazo, observacao: depois.observacao, motivo,
-        ...(compra && colunasDaCompra(compra)),
+        ...(compra ? colunasDaCompra(compra) : tipoCompra && !recebidos.length && { tipoCompra }),
         ...(compra && !recebidos.length && { status: statusDoMovimento(compra.movimento, "SOLICITADO"), ...(recebida && { statusEm: new Date() }) }),
       },
     });

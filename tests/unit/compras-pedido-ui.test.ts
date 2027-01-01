@@ -185,6 +185,17 @@ describe("editor do pedido", () => {
     expect(salvo).toHaveBeenCalledOnce();
   });
 
+  it("compra de serviços: sem o campo Produto, e o tipo vai no pedido", async () => {
+    respostas["POST /api/pedidos-compra"] = { status: 201, corpo: { ...PEDIDO, whatsappUrl: null } };
+    const { EditorPedido } = await import("@/components/compras/editor-pedido");
+    await renderizar(createElement(EditorPedido, { ordemServicoId: "os1", onSalvo: () => {}, onCancelar: () => {} }));
+    await escolher($('[data-campo="tipoCompra"]'), "SERVICO");
+    expect($("[data-item-editor] .hidden label")?.textContent).toBe("Produto");
+    await digitar(campo("descricao"), "Instalação pelo parceiro");
+    await clicar($("[data-salvar-pedido]"));
+    expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toMatchObject({ tipoCompra: "SERVICO", itens: [{ produtoId: null, descricao: "Instalação pelo parceiro" }] });
+  });
+
   it("ES-01: pedido novo com comprador abre a aba do WhatsApp já no clique (antes da resposta) e leva ao wa.me", async () => {
     const aba = { closed: false, opener: {}, location: { href: "" }, close: vi.fn() };
     const ordem: string[] = [];

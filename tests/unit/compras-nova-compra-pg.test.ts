@@ -434,6 +434,29 @@ describe.skipIf(!URL_PG)("Nova compra (PostgreSQL real)", () => {
     expect(await classificacao(q.id)).toEqual(["catD", "cc1"]);
   });
 
+  it("serviço de terceiro pedido pela OS: recebe sem produto e vira conta a pagar; como produto, não recebe", async () => {
+    await prisma.cliente.upsert({ where: { id: "cOs" }, update: {}, create: { id: "cOs", empresaId: "e1", nome: "Clínica Exemplo", cpfCnpj: "" } });
+    await prisma.ordemServico.upsert({ where: { id: "osP" }, update: {}, create: { id: "osP", empresaId: "e1", numero: "OS-P", clienteId: "cOs", criadoPorId: "uAdm", descricao: "x" } });
+    const itens = [{ id: null as string | null, produtoId: null, descricao: "Instalação pelo parceiro", quantidade: 1, unidade: "sv", valorEstimado: 900 }];
+    const receber = async (p: any) => chamar("pedidos-compra/[id]/recebimentos", "POST", { itens: [{ pedidoItemId: p.itens[0].id, quantidade: 1, valorUnitario: 900 }], data: HOJE, primeiroVencimento: VENC[0], categoriaId: "catD" }, { id: p.id });
+    const antes = (await vivas()).length;
+    // O pedido de antes, sem dizer o tipo, é de produto: não recebe o que não tem produto. Trocado para serviço, recebe
+    const velho = (await chamar("pedidos-compra", "POST", { ordemServicoId: "osP", fornecedorId: "f1", itens })).json;
+    expect((await receber(velho)).status).toBe(400);
+    const editado = await chamar("pedidos-compra/[id]", "PUT", { fornecedorId: "f1", tipoCompra: "SERVICO", itens: [{ ...itens[0], id: velho.itens[0].id }] }, { id: velho.id });
+    expect(editado.json.compra.tipoCompra).toBe("SERVICO");
+    expect(editado.json.mudancas.join()).toContain("Compra de serviços");
+    expect((await receber(editado.json)).status).toBeLessThan(300);
+    // Já nasce como serviço
+    const novo = (await chamar("pedidos-compra", "POST", { ordemServicoId: "osP", fornecedorId: "f1", tipoCompra: "SERVICO", itens })).json;
+    const r = await receber(novo);
+    expect(r.json).toMatchObject({ status: "CONCLUIDO", valorTotal: 900, entradas: [] });
+    expect((await vivas()).length).toBe(antes + 2);
+    // A edição sem o tipo não muda o que estava escolhido
+    const solto = (await chamar("pedidos-compra", "POST", { ordemServicoId: "osP", fornecedorId: "f1", tipoCompra: "SERVICO", itens })).json;
+    expect((await chamar("pedidos-compra/[id]", "PUT", { fornecedorId: "f1", itens: [{ ...itens[0], id: solto.itens[0].id }] }, { id: solto.id })).json.compra.tipoCompra).toBe("SERVICO");
+  });
+
   it("veio a mais: entra o que chegou, o pedido sobe junto e o histórico diz; se a tela não mostrou a sobra, recusa", async () => {
     const p = await nova({ movimento: "PEDIDO", prazoNecessario: somarDias(HOJE, 5), dataRecebimento: null, horaRecebimento: null });
     const receber = (quantidade: number, extra: object = {}) => chamar("pedidos-compra/[id]/recebimentos", "POST",
