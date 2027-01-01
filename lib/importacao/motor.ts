@@ -387,11 +387,14 @@ function colunasMudadas(def: DefImportacao, ctx: ContextoImportacao, v: Record<s
   return linhas.map(difere).sort((a, b) => a.length - b.length)[0];
 }
 
-/** "Total", "Total geral", "Totais:" na 1ª célula preenchida: rodapé do relatório */
-const ehTotal = (l: Celula[]) => { const p = l.find((c) => !vazia(c)); return typeof p === "string" && /^(sub)?tota(l|is)( geral| do periodo| do período)?\s*:?$/i.test(p.trim()); };
+/** "Total", "Total geral", "Totais:", "Total de clientes: 44" na 1ª célula preenchida: rodapé do relatório */
+const ehTotal = (l: Celula[]) => { const p = l.find((c) => !vazia(c)); return typeof p === "string" && /^(sub)?tota(l|is)(( geral| do periodo| do período)?\s*:?|( d[aeo]s? [\p{L} ]+)?\s*:\s*(r\$)?\s*[\d.,]*|( d[aeo]s? [\p{L} ]+)|\s+de\s+\d+ [\p{L} ]+)$/iu.test(p.trim()); };
 
-/** A linha inteira, para achar a que foi copiada duas vezes */
-const linhaInteira = (l: Celula[]) => JSON.stringify(l.map((c) => (vazia(c) ? "" : String(c).trim()))).replace(/(,"")+\]$/, "]");
+/**
+ * A linha inteira, para achar a que foi copiada duas vezes. Sem as colunas de serviço (linha_original, motivo_do_erro):
+ * na planilha de erros enviada de volta, elas são o que as duas têm de diferente.
+ */
+const linhaInteira = (l: Celula[], servico: ReadonlySet<number>) => JSON.stringify(l.map((c, i) => (vazia(c) || servico.has(i) ? "" : String(c).trim()))).replace(/(,"")+\]$/, "]");
 
 export function analisar(original: Tabela, def: DefImportacao, ctx: ContextoImportacao, ligacoes?: Ligacoes): Analise {
   const tabela = consertarTabela(original);
@@ -417,6 +420,7 @@ export function analisar(original: Tabela, def: DefImportacao, ctx: ContextoImpo
   }
   const vistas = new Map<string, number>(); // chave de dedup → primeira linha da planilha
   const inteiras = new Map<number, string>(); // linha da planilha → tudo que ela traz
+  const servico = new Set(tabela[iCab].flatMap((c, i) => (COLUNAS_DE_SERVICO.has(normalizar(String(c ?? ""))) ? [i] : [])));
   const contas = new Map<number, ContaDaLinha>();
   const ler = ({ l, linha }: (typeof corpo)[number], propria?: string | null): LinhaAnalisada => {
     const v: Record<string, Celula> = {};
@@ -427,6 +431,8 @@ export function analisar(original: Tabela, def: DefImportacao, ctx: ContextoImpo
       v[c.chave] = i === undefined ? null : desprotegerFormula(l[i] ?? null);
       valores[c.titulo] = comoNaPlanilha(v[c.chave], c.tipo);
     }
+    // Só sobrou texto nas colunas que não entram (a categoria arrastada até o fim da planilha): não há o que corrigir
+    if (Object.values(v).every(vazia)) return { linha, status: "fora", rotulo: ehTotal(l) ? "Total" : "", erros: [ehTotal(l) ? "É a linha de total do relatório." : "Linha sem dado nas colunas que entram."], valores };
     const acento = avisoDeAcento(original[linha - 1], l);
     const atual = ctx.atuais?.get(texto(v.id_sistema) ?? "");
     if (atual) for (const c of def.colunas) if (!c.obrig && c.chave !== "id_sistema" && mesmoValor(v[c.chave], atual[c.chave])) v[c.chave] = null;
@@ -436,18 +442,19 @@ export function analisar(original: Tabela, def: DefImportacao, ctx: ContextoImpo
     try { r = def.validar(v, ctx, atual, mudou, propria); } catch { r = { ok: false, erros: ["Não foi possível ler esta linha. Tente de novo."], rotulo: "" }; }
     if (r.conta && !deFormato.has(linha)) contas.set(linha, r.conta); else contas.delete(linha);
     if (!r.ok && r.fora) return { linha, status: "fora", rotulo: r.rotulo, erros: r.erros, valores, ...(r.avisos?.length && { avisos: r.avisos }), ...(r.existenteId && { existenteId: r.existenteId }) };
-    if (!r.ok && ehTotal(l)) return { linha, status: "fora", rotulo: r.rotulo || "Total", erros: ["É a linha de total do relatório."], valores };
+    // Cliente sem documento é aceito: o "Total geral" sozinho na linha viraria um cliente com esse nome
+    if (ehTotal(l) && (!r.ok || l.filter((c) => !vazia(c)).length === 1)) return { linha, status: "fora", rotulo: r.rotulo || "Total", erros: ["É a linha de total do relatório."], valores };
     const formato = deFormato.get(linha) ?? [];
     if (!r.ok || formato.length) return { linha, status: "erro", rotulo: r.rotulo, erros: [...(r.ok ? [] : r.erros), ...formato], valores };
 
     // Repetida na própria planilha (a 1ª ocorrência vale)
     const kRep = def.conferirIguais ? undefined : r.chaves.find((k) => vistas.has(k));
-    if (kRep !== undefined && def.linhaIgualFora && inteiras.get(vistas.get(kRep)!) === linhaInteira(l))
+    if (kRep !== undefined && def.linhaIgualFora && inteiras.get(vistas.get(kRep)!) === linhaInteira(l, servico))
       return { linha, status: "fora", rotulo: r.rotulo, erros: [`Igual à linha ${vistas.get(kRep)}: entra uma vez só.`], valores };
     if (kRep !== undefined)
       return { linha, status: "erro", rotulo: r.rotulo, erros: [def.msgRepetida?.(vistas.get(kRep)!, tipoChave(kRep)) ?? `Repete a linha ${vistas.get(kRep)} (mesmo ${tipoChave(kRep)}). Apague uma das duas ou corrija a chave.`], valores };
     for (const k of r.chaves) vistas.set(k, linha);
-    if (def.linhaIgualFora) inteiras.set(linha, linhaInteira(l));
+    if (def.linhaIgualFora) inteiras.set(linha, linhaInteira(l, servico));
 
     const naoExiste = def.chavesQueExistem?.map((c) => {
       const k = r.chaves.find((x) => x.startsWith(c.prefixo) && !ctx.existentes.has(x));
@@ -517,7 +524,7 @@ export function resumoDasLinhas(linhas: LinhaAnalisada[]): Analise["resumo"] {
 }
 
 const TIPOS_CHAVE: Record<string, string> = {
-  id: "id_sistema", cod: "código", doc: "CNPJ/CPF", nome: "nome", serie: "nº de série", pat: "patrimônio/TAG", orig: "código de origem",
+  id: "id_sistema", cod: "código", doc: "CNPJ/CPF", nome: "nome", serie: "nº de série", pat: "patrimônio/TAG", orig: "código de origem", sku: "código (SKU)", cpf: "CPF", placa: "placa",
   // Cadastros que vivem DENTRO de um cliente: a chave é "<id do cliente>|<valor>"
   un: "nome de local no mesmo cliente", ctmail: "e-mail no mesmo cliente", ctnome: "nome no mesmo cliente",
   // Receitas (lib/importacao/receitas): com código de referência e sem

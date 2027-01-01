@@ -321,7 +321,7 @@ describe.skipIf(!URL_PG)("Implantação, levas 3 e 4 (PostgreSQL real)", () => {
       expect(await tipos(fmtCpf(CPF_A))).toEqual(["to-inst", "to-prev"]);
       expect(await tipos(fmtCpf(CPF_B))).toEqual(["to-inst", "to-prev"]);
       expect(await tipos(fmtCpf(CPF_C))).toEqual([]);
-      expect(r.json.avisos.filter((a: any) => /Sem tipos_os/.test(a.avisos.join(" "))).map((a: any) => a.linha)).toEqual([4]);
+      expect(r.json.avisos.filter((a: any) => /Sem tipos de OS/.test(a.avisos.join(" "))).map((a: any) => a.linha)).toEqual([4]);
       expect(erroGravado(r, 6)).toMatch(/tipos_os “Só da outra” não existe\. Opções válidas: Instalação, Manutenção Preventiva\./);
       // Atualizar: vazio não muda; com valor, vale a lista e o tipo inativo que a ficha guarda continua
       await prisma.tecnico.updateMany({ where: { cpf: fmtCpf(CPF_A) }, data: { crea: null } });
