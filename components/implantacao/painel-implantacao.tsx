@@ -61,7 +61,8 @@ type Acao =
  * Implantação: o passo a passo, uma linha por etapa — a situação contada no servidor e UMA ação principal (importar a
  * planilha, abrir a configuração que falta ou a lista). O detalhe (o que já existe, as outras planilhas, os modelos,
  * "Não se aplica / fazer depois" e as importações com o desfazer) fica ao abrir a etapa; a próxima já vem aberta.
- * Só aparecem planilhas que a pessoa pode importar e cujo módulo está ligado. Importar algo recarrega a tela.
+ * Só aparecem planilhas que a pessoa pode importar e cujo módulo está ligado. A tela recarrega ao FECHAR a janela da
+ * importação: antes disso, a etapa feita tiraria o botão do lugar e a janela com o resultado (avisos, desfazer) junto.
  * Etapa nova: uma definição em lib/implantacao/etapas (esta tela não muda).
  */
 export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[]; progresso: Progresso; lotes?: LoteLista[] }) {
@@ -165,7 +166,7 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
                     )}
                     {acao.tipo === "fotos" ? <ImportarFotosEquipamentos rotulo="Importar fotos" />
                       : acao.tipo === "etiquetas" ? <ImportarEtiquetasEquipamentos rotulo="Importar etiquetas" />
-                      : acao.tipo === "importar" ? <ImportarPlanilha entidade={acao.entidade} rotulo={acao.rotulo} variante={proxima ? "primary" : "secondary"} />
+                      : acao.tipo === "importar" ? <ImportarPlanilha entidade={acao.entidade} rotulo={acao.rotulo} variante={proxima ? "primary" : "secondary"} atualizarAoFechar />
                       : acao.tipo === "secao" ? <Link href={hrefSecaoConfig(acao.secao)} scroll={false} className={botaoLink(proxima)}>{acao.rotulo}</Link>
                       : acao.tipo === "novo" ? <Link href={acao.href} data-novo-pela-tela={e.id} className={botaoLink(proxima)}>{acao.rotulo}</Link>
                       : <Link href={acao.href} data-abrir-lista={e.id} className={botaoLink(proxima)}>Abrir a lista</Link>}
@@ -204,7 +205,7 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
                 {e.nota && <p className="text-xs text-ink-muted" data-etapa-nota>{e.nota}</p>}
                 {(outrosBotoes.length > 0 || (complemento && acao?.tipo !== complemento) || (e.href && acao?.tipo !== "lista")) && (
                   <div className="flex flex-wrap items-center gap-2">
-                    {outrosBotoes.map((x) => <ImportarPlanilha key={x} entidade={x} rotulo={rotuloImportar(x)} />)}
+                    {outrosBotoes.map((x) => <ImportarPlanilha key={x} entidade={x} rotulo={rotuloImportar(x)} atualizarAoFechar />)}
                     {fotos && acao?.tipo !== "fotos" && <ImportarFotosEquipamentos rotulo="Importar mais fotos" />}
                     {etiquetas && acao?.tipo !== "etiquetas" && <ImportarEtiquetasEquipamentos rotulo="Importar mais etiquetas" />}
                     {e.href && acao?.tipo !== "lista" && (
