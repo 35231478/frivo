@@ -10,12 +10,12 @@
 | Concluir a OS | Material, quando a empresa exige a prestação de contas para concluir | |
 | Faturar | Concluir | Os da cobrança, abaixo |
 | Emitir NFS-e | Faturar | |
-| Emitir boleto | A nota autorizada | |
+| Emitir boleto | Faturar | |
 | Enviar o relatório da OS | Concluir | Quem recebe |
 
 O material vem antes da conclusão por dois motivos: a empresa pode exigir a prestação de contas para concluir, e o material cobrado precisa estar na OS quando a fatura sai.
 
-O boleto espera a nota porque a cobrança da fatura só libera com ela, a mesma regra da tela da fatura. No fechamento, a fatura já sai com o vencimento pedido e o passo do boleto diz o que espera. Com a nota autorizada, "manda o boleto da OS-1284" traz um cartão só com ele.
+O boleto não espera a nota, a mesma regra da tela da fatura da OS. O passo avisa: "A nota ainda não foi emitida." Com retenção prevista, o boleto sai pelo líquido, e o aviso diz o valor. Se a nota sair depois com outro valor, a fatura avisa, e o boleto não muda sozinho. Nada sai sem o Confirmar: o passo só vem marcado quando a pessoa pede o boleto. Contrato e medição continuam esperando a nota.
 
 ## Os campos
 

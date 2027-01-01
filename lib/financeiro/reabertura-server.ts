@@ -29,17 +29,21 @@ async function origemDaConta(tx: Tx, c: Origem): Promise<Origem> {
  * contrato, orçamento aprovado, parcela da obra) era "Previsto" antes da baixa e volta a ser. Como "A receber", a
  * mensalidade recebida e estornada contava como mês já cobrado, e o Faturar o mês pulava o contrato.
  */
-export async function situacaoDaContaReaberta(tx: Tx, conta: Origem): Promise<"PREVISTO" | "A_RECEBER"> {
+export async function situacaoDaContaReaberta(tx: Tx, conta: Origem & { boletoId: string | null }): Promise<"PREVISTO" | "A_RECEBER"> {
   const o = await origemDaConta(tx, conta);
   if (o.medicaoId) {
     const m = await tx.medicao.findUnique({ where: { id: o.medicaoId }, select: { status: true } });
-    return m && ["AGUARDANDO_PC", "PC_RECEBIDO", "APROVADA"].includes(m.status) ? "PREVISTO" : "A_RECEBER";
+    if (!m || !["AGUARDANDO_PC", "PC_RECEBIDO", "APROVADA"].includes(m.status)) return "A_RECEBER";
+    // O boleto da fatura da OS saiu antes da nota: a conta já estava liberada
+    return conta.boletoId ? "A_RECEBER" : "PREVISTO";
   }
   return (o.contratoId && o.refAno && o.refMes) || o.orcamentoId || o.projetoParcelaId ? "PREVISTO" : "A_RECEBER";
 }
 
 /** O passo da fatura antes de paga: boleto, nota ou, sem nota, à espera do pedido do cliente ou liberada para a nota */
 async function passoAntesDePaga(tx: Tx, id: string, m: { nfNumero: string | null; boletoUrl: string | null; avulsa: boolean; pcNumero: string | null }) {
+  // Boleto antes da nota (fatura da OS): o passo continua sendo a nota
+  if (m.avulsa && !m.nfNumero && !m.boletoUrl) return "PC_RECEBIDO" as const;
   if (await faturaTemBoletoVivo(tx, { id, boletoUrl: m.boletoUrl })) return "BOLETO_GERADO" as const;
   if (m.nfNumero) return "NF_EMITIDA" as const;
   if (m.avulsa || m.pcNumero) return "PC_RECEBIDO" as const;

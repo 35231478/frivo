@@ -240,7 +240,7 @@ export const ROTULO_EVENTO_CR: Record<string, string> = {
   CRIADA: "Criada", EDITADA: "Editada", RECEBIDA: "Recebimento informado", CANCELADA: "Cancelada", DESCANCELADA: "Reaberta", EXCLUIDA: "Excluída",
   BOLETO_EMITIDO: "Boleto emitido", BOLETO_CANCELADO: "Boleto cancelado", BOLETO_PAGO_ENCERRADA: "Boleto pago no banco, sem baixa", BOLETO_VENCIMENTO: "Vencimento do boleto alterado", COBRANCA_ENVIADA: "Cobrança enviada", CONFIRMACAO_ENVIADA: "Confirmação de pagamento enviada",
   COBRANCA_DEVOLVIDA: "E-mail devolvido",
-  FATURADA: "Faturada", REABERTA: "Voltou a ser previsão", RETENCOES: "Retenções",
+  FATURADA: "Faturada", LIBERADA_SEM_NOTA: "Liberada sem a nota fiscal", REABERTA: "Voltou a ser previsão", RETENCOES: "Retenções",
   PARCELADA: "Parcelada", RECEBIMENTO_PARCIAL: "Recebimento parcial", TARIFA_LANCADA: "Tarifa do banco lançada", TARIFA_RETIRADA: "Tarifa do banco retirada", REAJUSTADA: "Parcelas reajustadas",
   PERDA: "Marcada como perda", PERDA_REVERTIDA: "Perda revertida", ESTORNADA: "Recebimento estornado",
   RENEGOCIADA: "Renegociada", RENEGOCIACAO: "Renegociação", RENEGOCIACAO_DESFEITA: "Renegociação desfeita",
