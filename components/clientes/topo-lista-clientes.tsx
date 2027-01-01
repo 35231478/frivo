@@ -69,6 +69,14 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
   const [repetidos, setRepetidos] = useState(false);
   const [importando, setImportando] = useState(false);
   const [importandoNota, setImportandoNota] = useState(false);
+  // ?importar=1 (Primeiros passos): a importação já aberta; recarregar não abre de novo
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("importar") !== "1") return;
+    url.searchParams.delete("importar");
+    window.history.replaceState(window.history.state, "", url);
+    setImportando(true);
+  }, []);
   // Na aba Fornecedores, a planilha é a dos fornecedores (com quem também é cliente)
   const exporta = aba === "fornecedores" ? "fornecedores" : "clientes";
   const podeExportar = (PERMISSOES_EXPORTACAO[exporta] ?? []).some(([m, a]) => pode(m, a));
