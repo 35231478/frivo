@@ -32,9 +32,10 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | BK | 24, de #2542 a #2545 e de #2547 a #2566 | `claude/pacote-bk`, sobre a master | `bcf074a24` | #2567, já na master |
 | BL | 24, de #2569 a #2592 | `claude/pacote-bl`, sobre a master com o #2568 | `9426f3563` | #2598, já na master |
 | BM | 31, de #2593 a #2597 e de #2599 a #2624 | `claude/pacote-bm`, sobre a master com o BL | `5f8df706c` | #2637, já na master |
-| BN | 28: de #2625 a #2636, de #2638 a #2652 e o #2682 | `claude/pacote-bn`, sobre a master com o BM | a ponta do ramo | em PR, à espera da CI e do merge |
+| BN | 28: de #2625 a #2636, de #2638 a #2652 e o #2682 | `claude/pacote-bn`, sobre a master com o BM | `9b0270f65` | #2676, já na master |
+| BO | 47: de #2653 a #2675, de #2677 a #2681 e de #2683 a #2701 | `claude/pacote-bo`, sobre a master com o BN | a ponta do ramo | em PR, à espera da CI e do merge |
 
-- **O que chegar agora:** a lista do BN está fechada. O que vier depois do #2652 vai para o BO, menos o #2682, que a coordenação pediu no BN.
+- **O que chegar agora:** a lista do BO está fechada. O que vier depois do #2701 vai para o BP, junto com a divisão nova da checagem de tipos da sessão Números.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -507,9 +508,23 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - D-76 (#2651): a visita nunca reaberta que termina como Não concluída conta as horas? Hoje fica com zero. A recomendação é contar;
   - D-77 (#2652): cadastro de plantão com revezamento. Hoje vale a jornada da semana.
 
+### BO
+
+- **PRs:** #2653 a #2675, #2677 a #2681 e #2683 a #2701. O #2682 já entrou no BN. O #2691 traz o código do #2677.
+- **Inter:** nenhuma linha da emissão mudou.
+- **Conflitos:**
+  - itens do pedido de compra (#2666 com o #2659): o tipo do pedido decide as colunas, e os valores continuam escondidos de quem não os vê;
+  - falhas da Frivo IA (#2677 e #2691): a despesa, a baixa, o aviso de atraso e o cadastro;
+  - planos do contrato (#2681 com o #2679): a ART a confirmar e as visitas separadas da cobrança;
+  - dois arquivos de teste (#2675 e #2681): ficam os testes dos dois lados.
+- **Cruzamentos com teste:**
+  - pedido de serviço editado por quem não vê valores: continua de serviço, e o preço não chega nem se perde (#2659 e #2666);
+  - plano renovado com visitas separadas da cobrança: mantém a frequência das visitas e pede a confirmação da ART (#2679 e #2681);
+  - visita, agenda e Meu dia no app: nenhum valor da OS sai para o técnico, para o Parceiro nem com todas as permissões ligadas (#2653, #2659, #2669, #2692, #2698, #2699 e #2700).
+
 ## Arquivos de SQL
 
-Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB, o BC e o BH não têm SQL. Os do BI ao BN já estão em produção.
+Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB, o BC e o BH não têm SQL. Os do BI ao BO já estão em produção.
 
 | Pacote | Arquivo em `prisma/sql/` |
 |---|---|
@@ -549,6 +564,8 @@ Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, 
 | BM | `2027-07-27_compra_item_medida.sql`, já aplicado em produção |
 | BM | `2027-07-28_whatsapp_comandos_dados.sql`, já aplicado em produção |
 | BN | `2027-07-28_horas_nao_concluidas.sql`, já aplicado em produção |
+| BO | `2027-07-29_frequencia_das_visitas.sql`, já aplicado em produção |
+| BO | `2027-07-29_indices_os_e_app.sql`, já aplicado em produção |
 
 ## Decisões de 24/12
 
@@ -558,7 +575,7 @@ Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, 
 
 ## Como retomar
 
-1. **BN:** esperar a CI e o merge. O BO começa depois, com o que chegar após o #2652.
+1. **BO:** esperar a CI e o merge. O BP começa depois, com o que chegar após o #2701 e a divisão nova da checagem de tipos.
 2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
 3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.

@@ -14,6 +14,7 @@ export function ondeFotosGerais(osId: string, excetoAtividadeId?: string): Prism
 
 /** As de cada atividade da OS, numa leitura só: atividadeId → quantas */
 export async function fotosGeraisPorAtividade(osId: string): Promise<Map<string, number>> {
+  // sem-empresa: carregarExecucoes (lib/execucao/dados) só chega aqui com visitas desta OS já lidas pela empresa
   const grupos = await prisma.osAnexo.groupBy({ by: ["atividadeId"], where: ondeFotosGerais(osId), _count: { _all: true } });
   return new Map(grupos.map((g) => [g.atividadeId!, g._count._all]));
 }
