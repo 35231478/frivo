@@ -217,6 +217,7 @@ const DEFINICOES = [
   {
     id: "servicos", titulo: "Serviços", descricao: "O que a empresa vende, com o preço: preenche o orçamento e a OS.", opcional: true,
     feita: (c) => (c.servicos ?? 0) > 0, itens: (c) => [{ rotulo: "Serviços", valor: c.servicos ?? 0, secao: "servicos" }],
+    importacoes: ["servicos"],
   },
   {
     id: "contas", titulo: "Contas financeiras", descricao: "O banco ou a caixinha onde o dinheiro entra e sai.", modulos: ["financeiro"], opcional: true,
