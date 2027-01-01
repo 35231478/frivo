@@ -279,6 +279,9 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoEditar, aoAbrir, rota }:
             {d.feito.abrir && abrirValido(d.feito.abrir.url) && (
               <a href={d.feito.abrir.url} target="_blank" rel="noopener noreferrer" className="text-acento hover:underline" data-abrir-mensagem>{d.feito.abrir.rotulo}</a>
             )}
+            {d.feito.mensagens?.filter((m) => abrirValido(m.url)).map((m) => (
+              <a key={m.url} href={m.url} target="_blank" rel="noopener noreferrer" className="text-acento hover:underline" data-abrir-mensagem>{m.rotulo}</a>
+            ))}
           </p>
         </div>
         <DesfazerDoCartao feito={d.feito} aoDesfazer={(desfeito) => aoMudar({ situacao: "feita", feito: { ...d.feito, desfazer: undefined, pergunta: undefined, desfeito } })} />

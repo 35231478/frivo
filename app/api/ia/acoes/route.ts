@@ -25,6 +25,7 @@ import { executarBanco } from "@/app/api/ia/acoes/executar-banco";
 import { executarCobranca } from "@/app/api/ia/acoes/executar-cobranca";
 import { executarFecharOs, fechamentoSchema } from "@/app/api/ia/acoes/fechar-os";
 import { edicaoOrcarSchema, produtoConfirmado } from "@/app/api/ia/acoes/orcar";
+import { executarLembrete } from "@/app/api/ia/acoes/executar-lembrete";
 import { executarVolta, fotoDeAntes, montarVolta, type Volta } from "@/app/api/ia/acoes/desfazer";
 import { REQUISITOS_ACAO } from "@/lib/ia/requisitos-acao";
 import { AUTONOMIA_DA_ACAO, MSG_NIVEL_SEM_PREPARO } from "@/lib/ia/autonomia";
@@ -166,18 +167,7 @@ async function executarSemana(c: ConteudoProposta, ctx: ContextoIA, base: string
     return { ok: true, feito: { texto: `Contrato${d.numero ? ` ${d.numero}` : ""} renovado até ${fim}.`, href: `/contratos/${id}` }, registro: id };
   }
   if (c.tipo === "lembrete_cobranca") {
-    const r = await lembreteRota(pedido(base, "/api/financeiro/inadimplentes/lembrete", "POST", { clienteId: d.clienteId, contas: d.contas, canal: d.canal }));
-    if (!r.ok) return { ok: false, erro: await erroDa(r), status: r.status };
-    const url = abrirValido(d.url) ? d.url as string : null;
-    return {
-      ok: true,
-      feito: {
-        texto: "Lembrete registrado nas contas. A mensagem sai quando for enviada.",
-        href: `/financeiro/relatorios/inadimplentes`,
-        ...(url && { abrir: { rotulo: d.canal === "whatsapp" ? "Abrir o WhatsApp" : "Abrir o e-mail", url } }),
-      },
-      registro: String(d.clienteId),
-    };
+    return executarLembrete(c, ctx, { registrar: (dados) => lembreteRota(pedido(base, "/api/financeiro/inadimplentes/lembrete", "POST", dados)), erroDa, linkValido: abrirValido });
   }
   if (c.tipo === "faturar_mes") {
     const r = await faturarMesRota(pedido(base, "/api/faturar-mes", "POST", { competencia: d.competencia, clientes: d.clientes }));

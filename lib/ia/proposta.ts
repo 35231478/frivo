@@ -54,6 +54,8 @@ export interface FeitoIA {
   texto: string; href?: string;
   /** Fase 6: a mensagem ao cliente fica pronta e quem manda é a pessoa (o WhatsApp ou o e-mail que abre daqui) */
   abrir?: { rotulo: string; url: string };
+  /** O lembrete a vários clientes: uma mensagem pronta para cada um */
+  mensagens?: { rotulo: string; url: string }[];
   /** O Desfazer: o selo da volta, a frase do que volta e até quando (ms desde 1970). Pede outro toque de confirmação */
   desfazer?: { token: string; texto: string; ate: number };
   /** O que ficou gravado, linha a linha: entra no lugar das linhas do cartão, que a pessoa pode ter editado */
@@ -69,6 +71,9 @@ export interface FeitoIA {
 /** Só o WhatsApp (wa.me) e o e-mail (mailto) abrem fora do sistema */
 export const abrirValido = (u: unknown): u is string => typeof u === "string" && u.length <= 8000 && (/^https:\/\/wa\.me\/\d+\?text=/.test(u) || /^mailto:[^\s]+$/.test(u));
 
+const mensagensValidas = (l: unknown[]) => (l as Record<string, unknown>[])
+  .filter((m) => typeof m?.rotulo === "string" && abrirValido(m.url)).slice(0, 10).map((m) => ({ rotulo: String(m.rotulo).slice(0, 80), url: m.url as string }));
+
 /** O "feito" que veio do servidor ou da conversa guardada: só os campos conhecidos (null: não serve) */
 export function feitoValido(v: unknown): FeitoIA | null {
   const f = v as Record<string, any> | null;
@@ -79,6 +84,7 @@ export function feitoValido(v: unknown): FeitoIA | null {
     texto: f.texto,
     ...(typeof f.href === "string" && f.href.startsWith("/") && { href: f.href }),
     ...(f.abrir && typeof f.abrir.rotulo === "string" && abrirValido(f.abrir.url) && { abrir: { rotulo: f.abrir.rotulo, url: f.abrir.url } }),
+    ...(Array.isArray(f.mensagens) && { mensagens: mensagensValidas(f.mensagens) }),
     ...(d && typeof d.token === "string" && typeof d.texto === "string" && typeof d.ate === "number" && { desfazer: { token: d.token, texto: d.texto, ate: d.ate } }),
     ...(linhas?.length && { linhas }),
     ...(passos && { passos }),
