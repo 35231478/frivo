@@ -1,6 +1,6 @@
-# Fila de pacotes: onde parou (31/12/2026)
+# Fila de pacotes: onde parou (01/01/2027)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. O BC (#2403), o BD (#2418), o BE (#2479), o BF (#2493), o BG (#2498), o BH (#2502) e o BI (#2530) também já entraram. Na fila: BJ.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. O BC (#2403), o BD (#2418), o BE (#2479), o BF (#2493), o BG (#2498), o BH (#2502), o BI (#2530) e o BJ (#2546) também já entraram. Na fila: BK.
 
 ## Situação
 
@@ -28,9 +28,10 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | BG | 28, de #2467 a #2497, sem o #2468 | `claude/pacote-fila-31-12-bg`, sobre a master | `4778ca7ee` | #2498, já na master |
 | BH | 9 (#2420, #2429, #2432, #2457, #2463, #2468, #2499, #2500 e #2501) | `claude/pacote-fila-31-12-bh`, sobre a master | `60f44e49d` | #2502, já na master |
 | BI | 14, de #2503 a #2516 | `claude/pacote-fila-31-12-bi`, sobre a master | `fdfac4442` | #2530, já na master |
-| BJ | 24, de #2517 a #2529 e de #2531 a #2541 | `claude/pacote-bj`, sobre a master | a ponta do ramo | PR próprio |
+| BJ | 24, de #2517 a #2529 e de #2531 a #2541 | `claude/pacote-bj`, sobre a master | `395baa72e` | #2546, já na master |
+| BK | 24, de #2542 a #2545 e de #2547 a #2566 | `claude/pacote-bk`, sobre a master | a ponta do ramo | PR próprio |
 
-- **O que chegar agora:** o que vier depois do #2516 vai para o BJ.
+- **O que chegar agora:** o que vier depois do #2566 vai para o BL.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -387,9 +388,37 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - Nova OS e orçamento com serviço de mais de uma unidade: os materiais acompanham a quantidade;
   - proposta de contrato: desconto e término em uma data.
 
+### BK
+
+- **PRs:** de #2542 a #2545 e de #2547 a #2566. Na memória da empresa, a ordem é #2545 e #2561. No relatório do jeito do cliente, #2547, #2560 e #2562.
+- **SQL:** os do #2545 e do #2547, já aplicados em produção. Nenhum outro.
+- **Conflitos de texto, com os dois lados mantidos:**
+  - #2561 com o #2538: o material já lançado no app e o nome aprendido do produto;
+  - #2544 com o #2561: o cartão do orçamento e as regras aprendidas;
+  - #2543 com os testes do Fechar a OS do BJ.
+- **Consertado no pacote:**
+  - a tabela de telas sem dado ganhou a memória, os modelos de relatório e a publicação do plano;
+  - o orçamento pela conversa (#2544) com material cobrado à parte e mais de uma unidade (#2533): o total do cartão não batia com o do servidor, e o Confirmar recusava. Agora os dois contam igual;
+  - o erro da lista de colaboradores (#2564) passou a dizer o que fazer;
+  - três testes do BJ acharam o Mandar antes como proposta no lugar novo (#2552).
+- **Cruzamentos com teste:**
+  - o orçamento pela conversa usa o nome aprendido do cliente, diz qual foi e conta o uso (#2561 e #2544);
+  - o pagamento dito na frase ganha da regra aprendida (#2561 com o #2541 e o #2566);
+  - a proposta com desconto sai com o valor mensal igual ao total (#2553 e #2539), com o término em uma data (#2540);
+  - a publicação do plano oferece quem já é colaborador como responsável técnico (#2557 e #2564).
+- **Para conferir:**
+  - o contrato que nasce da proposta sem dia escolhido vence no dia da geração. Antes, vencia 30 dias depois (#2554);
+  - o relatório novo mostra os materiais na página, sem valores, mesmo sem modelo (#2547).
+- **Olhar primeiro:**
+  - Frivo IA: o orçamento pela conversa, com o preço e a origem de cada item;
+  - Configurações, Memória da empresa: a pergunta só aparece depois de três correções iguais;
+  - relatório com responsável técnico exigido: link, PDF e envio esperam a assinatura;
+  - conciliação no celular: o toque na tela não abre o Ordenar;
+  - empresa nova: nove tipos de equipamento com o checklist da preventiva.
+
 ## Arquivos de SQL
 
-Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB, o BC e o BH não têm SQL. Os do BI e do BJ já estão em produção.
+Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB, o BC e o BH não têm SQL. Os do BI, do BJ e do BK já estão em produção.
 
 | Pacote | Arquivo em `prisma/sql/` |
 |---|---|
@@ -424,6 +453,8 @@ Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, 
 | BJ | `2027-07-25_os_registro_depois.sql`, já aplicado em produção |
 | BJ | `2027-07-25_material_por_unidade.sql`, já aplicado em produção |
 | BJ | `2027-07-26_formacao_de_preco.sql`, já aplicado em produção |
+| BK | `2027-07-26_ia_memoria.sql`, já aplicado em produção |
+| BK | `2027-07-26_relatorio_modelos.sql`, já aplicado em produção |
 
 ## Decisões de 24/12
 
@@ -433,7 +464,7 @@ Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, 
 
 ## Como retomar
 
-1. **BJ:** com a CI verde, merge. O que chegar depois do #2541 vai para o BK.
+1. **BK:** com a CI verde, merge. O que chegar depois do #2566 vai para o BL.
 2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
 3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.

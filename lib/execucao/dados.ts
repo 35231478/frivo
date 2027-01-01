@@ -23,6 +23,8 @@ import { vinculosDaAtividade } from "@/lib/formularios/da-atividade-server";
 import { formulariosDaAtividade, type FormularioDaAtividadeCarregado } from "@/lib/formularios/tipo-os-server";
 import { contarFotosGerais } from "@/lib/execucao/fotos-gerais-server";
 import { itensDoPerfil, perfilDoTipoOs, type PerfilTipoOs } from "@/lib/os/perfil-tipo-os";
+import { tipoConformeModelo } from "@/lib/relatorio-os/modelo-empresa";
+import { modeloDoRelatorio } from "@/lib/relatorio-os/modelo-server";
 import { SELECT_FOTOS_MINIMAS, fotosMinimasDoTipo, type FotosMinimas } from "@/lib/tecnico/fotos-minimas";
 import { tipoDoItem } from "@/lib/checklist/tipo";
 import { situacaoValida, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
@@ -233,7 +235,12 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
   if (!atividade) return null;
   const sel = atividade.ordemServico;
   const os = sel && { id: sel.id, numero: sel.numero, status: sel.status, clienteId: sel.clienteId, unidadeId: sel.unidadeId };
-  const dispensaEquipamento = await dispensaDaAtividade(empresaId, osId, atividade, { origem: sel?.origem ?? "MANUAL", semEquipamentoMotivo: sel?.semEquipamentoMotivo ?? null });
+  const [dispensaEquipamento, modeloRel] = await Promise.all([
+    dispensaDaAtividade(empresaId, osId, atividade, { origem: sel?.origem ?? "MANUAL", semEquipamentoMotivo: sel?.semEquipamentoMotivo ?? null }),
+    modeloDoRelatorio(osId, empresaId),
+  ]);
+  // O modelo de relatório do cliente pode pedir mais do que o tipo de OS (materiais e fotos)
+  if (atividade.tipoOs) atividade.tipoOs = tipoConformeModelo(atividade.tipoOs, modeloRel);
 
   const tipoIds = [...new Set(vinculos.map((v) => v.equipamento.tipoEquipamentoId).filter((x): x is string => !!x))];
   // D10: o modelo de checklist de cada tipo nesta atividade (o do tipo da OS, senão o geral; congelado se já começou)

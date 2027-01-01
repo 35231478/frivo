@@ -103,6 +103,15 @@ describe.skipIf(!URL_PG)("responsável do local (PostgreSQL real)", () => {
     expect((await destinatarioSugerido("e1", "c1", [])).contatoClienteId).toBe("rui");
   });
 
+  it("orçamento: o cliente com um local ativo já vem com ele; com vários, ou com a escolha em branco, não", async () => {
+    const { destinatarioSugerido } = await import("@/lib/orcamentos/padroes-server");
+    await prisma.cliente.create({ data: { id: "c9", empresaId: "e1", nome: "Padaria Fictícia" } });
+    expect((await destinatarioSugerido("e1", "c9", [])).unidadeId).toBeNull();
+    await prisma.unidade.createMany({ data: [{ id: "u9", empresaId: "e1", clienteId: "c9", nome: "Principal" }, { id: "u8", empresaId: "e1", clienteId: "c9", nome: "Antigo", ativo: false }] });
+    expect((await destinatarioSugerido("e1", "c9", [])).unidadeId).toBe("u9");
+    expect((await destinatarioSugerido("e1", "c1", [])).unidadeId).toBeNull();
+  });
+
   it("responsável inativado não trava a edição do local; escolher um inativo continua recusado", async () => {
     await prisma.contatoCliente.update({ where: { id: "nina" }, data: { ativo: false } });
     const { PUT } = await import("@/app/api/unidades/[id]/route");

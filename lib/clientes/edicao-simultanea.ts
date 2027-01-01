@@ -30,6 +30,7 @@ export const CAMPOS_DO_CLIENTE: Record<string, CampoDoCadastro> = {
   inscricaoSuframa: { rotulo: "Inscrição Suframa" },
   artNumero: { rotulo: "Número da ART" },
   responsavelTecnicoId: { rotulo: "Responsável técnico" },
+  relatorioModeloId: { rotulo: "Modelo de relatório" },
   emailsFaturamento: { rotulo: CAMPOS_DO_HISTORICO.emailsFaturamento, tipo: "conjunto" },
   emailsCopia: { rotulo: "E-mails em cópia", tipo: "conjunto" },
   perfilTransportadora: sim("Etiqueta Transportadora"),

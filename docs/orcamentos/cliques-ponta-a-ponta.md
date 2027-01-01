@@ -74,6 +74,6 @@ Só anotado. Nada disto foi construído.
 1. "Garantia dos serviços" sai no documento da venda só de equipamento.
 2. A venda só de equipamento gera OS e entra na categoria Receitas de Serviços.
 3. A obra criada de um orçamento aprovado nasce Em orçamento e não lista a OS do mesmo orçamento.
-4. "Mandar antes como proposta" fica dentro de Opções avançadas, recolhido.
+4. "Mandar antes como proposta" ficava dentro de Opções avançadas, recolhido. Resolvido: fica ao lado do tipo da venda.
 5. Orçamento sem forma de pagamento não imprime "À vista".
 6. As visitas por período da proposta não vão para o contrato, porque o campo saiu do contrato.

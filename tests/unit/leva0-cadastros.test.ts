@@ -56,7 +56,7 @@ function semear() {
       { id: "eq2", empresaId: "e1", nome: "Equipe Inativa 2", status: "INATIVA", liderId: null },
       { id: "eqB", empresaId: "e2", nome: "Equipe da outra", status: "ATIVA", liderId: null },
     ],
-    ordemServico: [{ id: "os1", empresaId: "e1", numero: "OS-1", status: "EM_ANDAMENTO" }],
+    ordemServico: [{ id: "os1", empresaId: "e1", numero: "OS-1", status: "EM_ANDAMENTO", atividades: [] }],
     atividadeOs: [
       { id: "a1", empresaId: "e1", ordemServicoId: "os1", titulo: "Visita antiga", status: "PENDENTE", tipoOsId: null, tecnicoId: "t1", equipeId: "eq1", veiculoId: null, duracaoMin: null, observacao: null },
       { id: "a2", empresaId: "e1", ordemServicoId: "os1", titulo: "Preventiva", status: "EM_ANDAMENTO", tipoOsId: "to1", tecnicoId: "t2", equipeId: null, veiculoId: null },

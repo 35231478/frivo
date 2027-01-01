@@ -5,6 +5,7 @@
  * Toda leitura é filtrada pela empresa da sessão (vem da rota, nunca do corpo). Quem chama confere antes se a pessoa
  * pode ver custo de compra (lib/estoque/custo-acesso): sem a permissão, nada daqui chega à tela nem ao editor.
  */
+import { EXECUTA_EM_CAMPO } from "@/lib/colaborador/funcao";
 import { prisma } from "@/lib/prisma";
 import { fontesDeCusto } from "@/lib/estoque/custo-referencia";
 import { custosPorHora } from "@/lib/projetos/custo-real-server";
@@ -37,7 +38,7 @@ export async function salvarConfigPreco(empresaId: string, usuarioId: string, c:
  * Custo de pessoal (custosPorHora); quem está sem salário e sem folha fica fora da média.
  */
 export async function custoHoraDaEquipe(empresaId: string): Promise<{ custoHora: number | null; pessoas: number }> {
-  const tecnicos = await prisma.tecnico.findMany({ where: { empresaId, ativo: true, tipo: "TECNICO_CAMPO" }, select: { id: true } });
+  const tecnicos = await prisma.tecnico.findMany({ where: { empresaId, ativo: true, ...EXECUTA_EM_CAMPO }, select: { id: true } });
   if (!tecnicos.length) return { custoHora: null, pessoas: 0 };
   const custos = [...(await custosPorHora(prisma, empresaId, tecnicos.map((t) => t.id))).values()].map((c) => c.custoHora).filter((c) => c > 0);
   return { custoHora: custoHoraMedio(custos), pessoas: custos.length };

@@ -11,6 +11,32 @@ import { chaveDiaBR, chaveDiaCivil, horaBR } from "@/lib/fuso";
 import { permissaoDeModuloDesligado, type ModulosDesligados } from "@/lib/modulos/catalogo";
 import { atividadesDoTecnico } from "@/lib/tecnico/atividades-do-tecnico";
 import { emModoTecnico } from "@/lib/tecnico/modo";
+import type { TipoMemoria } from "@/lib/ia/memoria";
+
+/** O que a ferramenta sugeriu no cartão, para comparar com o que a pessoa confirmar (lib/ia/memoria-uso) */
+export interface Sugerido {
+  tipo: TipoMemoria;
+  /** O nome como a pessoa disse (cliente e produto) */
+  dito: string | null;
+  /** De quem é o padrão (equipe, vencimento e forma de pagamento) */
+  clienteId: string | null;
+  valor: string | null;
+}
+/** Memória da empresa: as regras usadas e o que foi sugerido neste pedido. Vai no selo do cartão */
+export interface MemoriaDoPedido {
+  /** A ferramenta que preparou */
+  acao: string;
+  usadas: { id: string; tipo: TipoMemoria; gatilho: string; valor: string; texto: string }[];
+  sugeridos: Sugerido[];
+}
+
+/** O que o chat anota depois de responder, junto do registro de uso. As ferramentas só leem: elas põem aqui e a rota grava */
+export interface AnotacoesDoPedido {
+  /** Consultas que usaram uma regra da memória */
+  usos: string[];
+  /** Nomes que não se acharam, ou se acharam em dobro */
+  naoResolvidos: { tipo: TipoMemoria; gatilho: string; dito: string; valor: string; acao: string }[];
+}
 
 export interface ContextoIA {
   empresaId: string;
@@ -22,6 +48,10 @@ export interface ContextoIA {
   agora?: Date;
   /** O que a PESSOA digitou nesta conversa, da mais nova para a mais antiga (nunca o texto do modelo nem o do banco) */
   falas?: readonly string[];
+  /** Memória da empresa: o que este pedido usou e sugeriu. Cada ferramenta começa com um novo */
+  memoria?: MemoriaDoPedido;
+  /** Ausente (fora do chat): nada se anota */
+  anotacoes?: AnotacoesDoPedido;
   /** Loja de Módulos: os módulos que a empresa desligou — ferramenta de módulo desligado nem é oferecida à IA */
   desligados?: ModulosDesligados | null;
 }

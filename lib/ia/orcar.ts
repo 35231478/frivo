@@ -96,7 +96,8 @@ export interface FormularioOrcar {
 /** O que o Confirmar manda junto do selo (app/api/ia/acoes/orcar confere) */
 export interface EdicaoOrcar {
   unidadeId: string | null;
-  itens: { tipo: TipoItemOrcar; catalogoId: string | null; descricao: string; quantidade: number; preco: number; metros: number | null; nota: string }[];
+  /** `chave`: o item do cartão, para a memória da empresa ligar o nome dito ao que a pessoa escolheu */
+  itens: { chave?: string; tipo: TipoItemOrcar; catalogoId: string | null; descricao: string; quantidade: number; preco: number; metros: number | null; nota: string }[];
   prazo: string; garantiaServico: string; garantiaPecas: string; validade: string | null; descricao: string;
   motivoTabela: string;
   /** O total que a pessoa viu */
@@ -172,7 +173,7 @@ export function montarEdicaoOrcar(f: FormularioOrcar): EdicaoOrcar | null {
   if (!f.itens.length || faltasDoCartao(f)) return null;
   return {
     unidadeId: f.unidadeId || null,
-    itens: f.itens.map((i) => ({ tipo: i.tipo, catalogoId: i.catalogoId, descricao: i.nome.slice(0, 200), quantidade: i.quantidade!, preco: i.preco!, metros: i.metros?.linha ?? null, nota: i.nota })),
+    itens: f.itens.map((i) => ({ chave: i.chave, tipo: i.tipo, catalogoId: i.catalogoId, descricao: i.nome.slice(0, 200), quantidade: i.quantidade!, preco: i.preco!, metros: i.metros?.linha ?? null, nota: i.nota })),
     prazo: f.prazo.trim(), garantiaServico: f.garantiaServico.trim(), garantiaPecas: f.garantiaPecas.trim(), validade: f.validade || null, descricao: f.descricao.trim(),
     motivoTabela: f.itens.some(foraDaTabela) ? f.motivoTabela.trim() : "",
     total: totaisDoCartao(f.itens, f.regra, issDoCartao(f)).totalGeral,

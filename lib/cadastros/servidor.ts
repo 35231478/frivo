@@ -413,7 +413,7 @@ async function usosParaExcluir(entidade: EntidadeCadastro, registro: Registro, e
   const conhecidos = (await contarUsos(entidade, registro.id, empresaId)).filter((u) => u.total > 0);
   if (conhecidos.length) return conhecidos;
   // O que o próprio cadastro sabe contar no impacto (conta, kit, centro) tem o nome mais claro
-  const doImpacto = REGRAS[entidade]?.impacto ? (await REGRAS[entidade]!.impacto!(registro, empresaId)).usos.filter((u) => u.total > 0) : [];
+  const doImpacto = REGRAS[entidade]?.impacto ? (await REGRAS[entidade]!.impacto!(registro, empresaId)).usos.filter((u) => u.total > 0 && !u.doProprio) : [];
   if (doImpacto.length) return doImpacto;
   const vinculos = await vinculosDoRegistro(CADASTROS[entidade].modelo, registro.id);
   return vinculos.length ? vinculos : (await REGRAS[entidade]?.usosDoPar?.(registro)) ?? [];
@@ -433,7 +433,7 @@ export async function impactoCadastro(entidade: EntidadeCadastro, id: string, em
   const bloqueio = ator && regras?.bloqueioAtivo ? await regras.bloqueioAtivo(r as Registro, false, ator) : null;
   if (regras?.impacto) {
     const e = await regras.impacto(r as Registro, empresaId);
-    return { bloqueio, avisos: e.avisos.length ? e.avisos : [AVISO_SEM_USO], usos: e.usos.filter((u) => u.total > 0), ...vinculos };
+    return { bloqueio, avisos: e.avisos.length ? e.avisos : [AVISO_SEM_USO], usos: e.usos.filter((u) => u.total > 0).map(({ rotulo, total }) => ({ rotulo, total })), ...vinculos };
   }
   // Sem nenhum uso conhecido, a conferência de todas as chaves do schema: "Não está em uso" só quando nada usa mesmo
   // Tipo de OS fica com a contagem dele: o antigo "Tipo de OS vinculado" do formulário não decide mais nada (CF-02)

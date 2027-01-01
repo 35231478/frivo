@@ -60,6 +60,11 @@ export interface CampoRapido {
   tipo?: "texto" | "cep" | "uf" | "textarea" | "select" | "escolha" | "cor";
   /** Opções quando `tipo: "select"` ou `tipo: "escolha"`. */
   opcoes?: { value: string; label: string }[];
+  /**
+   * `tipo: "select"` com as opções lidas ao abrir. Sem nenhuma opção (ou sem conseguir ler), o campo não aparece.
+   * `preenche`: o que a opção escolhida já põe nos outros campos.
+   */
+  buscarOpcoes?: () => Promise<{ value: string; label: string; preenche?: Record<string, string> }[]>;
   /** Quando `tipo: "escolha"`: o motivo de não dar para trocar com estes valores (outro campo já decide) */
   decidido?: (valores: Record<string, string>) => string | null;
   /** O que muda nos outros campos quando este muda (ex.: o CPF digitado decide que é pessoa física) */
@@ -579,7 +584,8 @@ export function CadastroRapidoModal(props: {
 
 /** O campo que abre com o foco: o 1º, ou o que falta preencher quando o 1º já vem pronto (na edição, sempre o 1º) */
 export function campoDoFoco(campos: CampoRapido[], iniciais: Record<string, string>, modo: "criar" | "editar" = "criar"): string | undefined {
-  const visiveis = campos.filter((c) => c.visivel?.(iniciais) !== false);
+  // O campo que lê as opções ao abrir ainda não está na tela
+  const visiveis = campos.filter((c) => c.visivel?.(iniciais) !== false && !c.buscarOpcoes);
   const vazio = (c: CampoRapido) => !(iniciais[c.nome] ?? "").trim();
   const digitavel = (c: CampoRapido) => !c.temPadrao && (!c.tipo || c.tipo === "texto" || c.tipo === "cep");
   const primeiro = visiveis[0]?.nome;
@@ -616,6 +622,16 @@ function MiniCadastro({
   const idBase = useId();
   const [notaConsulta, setNotaConsulta] = useState<{ campo: string; texto: string; aviso?: string; erro?: boolean } | null>(null);
 
+  // As opções lidas ao abrir (buscarOpcoes), por campo; o que não chegou, ou veio vazio, não vira campo na tela
+  const [lidas, setLidas] = useState<Record<string, { value: string; label: string; preenche?: Record<string, string> }[]>>({});
+  useEffect(() => {
+    if (!aberto) return;
+    let vivo = true;
+    for (const c of campos) if (c.buscarOpcoes) c.buscarOpcoes().then((l) => { if (vivo) setLidas((x) => ({ ...x, [c.nome]: l })); }).catch(() => {});
+    return () => { vivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aberto]);
+
   // Reinicia a cada abertura (com o texto da busca, se houver)
   useEffect(() => {
     if (aberto) { setValores(valoresIniciais); setErro(""); setFaltando(new Set()); setNotaConsulta(null); setConsultando(null); setDicaCep(null); }
@@ -625,7 +641,7 @@ function MiniCadastro({
   // O foco começa no 1º campo que falta escrever: no item que veio da busca, o nome já está pronto
   const focoInicial = campoDoFoco(campos, valoresIniciais, modo);
 
-  const set = (k: string, v: string) => setValores((s) => ({ ...s, [k]: v, ...campos.find((c) => c.nome === k)?.aoMudar?.(v) }));
+  const set = (k: string, v: string) => setValores((s) => ({ ...s, [k]: v, ...lidas[k]?.find((o) => o.value === v)?.preenche, ...campos.find((c) => c.nome === k)?.aoMudar?.(v) }));
 
   async function preencherPeloCep(cepBruto: string) {
     const digitos = cepBruto.replace(/\D/g, "");
@@ -697,7 +713,7 @@ function MiniCadastro({
         {contexto && <p className="text-xs text-ink-muted -mt-1">Cadastro rápido {contexto}.</p>}
 
         <div className="grid grid-cols-1 sm:grid-cols-6 gap-3">
-          {campos.filter((c) => c.visivel?.(valores) !== false).map((c) => {
+          {campos.filter((c) => c.visivel?.(valores) !== false && (!c.buscarOpcoes || !!lidas[c.nome]?.length)).map((c) => {
             // Campo com consulta: o botão e a frase não podem ficar dentro do <label> (entrariam no nome do
             // campo para o leitor de tela). A caixa vira <div> e o rótulo aponta para o campo pelo id.
             // A forma não muda quando o botão some (CPF no lugar do CNPJ): trocar a caixa tiraria o foco de quem digita.
@@ -740,7 +756,7 @@ function MiniCadastro({
               ) : c.tipo === "select" ? (
                 <select value={valores[c.nome] ?? ""} onChange={(e) => set(c.nome, e.target.value)} className={cn(inputCls, faltando.has(c.nome) && "border-atrasado/40")}>
                   {!c.obrigatorio || !(valores[c.nome]) ? <option value="">{c.placeholder ?? "Selecione"}</option> : null}
-                  {(c.opcoes ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  {(lidas[c.nome] ?? c.opcoes ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
               ) : c.tipo === "uf" ? (
                 <select value={valores[c.nome] ?? ""} onChange={(e) => set(c.nome, e.target.value)} className={cn(inputCls, faltando.has(c.nome) && "border-atrasado/40")}>

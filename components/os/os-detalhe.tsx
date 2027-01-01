@@ -34,6 +34,7 @@ import { ForaDoPlanoOs } from "@/components/pmoc/fora-do-plano-os";
 import { DesinstaladosOs } from "@/components/os/desinstalados-os";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { PERMISSOES_VER_DESPESAS } from "@/lib/despesas-campo/acesso";
+import { atividadeEncerrada } from "@/lib/os/prazos";
 import { telaDeCelular, visitaEmCurso } from "@/lib/os/visita-em-curso";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { centralDaOs } from "@/lib/os/central";
@@ -249,6 +250,9 @@ export function OsDetalhe({ os: initialOs, versao = "", abaInicial, conferirInic
     if (d.tipo === "botao") return;
     if (aba !== "geral") trocarAba("geral");
     if (d.tipo === "painel") {
+      // "Definir quem executa": abre a visita sem responsável, na equipe (rolar até o painel deixava a pessoa procurando)
+      const semQuem = d.executor ? (os.atividades ?? []).find((a: any) => !atividadeEncerrada(a.status) && !a.tecnico && !a.equipe && !(a.tecnicosEquipe ?? []).length) : null;
+      if (semQuem) { setEditandoAtividade(semQuem); rolarAte('[data-cartao-editar="equipe"]'); return; }
       // "Agendar visita" com a atividade já criada e sem data: abre a atividade, onde a data se escolhe
       const semData = d.agendar ? (os.atividades ?? []).find((a: any) => a.status === "AGENDADA" && !a.dataAgendada) : null;
       if (semData) { setSugerirData(true); setEditandoAtividade(semData); return; }

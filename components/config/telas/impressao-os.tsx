@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { mostrarEspecialidades } from "@/lib/relatorio-os/dados";
 import { higienizacaoSalva } from "@/lib/relatorio-os/modelos";
+import { listarModelos } from "@/lib/relatorio-os/modelos-empresa-server";
 import { PageHeader } from "@/components/ui/page-header";
 import { ImpressaoOsClient } from "@/components/config/impressao-os-client";
 
@@ -12,10 +13,11 @@ export async function TelaImpressaoOs() {
   const session = await auth();
   const u = session!.user!;
   // R4: os tipos de OS ativos (com o modelo do relatório da atividade) e o padrão da higienização da empresa
-  const [config, especialidades, tiposOs, cfg] = await Promise.all([
+  const [config, especialidades, tiposOs, cfg, modelosEmpresa] = await Promise.all([
     getConfigRelatorio(u.empresaId), mostrarEspecialidades(u.empresaId),
-    prisma.tipoOs.findMany({ where: { empresaId: u.empresaId, ativo: true }, select: { id: true, nome: true, modeloRelatorio: true, relatorioFotosPorEquipamento: true }, orderBy: { nome: "asc" } }),
+    prisma.tipoOs.findMany({ where: { empresaId: u.empresaId, ativo: true }, select: { id: true, nome: true, modeloRelatorio: true, relatorioFotosPorEquipamento: true, relatorioModeloId: true }, orderBy: { nome: "asc" } }),
     prisma.configuracao.findUnique({ where: { empresaId: u.empresaId }, select: { relatorioHigienizacao: true } }),
+    listarModelos(u.empresaId),
   ]);
   return (
     <div >
@@ -27,7 +29,7 @@ export async function TelaImpressaoOs() {
       />
       <ImpressaoOsClient
         inicial={config} especialidadesInicial={especialidades} podeEditar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)}
-        tiposOs={tiposOs} higienizacaoInicial={higienizacaoSalva(cfg?.relatorioHigienizacao)}
+        tiposOs={tiposOs} modelosEmpresa={modelosEmpresa} higienizacaoInicial={higienizacaoSalva(cfg?.relatorioHigienizacao)}
       />
     </div>
   );

@@ -26,6 +26,10 @@ describe("venda recorrente: regras da recorrência", () => {
 
   it("vencer sempre no dia vira dia fixo do mês no contrato; vazio vence no dia da geração (como antes)", () => {
     expect(vencimentoDoContrato({ diaFaturamento: 5, diaVencimentoContrato: 10 })).toEqual({ diaVencimento: 10, tipoVencimento: "DIA_FIXO_MES", diaFixoMes: 10 });
-    expect(vencimentoDoContrato({ diaFaturamento: 5, diaVencimentoContrato: null })).toEqual({ diaVencimento: 5 });
+    expect(vencimentoDoContrato({ diaFaturamento: 5, diaVencimentoContrato: null })).toEqual({ diaVencimento: 5, tipoVencimento: "DIAS_APOS_FATURAMENTO", diasAposVencimento: 0 });
+    // Gera no dia 1: vence no dia 1, e não 30 dias depois
+    expect(vencimentoDoContrato({ diaFaturamento: 1, diaVencimentoContrato: null })).toMatchObject({ diasAposVencimento: 0 });
+    // Sem dia da geração, vale o do cliente, como antes
+    expect(vencimentoDoContrato({ diaFaturamento: null, diaVencimentoContrato: null })).toEqual({ diaVencimento: null });
   });
 });

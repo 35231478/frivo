@@ -110,7 +110,7 @@ async function visitas(i: z.infer<typeof entradaVisitas>, ctx: ContextoIA) {
   // Quem não abre a Linha do tempo recebe o link da lista de OS, que é a permissão desta consulta
   let quem = "", href = podeCtx(ctx, "calendario") ? `/linha-do-tempo?dia=${chaveDiaBR(agora)}` : "/ordens";
   if (i.cliente) {
-    const achados = await acharClientesIA(i.cliente, e, { visiveis: clientesVisiveis(ctx) });
+    const achados = await acharClientesIA(i.cliente, e, { visiveis: clientesVisiveis(ctx), memoria: ctx.memoria });
     const igual = achados.filter((c) => [c.nome, c.nomeFantasia].some((n) => n && semAcento(n.trim().toLowerCase()) === semAcento(i.cliente!.trim().toLowerCase())));
     const c = igual.length === 1 ? igual[0] : achados.length === 1 ? achados[0] : null;
     if (!achados.length) return { encontrado: false, mensagem: `Nenhum cliente com "${t(i.cliente, 80)}".` };

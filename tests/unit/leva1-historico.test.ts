@@ -57,7 +57,7 @@ function semear() {
   db.escritas = [];
   db.t = {
     tipoOs: [{ id: "to1", empresaId: "e1", nome: "Preventiva", ativo: true }],
-    ordemServico: [{ id: "os1", empresaId: "e1", numero: "OS-1", status: "EM_ANDAMENTO", clienteId: null, unidadeId: null }],
+    ordemServico: [{ id: "os1", empresaId: "e1", numero: "OS-1", status: "EM_ANDAMENTO", clienteId: null, unidadeId: null, atividades: [] }],
     // aOld: atividade antiga, já respondida. aNew: atividade nova, em andamento.
     atividadeOs: [
       { id: "aOld", empresaId: "e1", ordemServicoId: "os1", titulo: "Preventiva de março", status: "CONCLUIDA", tipoOsId: "to1", tecnicoId: null, equipeId: null },

@@ -194,7 +194,10 @@ describe("PJ4.2 (decisão 8): as especialidades conforme a mesma configuração 
   it("os três documentos que faltavam leem a MESMA chave (nenhuma configuração nova)", () => {
     const rel = ler("lib/relatorio-server.ts");
     expect(rel.match(/conformeEspecialidades\(/g)).toHaveLength(2); // o relatório da atividade e o relatório geral/medição
-    expect(rel.match(/await mostrarEspecialidades\(/g)).toHaveLength(2);
+    expect(rel.match(/await mostrarEspecialidades\(/g)).toHaveLength(1);
+    // O relatório da atividade usa a configuração guardada na emissão (#2547), lida da mesma chave
+    expect(rel).toContain("conformeEspecialidades(atividade, doRelatorio.especialidades)");
+    expect(ler("lib/relatorio-os/modelo-server.ts")).toContain("especialidades: c?.mostrarEspecialidadesTecnico ?? true");
     // Decisão 10 (jornada 20/12): a Agenda mostra só o nome; a especialidade fica no detalhe da visita
     expect(ler("app/(portal)/portal/(protegido)/agenda/page.tsx")).toContain("textoTecnicosDaOs(o.atividades, false)");
     expect(ler("components/relatorio/secao-atividade.tsx")).toContain("textoTecnicosAtividade(atividade, { especialidades: true })");

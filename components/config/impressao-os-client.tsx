@@ -17,6 +17,8 @@ import {
   CONFIG_RELATORIO_EMPRESA_NOVA, CONFIG_RELATORIO_PADRAO, mostraSecao, SECOES_ATIVIDADE, SECOES_RELATORIO, type ConfigRelatorioOs, type SecaoAtividadeId, type SecaoRelatorioId,
 } from "@/lib/relatorio-os/config";
 import { MAX_METODO_HIGIENIZACAO, MAX_TEXTO_HIGIENIZACAO, MODELOS_NA_TELA, MODELOS_RELATORIO, type DadosHigienizacao } from "@/lib/relatorio-os/modelos";
+import { PADRAO_DA_EMPRESA, type ModeloNaLista } from "@/lib/relatorio-os/modelo-empresa";
+import { ModelosRelatorio } from "@/components/config/modelos-relatorio";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -26,14 +28,21 @@ import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const SEM_HIGIENIZACAO: DadosHigienizacao = { produto: null, fabricante: null, registro: null, metodo: null };
 
-export interface TipoOsModelo { id: string; nome: string; modeloRelatorio: string | null; relatorioFotosPorEquipamento?: number | null }
+export interface TipoOsModelo { id: string; nome: string; modeloRelatorio: string | null; relatorioFotosPorEquipamento?: number | null; relatorioModeloId?: string | null }
+
+/** No celular não há cabeçalho de coluna: o rótulo fica acima do campo */
+const NoCelular = ({ rotulo, children }: { rotulo: string; children: React.ReactNode }) => (
+  <div className="min-w-0"><span className="sm:hidden block mb-1 text-xs text-ink-muted" aria-hidden>{rotulo}</span>{children}</div>
+);
 
 /**
  * R4: o relatório da ATIVIDADE (o que o cliente recebe pelo link e no PDF) por tipo de OS. Cada tipo escolhe o
- * modelo (padrão, vistoria, higienização); as seções de todos os tipos e as de cada modelo ligam e desligam aqui; e o
+ * modelo de relatório da empresa e o formato (padrão, vistoria, higienização); as seções de todos os tipos e as de cada modelo ligam e desligam aqui; e o
  * padrão da higienização da empresa (a OS que não informa outro usa este).
  */
-function RelatorioAtividadePorTipo({ tipos, modelos, fotos, cfg, hig, podeEditar, onModelo, onFotos, onSecao, onHig }: {
+function RelatorioAtividadePorTipo({ modelosEmpresa, daEmpresa, onDaEmpresa, tipos, modelos, fotos, cfg, hig, podeEditar, onModelo, onFotos, onSecao, onHig }: {
+  /** Os modelos de relatório da empresa e o de cada tipo de OS (null = o padrão da empresa) */
+  modelosEmpresa: ModeloNaLista[]; daEmpresa: Record<string, string | null>; onDaEmpresa: (tipoId: string, modeloId: string | null) => void;
   tipos: TipoOsModelo[]; modelos: Record<string, string | null>; fotos: Record<string, number | null>; cfg: ConfigRelatorioOs; hig: DadosHigienizacao; podeEditar: boolean;
   onModelo: (tipoId: string, modelo: string | null) => void; onFotos: (tipoId: string, limite: number | null) => void; onSecao: (id: SecaoAtividadeId, ativo: boolean) => void;
   onHig: (campo: keyof DadosHigienizacao, valor: string) => void;
@@ -48,30 +57,42 @@ function RelatorioAtividadePorTipo({ tipos, modelos, fotos, cfg, hig, podeEditar
       <div className="px-4 py-3 border-b border-surface-border bg-surface-alt/40 flex items-center gap-2 text-sm">
         <FileText className="w-4 h-4 text-ink-muted" />
         <span className="font-semibold text-ink">Relatório da atividade por tipo de OS</span>
-        <Dica texto="O relatório que o cliente recebe pelo link e em PDF; o modelo define o título e as seções. Com limite de fotos, cada equipamento leva primeiro uma de antes e uma de depois." rotulo="Relatório da atividade" lado="direita" />
+        <Dica texto="O relatório que o cliente recebe pelo link e em PDF. O modelo define o que aparece; o formato, o título e as seções próprias do serviço. Com limite de fotos, cada equipamento leva primeiro uma de antes e uma de depois." rotulo="Relatório da atividade" lado="direita" />
       </div>
       <div className="p-4 space-y-5">
         {tipos.length === 0 ? (
           <PrimeiraVez compacto frase="Nenhum tipo de OS ativo." acao={<Link href="/configuracoes/tipos-os" className="btn-secondary">Abrir Tipos de OS</Link>} />
         ) : (
           <ul className="divide-y divide-surface-border" data-modelos-tipos>
+            <li className="hidden sm:grid pb-1 text-xs font-medium text-ink-muted sm:grid-cols-[minmax(0,1fr)_12rem_11rem_11rem] sm:gap-2" aria-hidden>
+              <span>Tipo de OS</span><span>Modelo de relatório</span><span>Formato</span><span>Fotos</span>
+            </li>
             {tipos.map((t) => (
-              <li key={t.id} className="py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2" data-tipo-os={t.id}>
-                <span className="text-sm text-ink break-words min-w-0">{t.nome}</span>
-                <div className="flex flex-col sm:flex-row gap-2 shrink-0">
-                  <Select aria-label={`Modelo do relatório de ${t.nome}`} className="sm:w-48" disabled={!podeEditar}
+              <li key={t.id} className="py-2 grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem_11rem_11rem] sm:items-center" data-tipo-os={t.id}>
+                <span className="text-sm font-semibold sm:font-normal text-ink break-words min-w-0">{t.nome}</span>
+                <NoCelular rotulo="Modelo de relatório">
+                  <Select aria-label={`Modelo de relatório de ${t.nome}`} disabled={!podeEditar} data-modelo-empresa={t.id}
+                    value={daEmpresa[t.id] ?? ""} onChange={(e) => onDaEmpresa(t.id, e.target.value || null)}>
+                    <option value="">{PADRAO_DA_EMPRESA}</option>
+                    {modelosEmpresa.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+                  </Select>
+                </NoCelular>
+                <NoCelular rotulo="Formato">
+                  <Select aria-label={`Formato do relatório de ${t.nome}`} disabled={!podeEditar}
                     value={modelos[t.id] && MODELOS_RELATORIO[modelos[t.id] as keyof typeof MODELOS_RELATORIO]?.implementado ? modelos[t.id]! : ""}
                     onChange={(e) => onModelo(t.id, e.target.value || null)}>
                     <option value="">Padrão</option>
                     {MODELOS_NA_TELA.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
                   </Select>
-                  {/* Revisão do relatório ao cliente: o limite de fotos de cada equipamento (padrão: todas) */}
-                  <Select aria-label={`Fotos por equipamento de ${t.nome}`} className="sm:w-44" disabled={!podeEditar} data-fotos-por-equipamento={t.id}
+                </NoCelular>
+                {/* Revisão do relatório ao cliente: o limite de fotos de cada equipamento (padrão: todas) */}
+                <NoCelular rotulo="Fotos">
+                  <Select aria-label={`Fotos por equipamento de ${t.nome}`} disabled={!podeEditar} data-fotos-por-equipamento={t.id}
                     value={fotos[t.id] ? String(fotos[t.id]) : ""} onChange={(e) => onFotos(t.id, e.target.value ? Number(e.target.value) : null)}>
                     <option value="">Todas as fotos</option>
                     {OPCOES_FOTOS_POR_EQUIPAMENTO.map((n) => <option key={n} value={n}>Até {n} por equipamento</option>)}
                   </Select>
-                </div>
+                </NoCelular>
               </li>
             ))}
           </ul>
@@ -114,10 +135,12 @@ function RelatorioAtividadePorTipo({ tipos, modelos, fotos, cfg, hig, podeEditar
  * aparece ou não. Ligar grava as duas chaves antigas juntas (`ativo` e `cliente`; lib/relatorio-os/config).
  * Salvou: toast. Sem Configurações › gerenciar: só leitura, sem os botões.
  */
-export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeEditar, tiposOs, higienizacaoInicial }: {
+export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeEditar, tiposOs, modelosEmpresa = [], higienizacaoInicial }: {
   inicial: ConfigRelatorioOs; especialidadesInicial?: boolean; podeEditar: boolean;
   /** R4: os tipos de OS ativos com o modelo do relatório (ausente: sem o cartão do relatório da atividade) */
   tiposOs?: TipoOsModelo[];
+  /** Os modelos de relatório da empresa */
+  modelosEmpresa?: ModeloNaLista[];
   /** R4: o padrão da higienização da empresa */
   higienizacaoInicial?: DadosHigienizacao;
 }) {
@@ -128,6 +151,10 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
   // R4: modelo por tipo de OS e o padrão da higienização
   const [modelos, setModelos] = useState<Record<string, string | null>>(() => Object.fromEntries((tiposOs ?? []).map((t) => [t.id, t.modeloRelatorio])));
   const [fotos, setFotos] = useState<Record<string, number | null>>(() => Object.fromEntries((tiposOs ?? []).map((t) => [t.id, t.relatorioFotosPorEquipamento ?? null])));
+  const [daEmpresa, setDaEmpresa] = useState<Record<string, string | null>>(() => Object.fromEntries((tiposOs ?? []).map((t) => [t.id, t.relatorioModeloId ?? null])));
+  // O modelo excluído com a tela aberta deixa o tipo de OS no padrão
+  const existe = new Set(modelosEmpresa.map((m) => m.id));
+  const daEmpresaValidos = Object.fromEntries(Object.entries(daEmpresa).map(([t, m]) => [t, m && existe.has(m) ? m : null]));
   const [hig, setHig] = useState<DadosHigienizacao>(higienizacaoInicial ?? SEM_HIGIENIZACAO);
   const [salvando, setSalvando] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -140,7 +167,7 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
   // A seção aparece quando as duas chaves estão ligadas; o interruptor grava as duas juntas
   const liga = (id: SecaoRelatorioId, v: boolean) => mudar(id, { ativo: v, cliente: v });
 
-  const corpo = { ...cfg, mostrarEspecialidadesTecnico: especialidades, ...(tiposOs && { modelosPorTipo: modelos, fotosPorTipo: fotos, higienizacao: hig }) };
+  const corpo = { ...cfg, mostrarEspecialidadesTecnico: especialidades, ...(tiposOs && { modelosPorTipo: modelos, fotosPorTipo: fotos, modelosEmpresaPorTipo: daEmpresaValidos, higienizacao: hig }) };
   const gravar = useGravarConfig("/api/configuracoes/impressao-os", corpo);
 
   async function salvar() {
@@ -149,7 +176,7 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
       const r = await gravar(corpo);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setMsg(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
-      toast("Configuração salva. Vale para os próximos relatórios abertos ou impressos.");
+      toast("Configuração salva. Vale para os próximos relatórios.");
       router.refresh();
     } catch {
       setMsg("Sem conexão. Tente de novo.");
@@ -163,7 +190,7 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
         <div>
           <p className="text-sm font-semibold text-ink">Relatório da OS</p>
           <p className="text-xs text-ink-muted">O mesmo para a empresa e para o cliente: na OS, no link, no portal e no PDF · <strong data-conta-secoes>{conta}</strong> seções + cabeçalho</p>
-          <p className="text-xs text-ink-muted" data-vale-nos-emitidos>Ao salvar, o link e o PDF dos relatórios já enviados também mudam.</p>
+          <p className="text-xs text-ink-muted" data-vale-nos-proximos>Vale para os próximos relatórios. O relatório já emitido não muda.</p>
         </div>
       </div>
 
@@ -198,8 +225,11 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
         </ul>
       </div>
 
+      <ModelosRelatorio modelos={modelosEmpresa} podeEditar={podeEditar} />
+
       {tiposOs && (
         <RelatorioAtividadePorTipo
+          modelosEmpresa={modelosEmpresa} daEmpresa={daEmpresaValidos} onDaEmpresa={(id, m) => { setDaEmpresa((x) => ({ ...x, [id]: m })); setMsg(null); }}
           tipos={tiposOs} modelos={modelos} fotos={fotos} cfg={cfg} hig={hig} podeEditar={podeEditar}
           onModelo={(id, m) => { setModelos((x) => ({ ...x, [id]: m })); setMsg(null); }}
           onFotos={(id, n) => { setFotos((x) => ({ ...x, [id]: n })); setMsg(null); }}
@@ -219,11 +249,11 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
       {msg && <p ref={aVista} role="alert" className="text-sm font-medium text-atrasado">{msg}</p>}
       {podeEditar ? (
         <div className="flex justify-end gap-2">
-          {/* O padrão da empresa nova: "Horários e duração" ligado, todo tipo de OS no modelo Padrão com todas as fotos, sem produto nem método */}
+          {/* O padrão da empresa nova: "Horários e duração" ligado, todo tipo de OS no padrão com todas as fotos, sem produto nem método */}
           <VoltarAoPadrao aplicar={() => {
             setCfg({ ...CONFIG_RELATORIO_PADRAO, ...CONFIG_RELATORIO_EMPRESA_NOVA }); setEspecialidades(true);
             const vazios = Object.fromEntries((tiposOs ?? []).map((t) => [t.id, null]));
-            setModelos(vazios); setFotos(vazios); setHig(SEM_HIGIENIZACAO); setMsg(null);
+            setModelos(vazios); setFotos(vazios); setDaEmpresa(vazios); setHig(SEM_HIGIENIZACAO); setMsg(null);
           }} />
           <Button type="button" onClick={salvar} loading={salvando}>Salvar</Button>
         </div>

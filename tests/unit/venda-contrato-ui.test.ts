@@ -172,13 +172,14 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     for (const t of ["ORCAMENTO", "AVULSA"]) expect($(`[data-tipo-venda-opcao=${t}]`)!.hasAttribute("disabled") || $(`[data-tipo-venda-opcao=${t}]`)!.getAttribute("aria-disabled") === "true", t).toBe(true);
   });
 
-  it("Mandar antes como proposta (Opções avançadas) leva ao orçamento em andamento, com o cliente e os itens; Aprovada volta ao contrato", async () => {
+  it("Mandar antes como proposta, ao lado do tipo da venda, leva ao orçamento em andamento, com o cliente e os itens; Aprovada volta ao contrato", async () => {
     await montar();
     await adicionarServico();
     await tipo("RECORRENTE");
-    const chaves = $$("[data-aguardar-assinatura] button[role=switch]");
-    expect(chaves).toHaveLength(2);
-    await clicar(chaves[1]);
+    expect($$("[data-aguardar-assinatura] button[role=switch]")).toHaveLength(1);
+    const chave = $("[data-informacoes-contrato] [data-mandar-proposta] button[role=switch]");
+    expect(chave).not.toBeNull();
+    await clicar(chave);
     expect($("[data-formulario-contrato]")).toBeNull();
     expect($<HTMLSelectElement>("[data-situacao-venda]")!.value).toBe("EM_ANDAMENTO");
     expect(document.body.innerHTML).toContain("Limpeza de split");
@@ -195,7 +196,7 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     await tipo("RECORRENTE");
     await escolher($$<HTMLSelectElement>("select").find((x) => [...x.options].some((o) => o.value === "DATA"))!, "DATA");
     await digitar($("input[aria-label='Data de término']"), data);
-    await clicar($$("[data-aguardar-assinatura] button[role=switch]")[1]);
+    await clicar($("[data-mandar-proposta] button[role=switch]"));
     expect(document.body.textContent!.includes("O término em 30/06/2027 não fecha em meses inteiros")).toBe(meses === null);
     await salvar();
     expect(postOrcamento()).toMatchObject({ vigenciaMeses: meses, dataInicioContrato: inicio });
@@ -203,7 +204,7 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
 
   it("sem a permissão de orçamento, a proposta não é oferecida", async () => {
     await montar({ vendaInicial: "RECORRENTE", venda: undefined, soContrato: "Pede a permissão Orçamentos › Criar." });
-    expect($$("[data-aguardar-assinatura] button[role=switch]")).toHaveLength(1);
+    expect($("[data-mandar-proposta]")).toBeNull();
   });
 
   it("Mandar antes como proposta leva o que já foi digitado no contrato", async () => {
@@ -212,7 +213,7 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     await tipo("RECORRENTE");
     await digitar($("input[name=nome]"), "Manutenção com PMOC");
     await escolher($<HTMLSelectElement>("[data-dia-geracao]"), "5");
-    await clicar($$("[data-aguardar-assinatura] button[role=switch]")[1]);
+    await clicar($("[data-mandar-proposta] button[role=switch]"));
     expect($<HTMLInputElement>("[data-nome-orcamento]")!.value).toBe("Manutenção com PMOC");
     await salvar();
     expect(postOrcamento()).toMatchObject({ tipo: "PROPOSTA_CONTRATO", nome: "Manutenção com PMOC", valorMensal: "500", diaFaturamento: "5", vigenciaMeses: "12", frequenciaContrato: "MENSAL" });
@@ -227,7 +228,7 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     await tipo("RECORRENTE");
     await digitar($("[aria-label='Desconto em reais']"), "50,00");
     expect($("[data-valor-do-contrato]")!.textContent).toContain("450,00");
-    await clicar($$("[data-aguardar-assinatura] button[role=switch]")[1]);
+    await clicar($("[data-mandar-proposta] button[role=switch]"));
     expect($("[data-usar-total-itens]")).toBeNull();
     await salvar();
     const o = postOrcamento();
@@ -236,17 +237,30 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     expect(itensDaPropostaNoContrato({ ...o, codigo: "ORC-1", totalGeral: 450 })).toMatchObject({ itens: [{ quantidade: 1, valorUnitario: 500 }], desconto: 50 });
   });
 
-  it("proposta: o valor mensal igual ao total acompanha a revisão do preço; o combinado à mão não muda", async () => {
+  it("proposta: o valor mensal vem com o total dos itens e acompanha a revisão do preço", async () => {
     await montar({ contrato: null });
     await adicionarServico();
     await tipo("RECORRENTE");
-    await clicar($("[data-usar-total-itens]"));
     expect($("[data-usar-total-itens]")).toBeNull();
     const preco = () => $$<HTMLInputElement>("input").find((i) => /^Valor unitário/.test(i.getAttribute("aria-label") ?? ""));
     await digitar(preco(), "450,00");
     expect($("[data-usar-total-itens]")).toBeNull();
     await salvar();
     expect(Number(postOrcamento().valorMensal)).toBe(450);
+  });
+
+  it("proposta: o valor mensal combinado à mão não muda com o total, e apagado continua em branco", async () => {
+    await montar({ contrato: null });
+    await adicionarServico();
+    await tipo("RECORRENTE");
+    const mensal = () => $$<HTMLLabelElement>("label").find((l) => l.textContent?.startsWith("Valor mensal"))!.control as HTMLInputElement;
+    await digitar(mensal(), "300,00");
+    const preco = () => $$<HTMLInputElement>("input").find((i) => /^Valor unitário/.test(i.getAttribute("aria-label") ?? ""));
+    await digitar(preco(), "450,00");
+    expect($("[data-usar-total-itens]")!.textContent).toContain("450,00");
+    await digitar(mensal(), "");
+    await digitar(preco(), "460,00");
+    expect(mensal().value).toBe("");
   });
 
   it("quem não cria contratos: a Venda recorrente segue como proposta", async () => {

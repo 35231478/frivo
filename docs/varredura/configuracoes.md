@@ -461,8 +461,9 @@ Quem pode gravar: quase tudo exige `configuracoes.gerenciar`. O `PUT /api/config
 | Tipos de OS › App do técnico | Materiais ao concluir | TipoOs.materiaisAoConcluir | select ("Padrão pela aba Materiais"/Obrigatório/Opcional/Não usa) | null S:2527 = segue abaMateriais | lib/tecnico/materiais-concluir | O "padrão" depende de outro campo |
 | Tipos de OS › App do técnico | Acompanhado por, ao concluir | TipoOs.acompanhanteAoConcluir | select | "SUGERIDO" S:2535 | lib/tecnico/acompanhante | |
 | Tipos de OS › App do técnico | Orçamento pela situação do equipamento | TipoOs.orcamentoPelaSituacao | bool | true S:2538 | lib/tecnico/precisa-orcamento.ts:36; lib/execucao/precisa-orcamento.ts:34-38 | Ver §D1 |
-| (Impressão da OS) | Modelo do relatório (Padrão/Vistoria/Higienização) | TipoOs.modeloRelatorio | select | null S:2516 | relatório da atividade | **É campo do Tipo de OS, mas é editado em Impressão da OS** |
+| (Impressão da OS) | Formato do relatório (Padrão/Vistoria/Higienização/Desinstalação) | TipoOs.modeloRelatorio | select | null S:2516 | relatório da atividade | **É campo do Tipo de OS, mas é editado em Impressão da OS** |
 | (Impressão da OS) | Fotos por equipamento | TipoOs.relatorioFotosPorEquipamento | int | null S:2542 = todas | lib/relatorio-os/fotos | idem |
+| (Impressão da OS) | Modelo de relatório | TipoOs.relatorioModeloId | select | null = padrão da empresa | lib/relatorio-os/modelo-server | O modelo do cliente vale antes |
 | (sem tela) | — | TipoOs.fotosAntesMinimo / fotosDepoisMinimo | int | 1 / 1 S:2547-2548 | lib/tecnico/fotos-minimas | **Só pela API** (comentário em REG:887) |
 
 Cadastro: criar e editar com toast (`avisarSalvo`, `components/cadastros/cadastro-padrao.tsx:199`), inativar/reativar por `InativarRegistro` (:213), sem exclusão definitiva. Lista com a coluna "Em uso".
