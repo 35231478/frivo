@@ -27,8 +27,9 @@ export const ITENS_MODELO = [
 export type ItemModelo = (typeof ITENS_MODELO)[number]["id"];
 export type ItensDoModelo = Record<ItemModelo, boolean>;
 
-export interface ModeloDaEmpresa extends ItensDoModelo { id: string; nome: string }
-export const SELECT_MODELO_EMPRESA = { id: true, nome: true, fotos: true, checklist: true, leituras: true, materiais: true, assinatura: true } as const;
+/** `exigeRt`: o relatório só sai revisado e assinado pelo responsável técnico (lib/relatorio-os/revisao-rt) */
+export interface ModeloDaEmpresa extends ItensDoModelo { id: string; nome: string; exigeRt?: boolean }
+export const SELECT_MODELO_EMPRESA = { id: true, nome: true, fotos: true, checklist: true, leituras: true, materiais: true, assinatura: true, exigeRt: true } as const;
 
 export const PADRAO_DA_EMPRESA = "Padrão da empresa";
 export const NOME_MODELO_MAX = 60;
@@ -37,7 +38,9 @@ export const MODELO_NOVO: ItensDoModelo = { fotos: true, checklist: true, leitur
 export const modeloEmpresaSchema = z.object({
   nome: z.string().trim().min(1, "Informe o nome do modelo.").max(NOME_MODELO_MAX, `O nome tem até ${NOME_MODELO_MAX} letras.`),
   fotos: z.boolean(), checklist: z.boolean(), leituras: z.boolean(), materiais: z.boolean(), assinatura: z.boolean(),
+  exigeRt: z.boolean().default(false),
 }).strict().refine((m) => ITENS_MODELO.some((i) => m[i.id]), { message: "Escolha pelo menos um item.", path: ["itens"] });
+export const EXIGE_RT = "Exige responsável técnico";
 export type ModeloEmpresaInput = z.infer<typeof modeloEmpresaSchema>;
 
 /** "Fotos, Checklist, Assinatura" */

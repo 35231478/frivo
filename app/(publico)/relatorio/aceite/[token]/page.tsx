@@ -20,6 +20,7 @@ import { formatarData } from "@/lib/utils";
 import { aceiteVencidoNoLink } from "@/lib/publico/validade-server";
 import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
+import { RelatorioEmRevisao } from "@/components/public/relatorio-em-revisao";
 import { metadataDaOs } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +49,8 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
   // DOC-23: as fotos não vão dentro do HTML; cada uma aponta para /relatorio/aceite/<token>/foto/<ref> (miniatura; a cheia no toque)
   const r = await relatorioInterno(os.id, aceite.empresaId, { fotos: "referencia", atualizarResumo: true });
   if (!r) notFound();
+  // O modelo exige responsável técnico: sem a assinatura dele, o relatório não sai
+  if (r.rt?.situacao === "PENDENTE") return <RelatorioEmRevisao empresa={await empresaDoToken("aceite", token)} />;
   const dados = linkarDocumento(r.dados, { base: `/relatorio/aceite/${encodeURIComponent(token)}/foto` });
   const [executadoPor, marca] = await Promise.all([executadoPorDaOs(os.id, aceite.empresaId), getPortalBranding(aceite.empresaId)]);
   const empresaNome = nomeExibido(dados.empresa);

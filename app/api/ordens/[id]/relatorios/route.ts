@@ -9,6 +9,9 @@ import { comNumero } from "@/lib/numeracao-server";
 import { contarEquipamentosAtendidos } from "@/lib/relatorio-os/dados";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { horasReais, textoPeriodoExecucao, textoQuandoFeita } from "@/lib/relatorio-os/horas";
+import { textoDaRevisao } from "@/lib/relatorio-os/revisao-rt";
+import { revisaoRtDaOs } from "@/lib/relatorio-os/revisao-rt-server";
+import { tecnicoDaSessao } from "@/lib/tecnico/sessao";
 import { aplicadoParaNovo } from "@/lib/relatorio-os/modelo-server";
 
 type Params = { params: Promise<{ id: string }> };
@@ -93,7 +96,11 @@ export async function GET(_: NextRequest, { params }: Params) {
   });
 
 
+  const rt = await revisaoRtDaOs(id, empresaId);
+  const souEle = rt?.situacao === "PENDENTE" && rt.osConcluida && !!rt.rt && (await tecnicoDaSessao(session))?.id === rt.rt.id;
+
   return NextResponse.json({
+    revisaoRt: rt && { situacao: rt.situacao, texto: textoDaRevisao(rt), assinar: souEle },
     // O valor do relatório é da cobrança: só para quem vê a aba Cobrança
     relatorios: veCobrancaDaOs(session.user!) ? os.relatorios : os.relatorios.map((r) => ({ ...r, valorFinanceiro: null })),
     resumo: {

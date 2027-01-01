@@ -497,6 +497,9 @@ Regras: `docs/relatorio-modelos-empresa.md`. Prints em 1440, 390 e PDF: `docs/pr
 | Configurações › Impressão da OS | Modelo de relatório por tipo de OS | ok |
 | Ficha do cliente | Modelo de relatório | ok |
 | Relatório da OS (página, link e PDF) | Materiais usados, itens conforme o modelo | ok |
+| Configurações › Impressão da OS | Exige responsável técnico (no modelo) | ok |
+| OS › Relatórios | Revisar e assinar | ok |
+| Relatório da OS | Assinar relatório | ok |
 
 ## O dia do dono da empresa pequena (30/12)
 

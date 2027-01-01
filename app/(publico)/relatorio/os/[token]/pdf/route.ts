@@ -31,6 +31,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   if (p.tipo === "cancelado") return respostaPdfIndisponivel(req, "cancelado", () => empresaDoToken("relatorio", token)); // SEG-12
   if (p.tipo === "vencido") return respostaPdfIndisponivel(req, "vencido", () => empresaDoToken("relatorio", token)); // SEG-12: 180 dias desde o último envio
 
+  if (p.tipo === "em-revisao") return respostaPdfIndisponivel(req, "em-revisao", () => empresaDoToken("relatorio", token));
+
   const alvo: AlvoPdf = { tipo: "os", id: p.relatorioId };
   const etapa = q.get("etapa");
   if (etapa === "estado") return NextResponse.json({ guardado: await pdfDoAlvoJaGuardado(p.empresaId, alvo, p.geracao.versao) }, { headers: CABECALHOS });

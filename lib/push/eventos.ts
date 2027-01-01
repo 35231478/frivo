@@ -20,11 +20,12 @@ import type { Prisma } from "@prisma/client";
 import { NOME_CATEGORIA, type CategoriaDespesa } from "@/lib/tecnico/despesas";
 import { prisma } from "@/lib/prisma";
 import { whereAtividadesEsquecidas } from "@/lib/execucao/andamento-server";
+import { revisaoRtDaOs } from "@/lib/relatorio-os/revisao-rt-server";
 import { comResumoDePush, enviarPush, quemSao, usuarioDeCadaTecnico, usuariosComAparelho, usuariosDaEmpresa, usuariosDosTecnicos } from "@/lib/push/servidor";
 import { pode } from "@/lib/permissoes";
 import {
   aceiteMereceAviso, clienteNoAviso, msgAceite, msgComentario, msgConversaOs, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgImpedimento, msgVisitaAssumida, msgVisitaDoColega, quandoBR, msgOsCancelada, msgOsNova,
-  msgAlarmeWhatsapp, msgOsOutroLocal, msgOsReagendada, msgPedidoRecebido, msgPedidoRetirado, msgDespesaCorrigida, msgCancelamentoPortal, msgComentarioCorrigido, msgRespostaOrcamento, msgAjusteOrcamento, msgOrcamentoAberto, msgDescontoDecidido, msgDescontoPedido, msgRespostaPortal, msgSolicitacaoPortal, msgFaturaAprovada, msgRelatorioAprovado, urlAppAtividade, urlOs,
+  msgAlarmeWhatsapp, msgOsOutroLocal, msgOsReagendada, msgPedidoRecebido, msgPedidoRetirado, msgDespesaCorrigida, msgCancelamentoPortal, msgComentarioCorrigido, msgRespostaOrcamento, msgAjusteOrcamento, msgOrcamentoAberto, msgDescontoDecidido, msgDescontoPedido, msgRespostaPortal, msgSolicitacaoPortal, msgFaturaAprovada, msgRelatorioAprovado, msgRelatorioParaAssinar, urlAppAtividade, urlOs,
   type MensagemPush, type QuemRecebe, type SituacaoDespesa,
 } from "@/lib/push/tipos";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
@@ -639,6 +640,16 @@ export async function notificarRelatorioAprovado(empresaId: string, relatorioId:
   if (!r) return null;
   return enviarPush({ empresaId, tipo: "ACEITE", alcance: "escritorio", registro: { tipo: "ordem", id: r.ordemServico.id }, usuarios: await usuariosDaEmpresa(empresaId), chave: `relatorio-aprovado:${r.id}`,
     mensagem: msgRelatorioAprovado({ osId: r.ordemServico.id, osNumero: r.ordemServico.numero, cliente: nomeCliente(r.ordemServico.cliente), quem: r.assinadoPor }) });
+}
+
+/** A OS concluiu, e o modelo do relatório exige responsável técnico: só ele recebe (um aviso por conclusão) */
+export async function notificarRelatorioParaAssinar(empresaId: string, osId: string) {
+  const rt = await revisaoRtDaOs(osId, empresaId);
+  if (rt?.situacao !== "PENDENTE" || !rt.rt || !rt.osConcluida) return null;
+  const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { numero: true, dataConclusao: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
+  if (!os) return null;
+  return enviarPush({ empresaId, tipo: "ACEITE", alcance: "escritorio", registro: { tipo: "ordem", id: osId }, usuarios: await usuariosDosTecnicos(empresaId, [rt.rt.id]), chave: `relatorio-rt:${osId}:${os.dataConclusao?.getTime() ?? 0}`,
+    mensagem: msgRelatorioParaAssinar({ osId, osNumero: os.numero, cliente: nomeCliente(os.cliente) }) });
 }
 
 /** O cliente abriu a proposta (a primeira vez de cada envio): só o vendedor recebe, ou quem criou, sem vendedor */

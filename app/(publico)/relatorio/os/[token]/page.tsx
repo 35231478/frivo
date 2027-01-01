@@ -24,6 +24,7 @@ import { entradaDoPortalNoLink } from "@/lib/relatorio-os/destino-unico-server";
 import { escritorioLogado, relatorioVencidoNoLink } from "@/lib/publico/validade-server";
 import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
+import { RelatorioEmRevisao } from "@/components/public/relatorio-em-revisao";
 import { metadataDoRelatorioPorToken } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
@@ -50,6 +51,8 @@ export default async function RelatorioOsPage({ params, searchParams }: { params
   if (!r) notFound();
   // SEG-12: OS cancelada, a versão do cliente mostra só "cancelado"
   if (osCancelada(r.dados.status)) return <DocumentoCancelado empresa={await empresaDoToken("relatorio", token)} />;
+  // O modelo exige responsável técnico: sem a assinatura dele, o relatório não sai
+  if (r.rt?.situacao === "PENDENTE") return <RelatorioEmRevisao empresa={await empresaDoToken("relatorio", token)} />;
   const dados = linkarDocumento(r.dados, { base: `/relatorio/os/${encodeURIComponent(token)}/foto` });
   const [executadoPor, marca, confirmacao, portal, comEnvio] = await Promise.all([
     executadoPorDoToken(token), getPortalBranding(r.empresaId),

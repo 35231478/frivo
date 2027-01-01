@@ -46,6 +46,8 @@ import { montarConteudoAtividade, type ConteudoAtividade } from "@/lib/relatorio
 import { higienizacaoSalva, modeloEmUso, type DadosHigienizacao, type MaterialComRegistro } from "@/lib/relatorio-os/modelos";
 import type { ConfigRelatorioOs } from "@/lib/relatorio-os/config";
 import { comTiposAplicados, configDaOs } from "@/lib/relatorio-os/modelo-server";
+import { revisaoRtDaOs } from "@/lib/relatorio-os/revisao-rt-server";
+import type { AssinaturaRt } from "@/lib/relatorio-os/revisao-rt";
 import { blocoConformeModelo, type ItensDoModelo } from "@/lib/relatorio-os/modelo-empresa";
 import { quemAtendeuNaOs, type PresentesDaAtividade } from "@/lib/relatorio-os/executado-por-server";
 import { iconeDoTipo, type IconeEquipamento } from "@/lib/equipamento/icones";
@@ -215,7 +217,7 @@ export interface RelatorioOsDados {
   pausas: { atividade: string; motivo: string; impedimento: boolean; inicio: Date; fim: Date | null; naoConcluida: boolean; observacao: string | null }[];
   observacoes: string[];
   /** responsavel: o RT e a ART da regra única (lib/pmoc-rt-relatorio): do PMOC quando a OS veio de um plano; senão, do contrato */
-  assinaturas: { coletadas: AssinaturaColetada[]; responsavel: RtRelatorio | null; clienteNome: string };
+  assinaturas: { coletadas: AssinaturaColetada[]; responsavel: RtRelatorio | null; clienteNome: string; /** O modelo exige e o RT já revisou e assinou */ revisao?: AssinaturaRt | null };
   /** O aceite do cliente, quando ele já confirmou (null = sem aceite ou ainda pendente) */
   aceite: AceiteRelatorio | null;
   /** Para o botão "Enviar" do link público (e-mail/WhatsApp de faturamento do cliente) */
@@ -853,7 +855,9 @@ async function montar(os: OsParaRelatorio, rel: RelatorioRef | null, osId: strin
   });
   // Modelo sem assinatura: nenhuma sai, nem a do aceite (quem confirmou e quando continuam)
   if (c.modelo && !c.modelo.assinatura && dados.aceite) dados.aceite = { ...dados.aceite, assinatura: null };
-  return { dados, config: c.config };
+  const rt = c.modelo?.exigeRt ? await revisaoRtDaOs(osId, empresaId) : null;
+  if (rt?.situacao === "ASSINADO") dados.assinaturas.revisao = rt.assinatura;
+  return { dados, config: c.config, rt };
 }
 
 const SELECT_REL = { numero: true, observacao: true, assinaturaUrl: true, assinadoPor: true, assinadoEm: true } as const;

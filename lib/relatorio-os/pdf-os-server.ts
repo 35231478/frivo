@@ -20,6 +20,7 @@ import { codigoVerificacao } from "@/lib/relatorio-atividade-link";
 import { osCancelada } from "@/lib/publico/cancelado";
 import { relatorioVencidoNoLink } from "@/lib/publico/validade-server";
 import { relatorioPorToken } from "@/lib/relatorio-os/dados";
+import { aguardaRt } from "@/lib/relatorio-os/revisao-rt-server";
 import { mostraSecao, type SecaoRelatorioId } from "@/lib/relatorio-os/config";
 
 /** A versão do PDF da OS: muda com o gerador; e "os-2", quando a montagem das seções muda */
@@ -29,6 +30,8 @@ export type PedidoPdfDaOs =
   | { tipo: "nao-encontrado" }
   | { tipo: "cancelado" }
   | { tipo: "vencido" }
+  /** O modelo exige responsável técnico, e ele ainda não assinou */
+  | { tipo: "em-revisao" }
   /** Nenhuma atividade concluída ainda (o relatório da OS nasce na primeira; não deveria acontecer) */
   | { tipo: "vazio" }
   | { tipo: "ok"; empresaId: string; relatorioId: string; geracao: GeracaoPdf; nomeArquivo: string };
@@ -50,6 +53,7 @@ export async function pedidoDoPdfDaOs(token: string, urlBase: string | null, ago
   // SEG-12: OS cancelada, nem o PDF sai; o link vencido, a mesma resposta da página
   if (osCancelada(rel.ordemServico.status)) return { tipo: "cancelado" };
   if (await relatorioVencidoNoLink(token)) return { tipo: "vencido" };
+  if (await aguardaRt(rel.ordemServicoId, rel.empresaId)) return { tipo: "em-revisao" };
 
   // As atividades na ordem das seções da página (criação); só as concluídas viram parte do PDF, com o número delas
   const todas = await prisma.atividadeOs.findMany({
@@ -74,9 +78,10 @@ export async function pedidoDoPdfDaOs(token: string, urlBase: string | null, ago
     return geral ? { ...x, geral: null, formulario: geral.checklist, fotosServico: ve("fotos") ? [...x.fotosServico, ...geral.fotos] : x.fotosServico } : x;
   };
 
+  const revisaoRt = os?.assinaturas.revisao ?? null;
   // O aceite é um por OS (a montagem de cada atividade traz o mesmo): sai uma vez, no fim. Cada parte vai sem o
   // aceite e sem a verificação dela
-  const semFecho = (x: DadosRelatorioAtividadePdf): DadosRelatorioAtividadePdf => ({ ...x, aceite: null, verificacao: null });
+  const semFecho = (x: DadosRelatorioAtividadePdf): DadosRelatorioAtividadePdf => ({ ...x, aceite: null, verificacao: null, ...(revisaoRt && { revisaoRt }) });
   const fecho: FechoRelatorioOs = {
     numero: rel.ordemServico.numero,
     aceite: montagens[0].montagem.semFotos.aceite,
