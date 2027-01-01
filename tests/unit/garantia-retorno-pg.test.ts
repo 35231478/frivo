@@ -257,6 +257,43 @@ describe.skipIf(!URL_PG)("Lote 8: garantia e retorno (PostgreSQL real)", () => {
     logar();
   });
 
+  it("a preventiva e o retorno concluídos depois da regra não renovam o prazo; os de antes ficam como foram informados", async () => {
+    const { servicoAnterior } = await import("@/lib/garantia/servidor");
+    const { GARANTIA_SEM_RENOVAR_DESDE } = await import("@/lib/garantia/regras");
+    const dia = (n: number) => new Date(GARANTIA_SEM_RENOVAR_DESDE.getTime() + n * DIA + 12 * 3_600_000);
+    await prisma.equipamento.createMany({ data: ["rA", "rB", "rC", "rD"].map((id) => ({ id, empresaId: "e1", unidadeId: "un1", tipo: "AR_CONDICIONADO_SPLIT", marca: "Marca", modelo: "M", nome: `Split ${id}` })) });
+    const os = (id: string, equipamentoId: string | null, quando: Date, extra: Record<string, unknown> = {}) => prisma.ordemServico.create({ data: {
+      id, empresaId: "e1", numero: id.toUpperCase(), clienteId: "c1", unidadeId: "un1", criadoPorId: "u1", descricao: "Renovação", status: "CONCLUIDA", equipamentoId, dataConclusao: quando, criadoEm: quando, ...extra,
+    } });
+    const achar = async (equipamentoId: string, referencia: Date) => {
+      const s = await servicoAnterior("e1", { equipamentoIds: [equipamentoId], clienteId: "c1" }, { referencia });
+      return s && [s.osId, s.fim.slice(0, 10), s.situacao];
+    };
+    const mais90 = (d: Date) => new Date(d.getTime() + 90 * DIA).toISOString().slice(0, 10);
+    // O conserto, a preventiva do contrato, a do cronograma e o retorno em garantia, todos depois da regra
+    await os("rconserto", "rA", dia(10));
+    await os("rprev", "rA", dia(40), { origem: "RECORRENTE" });
+    await os("rpmoc", "rA", dia(50), { periodoRecorrencia: "PMOC:2027-03" });
+    await os("rretorno", "rA", dia(60), { emGarantia: true, garantiaDeOsId: "rconserto" });
+    expect(await achar("rA", dia(70))).toEqual(["rconserto", mais90(dia(10)), "vigente"]);
+    expect(await achar("rA", dia(120))).toEqual(["rconserto", mais90(dia(10)), "vencida"]);
+    // Serviço novo depois abre prazo novo
+    await os("rnovo", "rA", dia(110));
+    expect(await achar("rA", dia(120))).toEqual(["rnovo", mais90(dia(110)), "vigente"]);
+    // Antes da regra: a preventiva já tinha dado prazo ao cliente, e ele não encurta
+    await os("rantigo", "rB", dia(-80));
+    await os("rprevantiga", "rB", dia(-5), { origem: "RECORRENTE" });
+    await os("rprevnova", "rB", dia(20), { origem: "RECORRENTE" });
+    expect(await achar("rB", dia(60))).toEqual(["rprevantiga", mais90(dia(-5)), "vigente"]);
+    // Só preventivas: a última responde por ela mesma
+    await os("rsoprev", "rC", dia(5), { origem: "RECORRENTE" });
+    expect(await achar("rC", dia(30))).toEqual(["rsoprev", mais90(dia(5)), "vigente"]);
+    // O retorno trocou de equipamento (o original não tem este): vale o prazo da OS original
+    await os("rretornoD", "rD", dia(60), { emGarantia: true, garantiaDeOsId: "rconserto" });
+    expect(await achar("rD", dia(120))).toEqual(["rconserto", mais90(dia(10)), "vencida"]);
+    await prisma.ordemServico.deleteMany({ where: { descricao: "Renovação" } });
+  });
+
   it("por perfil: a consulta pede Criar OS; marcar pede Editar OS, e o papel Técnico não marca", async () => {
     logar();
     const { id } = (await novaOs(["eqA"])).json;
