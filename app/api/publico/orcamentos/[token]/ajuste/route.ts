@@ -3,7 +3,7 @@ import { z } from "zod";
 import { agendarPush, notificarAjusteOrcamento } from "@/lib/push/eventos";
 import { prisma } from "@/lib/prisma";
 import { diaCivilPassou } from "@/lib/fuso";
-import { ipDaRequisicao } from "@/lib/orcamentos/ciclo";
+import { CICLO_RECOMECA, ipDaRequisicao } from "@/lib/orcamentos/ciclo";
 import { AJUSTE_MAX, AJUSTE_MIN, EVENTO_AJUSTE, detalheDoAjuste } from "@/lib/orcamentos/ajuste";
 import { avisarResponsavel, registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { guardarAntesDeReabrir } from "@/lib/orcamentos/versoes-server";
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     await guardarAntesDeReabrir(tx, { empresaId: orcamento.empresaId, orcamentoId: orcamento.id, usuarioId: null });
     return tx.orcamento.updateMany({
       where: { id: orcamento.id, status: "ENVIADO", ...ONDE_DESCONTO_LIVRE },
-      data: { status: "RASCUNHO", enviadoEm: null, visualizadoEm: null, visualizacoes: 0 },
+      data: { status: "RASCUNHO", ...CICLO_RECOMECA },
     });
   });
   if (r.count !== 1) {
