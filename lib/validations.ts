@@ -900,6 +900,10 @@ export const orcamentoSchema = z.object({
     valor: z.coerce.number().nonnegative("Valor da parcela não pode ser negativo. Informe zero ou mais."),
     /** Vazia = a forma da venda */
     forma: z.enum(["BOLETO", "PIX", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"]).nullish(),
+    /** Só na primeira: a entrada, em valor ou porcentagem (lib/orcamentos/entrada) */
+    entrada: z.object({
+      tipo: z.enum(["VALOR", "PERCENTUAL"]), valor: z.coerce.number().positive("Informe o valor da entrada.").max(9_999_999.99, "Entrada muito alta. Confira o valor."),
+    }).refine((e) => e.tipo === "VALOR" || e.valor < 100, "A entrada precisa ser menor que 100%.").nullish(),
   })).min(1).max(48, "No máximo 48 parcelas").nullable().optional(),
   observacaoPagamento: z.string().max(1000, "Observações de pagamento: no máximo 1000 caracteres.").nullable().optional(),
   observacaoNota: z.string().max(500, "Observação da nota: no máximo 500 caracteres.").nullable().optional(),

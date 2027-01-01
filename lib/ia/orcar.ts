@@ -6,7 +6,10 @@
  * preencher: nenhum valor é estimado. O total usa a mesma conta do orçamento (lib/orcamentos/calculo e materiais), e o
  * servidor a refaz no Confirmar: se der outro número, nada é gravado.
  */
+import { MAX_PARCELAS, type ParcelaPlano } from "@/lib/financeiro/parcelas";
+import type { EntradaDoCartao } from "@/lib/ia/entrada-da-fala";
 import { calcularOrcamento, round2, type TotaisOrcamento } from "@/lib/orcamentos/calculo";
+import { motivoDaEntrada, planoComEntrada, SEM_DATA_DA_ENTRADA } from "@/lib/orcamentos/entrada";
 import { prepararServicosComMateriais, regraDeCobranca, type CobrancaMateriais, type MaterialOrcamento } from "@/lib/orcamentos/materiais";
 import { formatarMoeda } from "@/lib/utils";
 
@@ -91,6 +94,8 @@ export interface FormularioOrcar {
   descricaoDigitada: boolean;
   /** De qual orçamento anterior vieram prazo e garantias (null: nenhum) */
   condicoes: { id: string; codigo: string; quais: string[] } | null;
+  /** A entrada, e o saldo em parcelas mensais (null: sem entrada, e a cobrança segue a regra de sempre) */
+  entrada: EntradaDoCartao | null;
 }
 
 /** O que o Confirmar manda junto do selo (app/api/ia/acoes/orcar confere) */
@@ -100,6 +105,8 @@ export interface EdicaoOrcar {
   itens: { chave?: string; tipo: TipoItemOrcar; catalogoId: string | null; descricao: string; quantidade: number; preco: number; metros: number | null; nota: string }[];
   prazo: string; garantiaServico: string; garantiaPecas: string; validade: string | null; descricao: string;
   motivoTabela: string;
+  /** Não veio (cartão de antes da entrada) ou null: sem entrada */
+  entrada?: EntradaDoCartao | null;
   /** O total que a pessoa viu */
   total: number;
 }
@@ -150,13 +157,29 @@ export function descricaoDoCartao(f: Pick<FormularioOrcar, "itens" | "locais" | 
 }
 export const comDescricao = (f: FormularioOrcar): FormularioOrcar => (f.descricaoDigitada ? f : { ...f, descricao: descricaoDoCartao(f) });
 
+/* ───────── a entrada ───────── */
+
+/** A entrada e cada parcela do saldo, com a conta do orçamento. Vazio: sem entrada, sem total ou sem data */
+export const planoDoCartao = (e: EntradaDoCartao | null | undefined, total: number): ParcelaPlano[] =>
+  (e && total > 0 ? planoComEntrada({ total, entrada: { tipo: e.tipo, valor: e.valor }, vencimento: e.vencimento, parcelas: e.parcelas, primeiroDoSaldo: e.primeiro }) : []);
+
+export interface FaltasEntrada { entrada?: string; dataEntrada?: string; primeiro?: string }
+/** O que impede a entrada, no campo de cada coisa (null: nada) */
+export function faltasDaEntrada(e: EntradaDoCartao | null | undefined, total: number): FaltasEntrada | null {
+  if (!e) return null;
+  const motivo = motivoDaEntrada(total, { tipo: e.tipo, valor: e.valor }, e.vencimento);
+  const primeiro = !e.primeiro ? "Informe o vencimento." : e.vencimento && e.primeiro < e.vencimento ? "O saldo vence depois da entrada." : undefined;
+  if (motivo === SEM_DATA_DA_ENTRADA) return { dataEntrada: motivo, ...(primeiro && { primeiro }) };
+  return motivo || primeiro ? { ...(motivo && { entrada: motivo }), ...(primeiro && { primeiro }) } : null;
+}
+
 /* ───────── o que falta ───────── */
 
 export const foraDaTabela = (i: Pick<ItemOrcar, "tabela" | "preco">) => i.tabela !== null && i.preco !== null && round2(i.preco) !== round2(i.tabela);
 export const semPreco = (i: Pick<ItemOrcar, "preco">) => !(i.preco !== null && i.preco > 0 && i.preco <= PRECO_MAX);
 export const semQuantidade = (i: Pick<ItemOrcar, "quantidade">) => !(i.quantidade !== null && i.quantidade > 0 && i.quantidade <= 9999);
 
-export interface FaltasOrcar { itens: Record<string, { preco?: string; quantidade?: string }>; motivo?: string }
+export interface FaltasOrcar { itens: Record<string, { preco?: string; quantidade?: string }>; motivo?: string; entrada?: FaltasEntrada }
 /** O que impede o Confirmar, no campo de cada coisa (null: nada) */
 export function faltasDoCartao(f: FormularioOrcar): FaltasOrcar | null {
   const itens: FaltasOrcar["itens"] = {};
@@ -165,7 +188,8 @@ export function faltasDoCartao(f: FormularioOrcar): FaltasOrcar | null {
     if (Object.keys(e).length) itens[i.chave] = e;
   }
   const motivo = f.itens.some(foraDaTabela) && f.motivoTabela.trim().length < MOTIVO_TABELA_MIN ? "Informe o motivo da alteração do preço de tabela." : undefined;
-  return Object.keys(itens).length || motivo ? { itens, ...(motivo && { motivo }) } : null;
+  const entrada = faltasDaEntrada(f.entrada, totaisDoCartao(f.itens, f.regra, issDoCartao(f)).totalGeral);
+  return Object.keys(itens).length || motivo || entrada ? { itens, ...(motivo && { motivo }), ...(entrada && { entrada }) } : null;
 }
 
 /** As escolhas do cartão para o Confirmar; null quando falta algo */
@@ -176,6 +200,7 @@ export function montarEdicaoOrcar(f: FormularioOrcar): EdicaoOrcar | null {
     itens: f.itens.map((i) => ({ chave: i.chave, tipo: i.tipo, catalogoId: i.catalogoId, descricao: i.nome.slice(0, 200), quantidade: i.quantidade!, preco: i.preco!, metros: i.metros?.linha ?? null, nota: i.nota })),
     prazo: f.prazo.trim(), garantiaServico: f.garantiaServico.trim(), garantiaPecas: f.garantiaPecas.trim(), validade: f.validade || null, descricao: f.descricao.trim(),
     motivoTabela: f.itens.some(foraDaTabela) ? f.motivoTabela.trim() : "",
+    ...(f.entrada && { entrada: f.entrada }),
     total: totaisDoCartao(f.itens, f.regra, issDoCartao(f)).totalGeral,
   };
 }
@@ -233,6 +258,13 @@ export function metrosDoCartao(v: unknown, linha?: number | null): MetrosDoItem 
   return m && padrao ? { padrao, valor: numero(m.valor ?? m.valorMetroAdicional) ?? 0, linha: linha ?? numero(m.linha) ?? padrao } : null;
 }
 
+function entradaValida(v: unknown): EntradaDoCartao | null {
+  const e = v as Obj | null | undefined, valor = numero(e?.valor), parcelas = numero(e?.parcelas);
+  const dia = (x: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(x)) ? String(x) : "");
+  return e && typeof e === "object" && valor !== null && parcelas !== null && parcelas >= 1 && parcelas < MAX_PARCELAS
+    ? { tipo: e.tipo === "VALOR" ? "VALOR" : "PERCENTUAL", valor, vencimento: dia(e.vencimento), parcelas: Math.trunc(parcelas), primeiro: dia(e.primeiro) } : null;
+}
+
 export function orcarValido(v: unknown): FormularioOrcar | null {
   const f = v as Obj | null;
   const c = f?.cliente as Obj | undefined;
@@ -256,5 +288,6 @@ export function orcarValido(v: unknown): FormularioOrcar | null {
     prazo: texto(f.prazo, LIMITE_CONDICAO), garantiaServico: texto(f.garantiaServico, LIMITE_CONDICAO), garantiaPecas: texto(f.garantiaPecas, LIMITE_CONDICAO),
     validade: /^\d{4}-\d{2}-\d{2}$/.test(String(f.validade)) ? String(f.validade) : "", descricao: texto(f.descricao, LIMITE_TEXTO_ORCAR), descricaoDigitada: f.descricaoDigitada !== false,
     condicoes: cond && id(cond.id) && texto(cond.codigo, 40) && Array.isArray(cond.quais) ? { id: id(cond.id)!, codigo: texto(cond.codigo, 40), quais: cond.quais.filter((x): x is string => typeof x === "string").slice(0, 3).map((x) => x.slice(0, 40)) } : null,
+    entrada: entradaValida(f.entrada),
   };
 }

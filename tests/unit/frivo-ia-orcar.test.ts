@@ -16,7 +16,7 @@ const CADASTRO = [
 const item = (x: Partial<ItemOrcar> = {}): ItemOrcar => ({ chave: "i1", dito: "Instalação de split 12.000", tipo: "SERVICO", catalogoId: "i12", nome: "Instalação de split hi-wall 12.000 BTU/h", quantidade: 3, preco: 650, origem: "CADASTRO", tabela: null, base: null, cadastro: 650, metros: null, materiais: [], opcoes: [], nota: "", ...x });
 const cartao = (itens: ItemOrcar[], x: Partial<FormularioOrcar> = {}): FormularioOrcar => ({
   cliente: { id: "c1", nome: "Clínica Vida" }, escolha: "c1", unidadeId: "", locais: [{ id: "l1", nome: "Matriz", iss: 5 }], iss: 0, regra: "INCLUSO", podeAlterarTabela: false, motivoTabela: "", itens,
-  prazo: "", garantiaServico: "90 dias", garantiaPecas: "", validade: "2027-01-15", descricao: "", descricaoDigitada: true, condicoes: null, ...x,
+  prazo: "", garantiaServico: "90 dias", garantiaPecas: "", validade: "2027-01-15", descricao: "", descricaoDigitada: true, condicoes: null, entrada: null, ...x,
 });
 
 describe("a fala", () => {

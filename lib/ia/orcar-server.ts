@@ -8,21 +8,24 @@
  */
 import { prisma } from "@/lib/prisma";
 import { clienteDaEscolha } from "@/lib/clientes/escolha";
-import { chaveDiaCivil } from "@/lib/fuso";
+import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
 import type { Pendencia } from "@/lib/ia/achar-conta-server";
 import { acharLocal } from "@/lib/ia/achar-local-server";
 import { nomeCli, type ContextoIA } from "@/lib/ia/base";
 import { acharCliente, avisoDoCliente, selar, type ResultadoAcao } from "@/lib/ia/ferramentas-acoes";
+import { entradaDaFala } from "@/lib/ia/entrada-da-fala";
+import { falaPede } from "@/lib/ia/falhas";
 import { gatilhoDoNome } from "@/lib/ia/memoria";
 import { anotarNome, comMemoriaDoPedido, naoResolveu, regraDoNome, sugeriu } from "@/lib/ia/memoria-uso";
 import { cadastroParaCliente } from "@/lib/ia/orcamento/cadastro-server";
 import { NOTA_CANDIDATO, NOTA_ESCOLHIDO, notaDoCadastro, palavras, type ItemDoCadastro } from "@/lib/ia/orcamento/itens";
 import { basePrincipal, basesDosItens, chaveDaBase, type ItemProcurado } from "@/lib/ia/orcar-base-server";
-import { comDescricao, issDoCartao, linhaDoItem, materiaisDoCartao, MAX_OPCOES_ITEM, metrosDoCartao, montarEdicaoOrcar, totaisDoCartao, type FormularioOrcar, type ItemOrcar, type BaseDoPreco, type OpcaoItem, type TipoItemOrcar } from "@/lib/ia/orcar";
+import { comDescricao, issDoCartao, linhaDoItem, materiaisDoCartao, MAX_OPCOES_ITEM, metrosDoCartao, montarEdicaoOrcar, planoDoCartao, totaisDoCartao, type FormularioOrcar, type ItemOrcar, type BaseDoPreco, type OpcaoItem, type TipoItemOrcar } from "@/lib/ia/orcar";
 import type { EntradaOrcar } from "@/lib/ia/orcar-entrada";
 import { comoNoCadastro, comSinonimos, semErro } from "@/lib/ia/orcar-fala";
 import { sugeridosDosServicos } from "@/lib/ia/orcar-sugerido-server";
 import { doMesmoServico, noTermoDaTela, semAbreviacao } from "@/lib/ia/termos-da-tela";
+import { textoDaEntrada } from "@/lib/orcamentos/entrada";
 import { issDoOrcamento } from "@/lib/orcamentos/iss-orcamento";
 import { regraIssOrcamento } from "@/lib/orcamentos/iss-orcamento-server";
 import { materiaisPadraoDoServico, metrosPadraoDoServico } from "@/lib/orcamentos/materiais-server";
@@ -166,25 +169,29 @@ export async function prepararOrcar(i: EntradaOrcar, sessao: ContextoIA): Promis
   };
   const enderecoDe = new Map(enderecos.map((e) => [e.id, e]));
   const iss = (local?: string) => issDoOrcamento(regraIss, [local ? enderecoDe.get(local) : null, doCliente]).aliquota;
+  // A entrada dita pela pessoa, nas palavras dela: o modelo não a informa
+  const dita = entradaDaFala(ctx.falas ?? [], chaveDiaBR(ctx.agora ?? new Date()), (f) => falaPede("preparar_orcamento", f));
   const orcar: FormularioOrcar = comDescricao({
     cliente: { id: clienteId ?? "", nome }, escolha: cliente.id, unidadeId: l.local?.id ?? "", locais: l.locais.map((x) => ({ id: x.id, nome: x.nome, iss: iss(x.id) })), iss: iss(),
     regra: padroes.cobrancaMateriais, podeAlterarTabela, motivoTabela: "", itens,
     ...condicoes, validade: chaveDiaCivil(validadeDoPadrao(padroes.validadeDias)), descricao: "", descricaoDigitada: false,
-    condicoes: anterior && quais.length ? { id: anterior.id, codigo: anterior.codigo, quais } : null,
+    condicoes: anterior && quais.length ? { id: anterior.id, codigo: anterior.codigo, quais } : null, entrada: dita.entrada,
   });
   const codigos = [...new Set([...itens.flatMap((x) => (x.origem === "ORCAMENTO" && x.base ? x.base.codigo : [])), ...(orcar.condicoes ? [orcar.condicoes.codigo] : [])])];
   const total = totaisDoCartao(itens, orcar.regra, issDoCartao(orcar)).totalGeral;
   const semPreco = itens.filter((x) => x.preco === null).length;
+  const plano = planoDoCartao(dita.entrada, total);
   const dados = { nome, escolha: cliente.id, ditos: anotarProdutos(ctx, achados) };
   const linhas = [
     `Cliente: ${nome}`,
     ...(l.local ? [`Local: ${l.local.nome}`] : []),
     ...(itens.length > 7 ? [...itens.slice(0, 6).map(linhaDoItem), `E mais ${itens.length - 6} itens`] : itens.map(linhaDoItem)),
     `Total: ${formatarMoeda(total)}${semPreco ? `, sem ${semPreco === 1 ? "o item sem preço" : `os ${semPreco} itens sem preço`}` : ""}`,
+    ...(plano.length ? [`Pagamento: ${textoDaEntrada(plano)}`] : []),
     ...(codigos.length ? [`Baseado em: ${codigos.join(", ")}`] : []),
   ];
   const todosAvisos = [
-    ...avisoDoCliente(cliente), ...avisos,
+    ...avisoDoCliente(cliente), ...dita.avisos, ...avisos,
     ...(l.locais.length > 1 && !l.local ? [`Sem local: o cliente tem ${l.locais.length}. Escolha no cartão.`] : []),
   ].slice(0, 3);
   // O selo leva o cartão como nasceu: quem confirma sem o formulário grava o que as linhas mostram (com preço em branco, não grava)
