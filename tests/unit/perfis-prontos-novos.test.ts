@@ -7,12 +7,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ACOES_LABEL, PRESETS, moduloDaRota, montarPermissoes, permissoesTotais, pode, portaoBarra, type Permissoes } from "@/lib/permissoes";
-import { PRESET_ALMOXARIFE, PRESET_ATENDIMENTO, perfisPadrao } from "@/lib/empresa/padroes";
+import { PRESET_ALMOXARIFE, PRESET_ATENDIMENTO, PRESET_PARCEIRO, perfisPadrao } from "@/lib/empresa/padroes";
 import { CADASTROS } from "@/lib/cadastros/registro";
 import { podeGravarProdutos, podeVerProdutos } from "@/lib/estoque/produtos-acesso";
 import { podeLancarNotaDeCompra } from "@/lib/compras/lancar-acesso";
 import { podeVerMapa } from "@/lib/operacao/mapa-acesso";
 import { podeVerCustoDeCompra } from "@/lib/estoque/custo-acesso";
+import { ehTecnicoPuro } from "@/lib/tecnico/modo";
+import { soProprios } from "@/lib/escopo/proprios";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
@@ -45,6 +47,25 @@ describe("Almoxarife", () => {
     for (const url of ["/financeiro", "/financeiro/contas-pagar", "/ordens", "/orcamentos", "/estoque/tabelas-preco", "/configuracoes/perfis-acesso"]) expect([url, entra(p, url)]).toEqual([url, false]);
     expect(Object.values(p.financeiro ?? {}).some(Boolean)).toBe(false);
     expect(podeVerMapa(p)).toBe(false);
+  });
+});
+
+describe("Parceiro", () => {
+  const p = PRESET_PARCEIRO;
+  it("executa e conclui a OS dele no app, com Só os próprios, e nada além", () => {
+    expect(ligadas(p)).toEqual(["calendario.visualizar", "dashboard.visualizar", "equipamentos.criar", "equipamentos.editar", "equipamentos.visualizar", "ordens.concluir", "ordens.editar", "ordens.verSoProprios", "ordens.visualizar", "qrcodes.visualizar"]);
+    expect(soProprios({ id: "u1", role: "TECNICO", permissoes: p }, "ordens")).toBe(true);
+    expect([ehTecnicoPuro("TECNICO", p), ehTecnicoPuro("OPERADOR", p)]).toEqual([true, true]); // cai no app, não no painel
+  });
+  it("sem abrir OS, clientes, preço, custo, financeiro, equipe nem configurações", () => {
+    expect(pode(p, "ordens", "criar")).toBe(false);
+    expect(Object.values(p.clientes ?? {}).some(Boolean)).toBe(false); // no app, /clientes leva ao Meu dia
+    for (const url of ["/orcamentos", "/contratos", "/financeiro", "/estoque", "/compras/pedidos", "/colaboradores", "/configuracoes/perfis-acesso"]) expect([url, entra(p, url)]).toEqual([url, false]);
+    expect(podeVerCustoDeCompra((m, a) => pode(p, m, a))).toBe(false);
+  });
+  it("não é do tipo Técnico: o acesso ao app sem perfil na ficha nunca cai nele", () => {
+    expect(perfisPadrao().filter((x) => x.tipo === "TECNICO").map((x) => x.nome)).toEqual(["Técnico"]);
+    expect(perfisPadrao().find((x) => x.nome === "Parceiro")).toMatchObject({ tipo: "PERSONALIZADO", permissoes: PRESET_PARCEIRO });
   });
 });
 
@@ -95,22 +116,22 @@ describe("Adicionar perfil pronto", () => {
 
   it("a empresa que já existe vê só o que falta; adicionar cria um perfil novo com as permissões de fábrica", async () => {
     const t = await abrir("ADMIN", permissoesTotais(), ANTIGA);
-    expect(t.nomes()).toEqual(["Atendimento", "Almoxarife"]);
+    expect(t.nomes()).toEqual(["Atendimento", "Almoxarife", "Parceiro"]);
     expect(String((fetch as any).mock.calls[0][0])).toContain("ativo=todos"); // o inativo também conta
     await act(async () => { (document.querySelector('[data-adicionar-perfil="Almoxarife"]') as HTMLElement).click(); }); await esperar();
     expect(t.gravados).toHaveLength(1);
     expect(t.gravados[0]).toMatchObject({ nome: "Almoxarife", tipo: "PERSONALIZADO", permissoes: PRESET_ALMOXARIFE });
     expect(t.onCriado).toHaveBeenCalledTimes(1);
-    expect(t.nomes()).toEqual(["Atendimento"]);
+    expect(t.nomes()).toEqual(["Atendimento", "Parceiro"]);
   });
   it("a sessão atualizada com a janela aberta não recarrega a lista", async () => {
     const t = await abrir("ADMIN", permissoesTotais(), ANTIGA);
     await t.redesenhar();
-    expect(t.nomes()).toEqual(["Atendimento", "Almoxarife"]);
+    expect(t.nomes()).toEqual(["Atendimento", "Almoxarife", "Parceiro"]);
     expect((fetch as any).mock.calls).toHaveLength(1);
   });
   it("com todos, avisa que não falta nenhum (o nome não olha acento nem caixa)", async () => {
-    const t = await abrir("ADMIN", permissoesTotais(), [...ANTIGA, { nome: "ATENDIMENTO", ativo: false }, { nome: "almoxarife" }]);
+    const t = await abrir("ADMIN", permissoesTotais(), [...ANTIGA, { nome: "ATENDIMENTO", ativo: false }, { nome: "almoxarife" }, { nome: "parceiro" }]);
     expect(t.nomes()).toEqual([]);
     expect(document.querySelector("[data-sem-perfil-pronto]")).toBeTruthy();
   });
