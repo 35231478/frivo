@@ -101,6 +101,21 @@ describe("PublicarEAssinar", () => {
     expect(h.refresh).toHaveBeenCalled();
   });
 
+  it("sem responsável técnico cadastrado, o campo oferece cadastrar; quem executa vai uma vez para todos", async () => {
+    const f = vi.fn(async (url: string, _o?: any) => ({ ok: true, json: async () => (url.startsWith("/api/tecnicos") ? [{ id: "t1", nome: "Tomás" }] : url.startsWith("/api/arts") || url.startsWith("/api/equipes") ? [] : { osGeradas: 4 }) }));
+    vi.stubGlobal("fetch", f);
+    const plano = (falta: string[]): LocalDoContrato => ({ unidadeId: "a", nome: "a", plano: { id: "a", nome: "PMOC a", status: "RASCUNHO", falta, semExecutor: true } });
+    await tela([plano(["Responsável Técnico"])]);
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(el("[data-rt-dos-planos]")!.textContent).toContain("Cadastrar");
+    await tela([plano([])]);
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    await act(async () => { const s = el("[data-executor-dos-planos] select") as HTMLSelectElement; s.value = "t:t1"; s.dispatchEvent(new Event("change", { bubbles: true })); });
+    await clicar("[data-publicar-todos]");
+    const completar = f.mock.calls.find(([u]) => u.endsWith("/completar"))!;
+    expect(JSON.parse(completar[1].body)).toMatchObject({ contratoId: "k", tecnicoPadraoId: "t1", equipePadraoId: null });
+  });
+
   it("a ART que ficou sem plano vigente aparece depois de publicar, uma vez só, e continua à vista quando o bloco some", async () => {
     const parada = { artId: "a26", itemId: null, numero: "SP-1", clienteNome: "Hotel (fictício)", item: null };
     const f = vi.fn(async (_url: string, _o?: any) => ({ ok: true, json: async () => ({ osGeradas: 1, artsSemUso: [parada] }) }));
