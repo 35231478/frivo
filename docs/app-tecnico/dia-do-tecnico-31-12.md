@@ -11,7 +11,7 @@ ruim e sem sinal. Contar toques e tempo, achar onde o app para, repete ou perde 
 | Repetiu dado? | Não. Nenhuma foto, resposta, material ou assinatura em dobro, mesmo com a resposta do servidor perdida no caminho |
 | Parou? | Sim, em dois pontos, corrigidos: o Serviço já feito não abria sem sinal, e a OS recém-concluída voltava a "Em andamento" |
 | Fez repetir passo? | Sim, em um ponto, corrigido: depois de fechar o app no checklist, era preciso procurar o equipamento |
-| Tempo de tela no dia | Cerca de 10 minutos e 167 toques (55 de foto), para 6 OS, o almoço e 1 Serviço já feito |
+| Tempo de tela no dia | Cerca de 10 minutos e 170 toques (55 de foto), para 6 OS, o almoço e 1 Serviço já feito |
 
 ## Como foi feito
 
