@@ -12,7 +12,7 @@ export function SeletorNegociacao() {
   const atual = useSearchParams().get("negociacao") ?? "";
   return (
     <div className="flex flex-col gap-1 print:hidden">
-    <span className="text-xs font-medium text-ink-muted" aria-hidden>Tipo de negociação</span>
+    <span className="max-sm:hidden text-xs font-medium text-ink-muted" aria-hidden>Tipo de negociação</span>
     <div role="group" aria-label="Tipo de negociação" className="flex sm:inline-flex h-9 shrink-0 rounded-lg border border-surface-border bg-white p-0.5" data-seletor-negociacao>
       {OPCOES.map(([valor, rotulo]) => (
         <button key={rotulo} type="button" aria-pressed={atual === valor} onClick={() => navegar({ negociacao: valor || null })} data-negociacao={valor || "TODOS"}
