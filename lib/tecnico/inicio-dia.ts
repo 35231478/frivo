@@ -9,6 +9,7 @@
 import { agoraMs } from "@/lib/tecnico/relogio";
 import { chaveDiaBR, horaBR, partesBR } from "@/lib/fuso";
 import { diaMais } from "@/lib/periodo";
+import { MOTIVO_REABERTA } from "@/lib/pausas/regras";
 
 /** Como cada OS entra na tela: a mesma leitura da linha (lista, cópia guardada e fila do aparelho) */
 export type SituacaoInicio = "andamento" | "pausada" | "encerrada" | "a-fazer";
@@ -112,6 +113,9 @@ export function textoPausada(motivo: string | null | undefined, escrito?: string
     const texto = (escrito ?? "").replace(/\s+/g, " ").trim().replace(/\.+$/, "");
     return texto ? `Pausada: ${comecoMinusculo(texto)}` : "Pausada por outro motivo";
   }
+  // OS reaberta: o motivo de quem reabriu, para ler antes de "Retomar"
+  const reabertura = m === MOTIVO_REABERTA && (escrito ?? "").replace(/\s+/g, " ").trim().replace(/\.+$/, "");
+  if (reabertura) return `OS reaberta: ${comecoMinusculo(reabertura)}`;
   const minuscula = comecoMinusculo(m);
   if (/^aguardando\b/i.test(m)) return `Pausada, ${minuscula}`;
   // "Retirado para a oficina": o que aconteceu com o aparelho, não a causa

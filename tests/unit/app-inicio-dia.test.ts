@@ -98,6 +98,8 @@ describe("nova tela inicial: textos", () => {
 
   it("o motivo da pausa dentro da frase", () => {
     expect(textoPausada("Chuva")).toBe("Pausada por chuva");
+    expect(textoPausada("Reabertura da OS", "Voltou a pingar água.")).toBe("OS reaberta: voltou a pingar água");
+    expect(textoPausada("Reabertura da OS")).toBe("Pausada por reabertura da OS");
     expect(textoPausada("Chuva/condição do local")).toBe("Pausada por chuva/condição do local");
     expect(textoPausada("Aguardando aprovação do cliente")).toBe("Pausada, aguardando aprovação do cliente");
     expect(textoPausada("ART pendente.")).toBe("Pausada por ART pendente");

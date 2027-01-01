@@ -80,6 +80,7 @@ import {
 } from "@/lib/tecnico/conclusao-os";
 import { horarioNoDia, MSG_TERMINO_FORA, situacaoAndamento, sugerirTermino, tempoSuspeito, terminoValido, ultimaDe } from "@/lib/tecnico/andamento";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
+import { pausasDaVisita, type Intervalo } from "@/lib/pausas/regras";
 import { formatarMoeda } from "@/lib/utils";
 import { ROTULO_SITUACAO_APP, comissoesDaTela } from "@/lib/tecnico/comissao";
 import { acaoPrincipalDaOs, faixaDaOs, rotuloConferir, type AcaoOs } from "@/lib/tecnico/acao-os";
@@ -665,7 +666,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, etiqueta, f
       {adicional && (adicional === "novo" || adicionalAberto) && (
         <ModalAdicional x={x} r={r} a={adicional === "novo" ? null : adicionalAberto} onFechar={() => setAdicional(null)} registrar={registrar} />
       )}
-      {concluir && <ModalConcluir x={x} tempo={{ inicio, desde, ultima: ultimaGravacaoLocal(r, fila), limite: r.andamento?.limiteHoras ?? config.alertaAndamentoHoras }}
+      {concluir && <ModalConcluir x={x} tempo={{ inicio, desde, pausas: pausasDaVisita(atividadeId, c, fila), ultima: ultimaGravacaoLocal(r, fila), limite: r.andamento?.limiteHoras ?? config.alertaAndamentoHoras }}
         obra={r.cartao.obra ?? null} modulos={r.modulos}
         // Item 4 (Reabrir OS): o previsto da OS, os textos e os equipamentos da unidade (a segunda confirmação)
         // App de campo, item 1: os equipamentos do local (só com a OS num local: sem ele, a lista é a do cliente inteiro)
@@ -1112,7 +1113,7 @@ export function ultimaGravacaoLocal(r: RetratoAtividade, fila: OperacaoFila[]): 
   return ultimaDe([r.andamento?.ultimaGravacaoEm, ...fila.filter((o) => o.atividadeId === r.execucao.atividade.id && TIPOS_DE_TRABALHO.has(o.tipo)).map((o) => horaDoToque(o))]);
 }
 
-type TempoConclusao = { /** De onde conta o tempo suspeito, quando não é o início (OS reaberta: a retomada) */ desde?: string | null; inicio: string | null; ultima: Date | null; limite: number };
+type TempoConclusao = { /** De onde conta o tempo suspeito, quando não é o início (OS reaberta: a retomada) */ desde?: string | null; inicio: string | null; /** As pausas já terminadas saem do tempo de serviço */ pausas?: Intervalo[]; ultima: Date | null; limite: number };
 
 /** Projetos (O-2): a quantidade executada digitada pelo técnico ("12", "12,5"). Vazio = não informou; NaN = inválida */
 export function lerQuantidadeObra(texto: string): number | null {
@@ -1142,8 +1143,8 @@ export const MSG_TRAVA_MATERIAIS_NO_PASSO = "Confirme os materiais ou toque em N
 /** Com material já baixado pelo escritório, o botão do passo é "Não usei outro material" */
 export const MSG_TRAVA_OUTRO_MATERIAL = "Confirme os materiais ou toque em Não usei outro material.";
 /** g2-45: "17:15–17:56 · 41 min" (antes, "Início 17:15 · Término 17:56 (agora) · 41 min") */
-export const textoHorariosConclusao = (h: { inicio: string | null; termino: string; duracao: string | null }) =>
-  `${h.inicio ? `${h.inicio}–` : ""}${h.termino}${h.duracao ? ` · ${h.duracao}` : ""}`;
+export const textoHorariosConclusao = (h: { inicio: string | null; termino: string; duracao: string | null; pausas?: string }) =>
+  `${h.inicio ? `${h.inicio}–` : ""}${h.termino}${h.duracao ? ` · ${h.duracao}` : ""}${h.pausas ? ` · pausas ${h.pausas}` : ""}`;
 /** g2-40: o título da trava do Concluir (antes, "Ainda não dá para concluir:" em vermelho); P-07: na folha "Antes de concluir" */
 export { TITULO_FALTA_PARA_CONCLUIR };
 
@@ -1418,7 +1419,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
             )}
             {semRegistro > 0 && x.atividade.tipoOs?.avisarNaoAtendidos !== false && <p className="text-sm text-white/70" data-sem-registro-local={semRegistro}>{semRegistro === 1 ? "1 equipamento do local sem registro" : `${semRegistro} equipamentos do local sem registro`}</p>}
             {!suspeito && tempo?.inicio && (
-              <p className="pt-1 text-sm text-white/70 tabular-nums" data-resumo-conclusao data-horarios-conclusao>{textoHorariosConclusao(horariosDaConclusao(tempo.inicio, abertoEm))}</p>
+              <p className="pt-1 text-sm text-white/70 tabular-nums" data-resumo-conclusao data-horarios-conclusao>{textoHorariosConclusao(horariosDaConclusao(tempo.inicio, abertoEm, tempo.pausas))}</p>
             )}
           </div>
           {/* O horário de término (tempo suspeito: esqueceu de concluir) vem logo abaixo do cartão, antes do resumo */}

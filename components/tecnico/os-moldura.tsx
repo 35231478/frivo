@@ -174,6 +174,13 @@ export function TopoOs({ r, x, agora, previa, acoes }: {
           </div>
         )}
       </section>
+      {/* OS reaberta: por que voltou, antes do pedido original. Parada, o motivo já está no cartão da pausa */}
+      {c.motivoReabertura && status === "EM_ANDAMENTO" && !x.pausa && (
+        <section className="px-1" data-motivo-reabertura>
+          <h2 className={ROTULO_SECAO}>Motivo da reabertura</h2>
+          <p className="text-base text-ink whitespace-pre-line break-words">{c.motivoReabertura}</p>
+        </section>
+      )}
       {/* O que fazer: o problema relatado (ou a descrição do serviço) INTEIRO */}
       {oQueFazer && (
         <section className="px-1" data-problema>
