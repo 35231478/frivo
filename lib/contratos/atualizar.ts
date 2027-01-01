@@ -46,6 +46,8 @@ export interface BaseDoPercentual {
   indice: string | null;
   /** O aniversário em aberto (ou no mês que vem) que este percentual decide; null = reajuste avulso */
   aniversario: Competencia | null;
+  /** O mesmo, com a vigência renovada: o primeiro aniversário pode cair depois do fim de agora */
+  aniversarioRenovando?: Competencia | null;
   /** TERMINA e INATIVO se resolvem quando o contrato renova junto */
   impede: "SEM_VALOR" | "ACEITE" | "INATIVO" | "TERMINA" | null;
 }
@@ -96,7 +98,7 @@ export function planoDeAtualizacao(escolhidos: readonly ContratoEscolhido[], o: 
     if (!renova && !reajusta) { fora.push({ contrato, motivo: semReajuste ?? semRenovar ?? "Nada a atualizar" }); continue; }
     linhas.push({
       contrato, reajuste: reajusta && !informado ? r! : null,
-      informado: reajusta && informado ? { ...informado, valorAtual: v!.base!.valorMensal, valorNovo: valorNovoDe(v!.base!, informado.percentual), aniversario: v!.base!.aniversario } : null,
+      informado: reajusta && informado ? { ...informado, valorAtual: v!.base!.valorMensal, valorNovo: valorNovoDe(v!.base!, informado.percentual), aniversario: (renova ? v!.base!.aniversarioRenovando : null) ?? v!.base!.aniversario } : null,
       renovacao: renova ? { fim: v!.fim!, fimNovo: fimMaisMeses(v!.fim!, o.renovarMeses!) } : null,
       // "Sem reajuste" num contrato que renova é o normal: só o que falta fazer vira aviso
       aviso: semRenovar ?? (semReajuste && semReajuste !== MOTIVO_SEM_REAJUSTE ? semReajuste : null) ?? (reajusta && informado ? outroIndice(v?.base?.indice, informado.indice) : null),

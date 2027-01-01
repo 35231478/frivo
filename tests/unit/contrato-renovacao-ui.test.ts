@@ -190,6 +190,17 @@ describe("diálogo Renovar", () => {
     expect(ctx.toasts.map((t) => t[0])).toContain("Reajuste de 7,5% aplicado: R$ 1.000,00 → R$ 1.075,00.");
   });
 
+  it("a janela diz de que cobrança em diante vale o percentual: renovando, a da vigência nova; sem renovar, a deste mês", async () => {
+    const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
+    const alcance = { renovando: { cobranca: "jan/2027", aniversario: "jan/2027" }, semRenovar: { cobranca: null, aniversario: null } };
+    await montar(createElement(RenovarContrato, { dados: dados({ valor, alcance }) as any }));
+    await clicar($("[data-renovar-contrato]"));
+    await clicar($("[data-chave-reajustar] [role='switch']"));
+    expect(txt($("[data-alcance-reajuste]"))).toBe("Vale a partir da cobrança de jan/2027. O que já virou cobrança não muda.");
+    await clicar($("[data-chave-renovar] [role='switch']"));
+    expect(txt($("[data-alcance-reajuste]"))).toBe("Vale nas cobranças previstas do mês atual em diante. O que já virou cobrança não muda.");
+  });
+
   it("contrato por índice, sem percentual combinado: a gaveta abre no índice dele, diz o aniversário que espera e traz o acumulado", async () => {
     stubFetch((c) => c.url.includes("/indice?") ? [200, { percentual: 4.5, de: { ano: 2026, mes: 5 }, ate: { ano: 2027, mes: 4 } }] : [200, { ok: true, reajuste: null }]);
     const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");

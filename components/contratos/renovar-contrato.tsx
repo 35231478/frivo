@@ -15,7 +15,7 @@ import { useAcumuladoDoIndice } from "@/components/contratos/percentual-do-indic
 import { formatarData, formatarMoeda, LABELS_INDICE_REAJUSTE, cn } from "@/lib/utils";
 import { limparAcaoDaUrl } from "@/lib/contratos/acoes-linha";
 import type { DescontoContrato, ItemContrato } from "@/lib/contratos/itens";
-import { MSG_PERCENTUAL, valorNovoDe } from "@/lib/contratos/reajuste";
+import { MSG_PERCENTUAL, valorNovoDe, type AlcanceNaJanela } from "@/lib/contratos/reajuste";
 import { lerPercentual } from "@/lib/contratos/reajuste-lote";
 import { RENOVAR_MESES_MAX, dataDaChave, erroDoFimNovo, fimMaisMeses, mesesAteOFimNovo, numeracaoNaRenovacao, textoNumeracaoNaRenovacao, type RecusaRegistrada } from "@/lib/contratos/renovacao";
 
@@ -52,6 +52,8 @@ export interface DadosRenovacao {
   recusa?: RecusaRegistrada | null;
   /** O contrato pede o aceite do cliente: percentual digitado não vale aqui */
   exigeAceite?: boolean;
+  /** De que cobrança em diante vale o percentual digitado, com e sem renovar */
+  alcance?: { renovando: AlcanceNaJanela; semRenovar: AlcanceNaJanela };
 }
 
 /**
@@ -136,6 +138,7 @@ function GavetaRenovacao({ dados, aberto, onFechar }: { dados: DadosRenovacao; a
   const erroPercentual = reajustar && percentual == null ? MSG_PERCENTUAL : null;
   const valor = dados.valor ?? null;
   const valorNovo = !reajustar || percentual == null ? null : doPrevisto ? r!.valorNovo : valor ? valorNovoDe({ valorMensal: valor.mensal, itens: valor.itens, desconto: valor.desconto }, percentual) : null;
+  const alcance = reajustar ? (renovar ? dados.alcance?.renovando : dados.alcance?.semRenovar) : null;
   const soComAceite = !!dados.exigeAceite && !r?.aplicavel;
 
   async function confirmar() {
@@ -217,12 +220,14 @@ function GavetaRenovacao({ dados, aberto, onFechar }: { dados: DadosRenovacao; a
                     Valor: {formatarMoeda(valor?.mensal ?? r!.valorAtual)} → <span className="font-semibold">{formatarMoeda(valorNovo)}</span>
                   </p>
                 )}
-                {r && !r.aplicavel && <p className="text-xs text-ink-muted" data-reajuste-futuro>O reajuste de {r.competencia} continua previsto.</p>}
+                {r && !r.aplicavel && alcance?.aniversario !== r.competencia && <p className="text-xs text-ink-muted" data-reajuste-futuro>O reajuste de {r.competencia} continua previsto.</p>}
               </div>
             )}
           </section>
         )}
-        <p className="pt-4 text-xs text-ink-muted">Vale nas cobranças previstas do mês atual em diante. O que já virou cobrança não muda.</p>
+        <p className="pt-4 text-xs text-ink-muted" data-alcance-reajuste>
+          {alcance?.cobranca ? `Vale a partir da cobrança de ${alcance.cobranca}.` : "Vale nas cobranças previstas do mês atual em diante."} O que já virou cobrança não muda.
+        </p>
       </div>
     </Drawer>
   );
