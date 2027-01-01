@@ -12,7 +12,7 @@ import path from "node:path";
 import { acaoSemPedido, falaPede } from "@/lib/ia/falhas";
 import type { PropostaIA } from "@/lib/ia/proposta";
 import { permissoesTotais } from "@/lib/permissoes";
-import { bancoDeFrases, cru, linhaDe, medirLevas, perguntaDe, RAIZ, type FraseDoDia } from "./helpers/prova-ia/banco-de-frases";
+import { bancoDeFrases, cru, linhaDe, medirLevas, perguntaDe, RAIZ, type FraseDoDia, conferirDocumento } from "./helpers/prova-ia/banco-de-frases";
 import { LEVAS, PARECIDAS } from "./helpers/prova-ia/frases-baixa";
 
 const META = 0.98;
@@ -70,7 +70,7 @@ describe.skipIf(!process.env.PG_TESTE_URL)("Frivo IA: pagamento e recebimento di
     if (process.env.PLACAR) writeFileSync(arquivo, doc);
     expect(r.certas / r.total, r.erradas.join("\n")).toBeGreaterThanOrEqual(META);
     expect(falsos.length / PARECIDAS.length, falsos.join("\n")).toBeLessThanOrEqual(0.05);
-    expect(process.env.PLACAR ? doc : atual).toBe(doc);
+    conferirDocumento(process.env.PLACAR ? doc : atual, doc);
   }, 180_000);
 
   it("a quitação com desconto: o cartão na ordem da tela, e a conta quita pelo saldo com o dinheiro que entrou", async () => {
