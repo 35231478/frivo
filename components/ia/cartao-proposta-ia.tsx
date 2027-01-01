@@ -11,6 +11,7 @@ import { mudancaDaLinha, SEM_DESFAZER } from "@/lib/ia/desfazer";
 import type { EdicaoOs, FormularioOs } from "@/lib/ia/abrir-os";
 import { montarEdicao, type FormularioFechar } from "@/lib/ia/fechar-os";
 import { AprendidosDoCartao, PerguntaDaMemoria } from "@/components/ia/memoria-no-cartao";
+import { faltasDoCartao, montarEdicaoOrcar, type FaltasOrcar, type FormularioOrcar } from "@/lib/ia/orcar";
 import { abrirValido, feitoValido, type FeitoIA, type PropostaIA } from "@/lib/ia/proposta";
 
 /**
@@ -28,6 +29,9 @@ const FormularioAbrirOs = dynamic(() => import("@/components/ia/formulario-abrir
 });
 
 const FormularioFecharOs = dynamic(() => import("@/components/ia/formulario-fechar-os").then((m) => m.FormularioFecharOs), {
+  ssr: false, loading: () => <Loader2 className="my-4 h-5 w-5 animate-spin text-ink-subtle" aria-label="Carregando" />,
+});
+const FormularioOrcarIA = dynamic(() => import("@/components/ia/formulario-orcar").then((m) => m.FormularioOrcarIA), {
   ssr: false, loading: () => <Loader2 className="my-4 h-5 w-5 animate-spin text-ink-subtle" aria-label="Carregando" />,
 });
 const PassosFeitos = dynamic(() => import("@/components/ia/formulario-fechar-os").then((m) => m.PassosFeitos), { ssr: false });
@@ -176,8 +180,8 @@ function DesfazerDoCartao({ feito, aoDesfazer }: { feito: FeitoIA; aoDesfazer: (
 export function CartaoPropostaIA({ proposta, aoMudar, aoEditar, aoAbrir }: {
   proposta: PropostaNaConversa;
   aoMudar: (d: DesfechoProposta) => void;
-  /** Nova OS e Concluir OS: o que a pessoa editou no cartão, para a conversa guardar */
-  aoEditar?: (x: { formulario: FormularioOs } | { fechamento: FormularioFechar }) => void;
+  /** Nova OS, Concluir OS e Novo orçamento: o que a pessoa editou no cartão, para a conversa guardar */
+  aoEditar?: (x: { formulario: FormularioOs } | { fechamento: FormularioFechar } | { orcar: FormularioOrcar }) => void;
   aoAbrir?: () => void;
 }) {
   const conectado = useConectado();
@@ -192,10 +196,14 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoEditar, aoAbrir }: {
   const [formulario, setFormulario] = useState(proposta.formulario);
   // Fechar a OS: os passos e o que a pessoa marcou
   const [fechamento, setFechamento] = useState(proposta.fechamento);
+  // Novo orçamento: os itens, o preço e as condições
+  const [orcar, setOrcar] = useState(proposta.orcar);
+  const [faltasOrcar, setFaltasOrcar] = useState<FaltasOrcar | null>(null);
   const [pronto, setPronto] = useState(false);
   const montar = useRef<(() => EdicaoOs | null) | null>(null);
   const editavel = !d && !!formulario;
   const passos = !d ? fechamento : undefined;
+  const orcando = !d ? orcar : undefined;
   const espera = (editavel && !pronto) || (!!passos && !passos.passos.some((p) => p.marcado));
   const faltou = d?.situacao === "feita" && d.feito.passos?.some((p) => p.situacao === "faltou");
   const linhas = (d?.situacao === "feita" && d.feito.linhas) || proposta.linhas;
@@ -215,8 +223,10 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoEditar, aoAbrir }: {
     const edicao = editavel ? montar.current?.() : undefined;
     const escolhas = passos ? montarEdicao(passos, chaveHojeBR()) : undefined;
     if (edicao === null || escolhas === null) { setErro(passos ? "Complete ou desmarque o passo com aviso." : "Confira os campos marcados."); return; }
+    const orcamento = orcando ? montarEdicaoOrcar(orcando) : undefined;
+    if (orcando && !orcamento) { setFaltasOrcar(faltasDoCartao(orcando)); setErro("Confira os campos marcados."); return; }
     setGravando(true); setErro(null);
-    const r = await mandarSelo({ token: proposta.token, ...(edicao && { edicao }), ...(escolhas && { fechamento: escolhas }), ...(foto && { comprovante: foto.dataUrl }), ...(foto && proposta.arquivo && { arquivoNome: foto.nome.slice(0, 200) }) }, ESPERA_LONGA[proposta.tipo] ?? ESPERA_MS);
+    const r = await mandarSelo({ token: proposta.token, ...(edicao && { edicao }), ...(escolhas && { fechamento: escolhas }), ...(orcamento && { orcar: orcamento }), ...(foto && { comprovante: foto.dataUrl }), ...(foto && proposta.arquivo && { arquivoNome: foto.nome.slice(0, 200) }) }, ESPERA_LONGA[proposta.tipo] ?? ESPERA_MS);
     setGravando(false);
     if ("feito" in r) aoMudar({ situacao: "feita", feito: r.feito });
     else if (r.fecha) aoMudar({ situacao: "encerrada", motivo: r.erro, ...(r.href && { href: r.href }) });
@@ -233,6 +243,9 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoEditar, aoAbrir }: {
           onChange={(f) => { setFormulario(f); setErro(null); aoEditar?.({ formulario: f }); }} />
       ) : passos ? (
         <FormularioFecharOs valor={passos} travado={gravando} aoAbrir={aoAbrir} onChange={(f) => { setFechamento(f); setErro(null); aoEditar?.({ fechamento: f }); }} />
+      ) : orcando ? (
+        <FormularioOrcarIA valor={orcando} travado={gravando} faltas={faltasOrcar}
+          onChange={(f) => { setOrcar(f); setErro(null); if (faltasOrcar) setFaltasOrcar(faltasDoCartao(f)); aoEditar?.({ orcar: f }); }} />
       ) : d?.situacao === "feita" && d.feito.passos ? (
         <PassosFeitos passos={d.feito.passos} aoAbrir={aoAbrir} />
       ) : (
