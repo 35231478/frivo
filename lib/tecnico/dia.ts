@@ -33,12 +33,13 @@ const SELECT_CARTAO = {
       criadoPor: { select: { nome: true } },
       // Projetos (O-1, PR B): a obra e a etapa da OS (o cartão e "Detalhes" mostram)
       projetoVinculo: { select: { quantidadeExecutada: true, projeto: { select: { numero: true, titulo: true } }, etapa: { select: { nome: true, quantidadePrevista: true, unidadeQuantidade: true } } } },
-      cliente: { select: { nome: true, nomeFantasia: true, telefone: true, endereco: true, numero: true, bairro: true, cidade: true, estado: true, cep: true, _count: { select: { unidades: { where: { ativo: true } } } } } },
+      cliente: { select: { nome: true, nomeFantasia: true, telefone: true, endereco: true, numero: true, bairro: true, cidade: true, estado: true, cep: true, unidades: { where: { ativo: true }, select: { id: true }, take: 2 } } },
       unidade: { select: { nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true, latitude: true, longitude: true, telefone: true, contatoResponsavel: { select: { nome: true, ativo: true } } } },
     },
   },
-  _count: { select: { equipamentos: true, servicosAdicionais: true } },
-  equipamentos: { where: { feito: true }, select: { id: true } },
+  // Contados aqui, pelas linhas da visita: o `_count` fazia o banco somar as tabelas inteiras, de todas as empresas
+  equipamentos: { select: { feito: true } },
+  servicosAdicionais: { select: { id: true } },
   // D1: a pausa aberta ("Pausada — motivo" no cartão), a espera da OS reaberta (a retomada dela é a base do aviso) e as
   // que já terminaram (o tempo de serviço, no Concluir)
   pausas: { orderBy: { inicio: "desc" }, select: { clientId: true, motivo: true, inicio: true, fim: true, impedimento: true, observacao: true } },
@@ -149,10 +150,10 @@ export function montarCartao(a: AtividadeCartao): CartaoAtividade {
     atividadeId: a.id, osId: os.id, osNumero: os.numero, titulo: a.titulo, tipoOs: a.tipoOs, status: statusNoApp(a.status, os.status), prioridade: os.prioridade,
     dataAgendada: a.dataAgendada, dia: a.dataAgendada ? chaveDiaBR(a.dataAgendada) : null, hora: horaMarcada(a.dataAgendada, a.semHorario), duracaoMin: a.duracaoMin,
     cliente: (c.nomeFantasia ?? "").trim() || c.nome, telefone: (u?.telefone ?? "").trim() || (c.telefone ?? "").trim() || null, unidade: u?.nome ?? null,
-    cidade: (local.cidade ?? "").trim() || null, variasUnidades: (c._count?.unidades ?? 0) > 1, endereco: enderecoEmLinha(local), rota: linkRota(local), descricao: os.descricao,
+    cidade: (local.cidade ?? "").trim() || null, variasUnidades: c.unidades.length > 1, endereco: enderecoEmLinha(local), rota: linkRota(local), descricao: os.descricao,
     chamado: os.origem === "PORTAL_CLIENTE", orientacao: juntarTextos(a.observacao, os.observacoes),
     prazo: prazoDefinido({ prazoAtividade: a.prazo, prazoOs: os.prazoExecucao }),
-    equipamentos: a._count.equipamentos, atendidos: a.equipamentos.length, adicionais: a._count.servicosAdicionais,
+    equipamentos: a.equipamentos.length, atendidos: a.equipamentos.filter((e) => e.feito).length, adicionais: a.servicosAdicionais.length,
     // Atividade esquecida em andamento: o início (as antigas, sem a coluna, usam a hora agendada)
     // O que já foi feito e falta concluir: o relógio não corre, nem pede o término, que já foi informado
     iniciadaEm: (a.status === "EM_ANDAMENTO" && a.concluidaEm ? null : a.iniciadaEm ?? (a.status === "EM_ANDAMENTO" ? a.dataAgendada : null))?.toISOString() ?? null,
