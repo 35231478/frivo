@@ -91,8 +91,8 @@ export default async function FinanceiroDashboardPage() {
           // Como no Conta Azul: o relatório das duas listas, à direita, acima de A receber e A pagar
           relatorio={
             <Link href="/financeiro/relatorios/relacao-contas" data-relacao-contas
-              className="inline-flex items-center px-3 py-1.5 rounded-lg border border-surface-border bg-white text-sm text-ink hover:bg-surface-alt transition-colors">
-              Relação de contas a receber/pagar
+              className="inline-flex items-center px-3 max-sm:px-2.5 py-1.5 rounded-lg border border-surface-border bg-white text-sm text-ink hover:bg-surface-alt transition-colors">
+              <span>Relação de contas<span className="max-sm:sr-only"> a receber/pagar</span></span>
             </Link>
           } />
       );
@@ -107,10 +107,12 @@ export default async function FinanceiroDashboardPage() {
 
   return (
     <ValoresDoPainel usuarioId={user.id} iniciais={escolhas.ocultarValores ?? valoresOcultos(jar.get(COOKIE_OCULTAR_VALORES)?.value, user.id)}>
-      <div className="space-y-6" data-visao-geral data-painel="financeiro">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="space-y-4" data-visao-geral data-painel="financeiro">
+        {/* No computador, o saldo previsto fica na linha do título; sem largura e no celular, na linha de baixo */}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
           <h1 className="text-xl font-medium text-ink" data-painel-titulo>Painel financeiro</h1>
-          <div className="flex flex-wrap items-center gap-2">
+          {previsto && <div className="max-xl:order-last max-xl:basis-full"><SaldoPrevisto d={previsto} /></div>}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
             {todos.length > 0 && (
               <PersonalizarDashboard painel="financeiro"
                 blocos={todos.map((b) => ({ id: b.id, titulo: b.titulo, descricao: b.descricao }))}
@@ -121,8 +123,6 @@ export default async function FinanceiroDashboardPage() {
           </div>
         </div>
 
-        {previsto && <SaldoPrevisto d={previsto} />}
-
         {visiveis.length === 0 ? (
           <p className="bg-white rounded-card border border-surface-border p-10 text-center text-sm text-ink-muted">
             {todos.length === 0
@@ -130,7 +130,7 @@ export default async function FinanceiroDashboardPage() {
               : "Todas as seções estão ocultas. Use “Personalizar” para escolher o que ver."}
           </p>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-6 gap-x-5 gap-y-7" data-dashboard-blocos>
+          <div className="grid grid-cols-1 lg:grid-cols-6 gap-5" data-dashboard-blocos>
             {visiveis.map((b) => (
               <div key={b.id} className={`min-w-0 ${SPAN[largura.get(b.id) ?? 6]}${b.id === "saldo" ? " max-lg:order-first" : ""}`} data-secao={b.id}>{renderizar(b.id)}</div>
             ))}
