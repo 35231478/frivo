@@ -41,8 +41,11 @@ export interface FiltroRapido {
   /** O porquê (tooltip) */
   dica?: string;
 }
-/** A barra enxuta no celular: uma linha para o período, outra para a pesquisa e a Conta ao lado de Mais filtros */
-const CELULAR_ENXUTO = "items-end max-sm:[&>[data-periodo]]:basis-full max-sm:[&>[data-busca-caixa]]:basis-full max-sm:[&>[data-seletor-contas]]:flex-1 max-sm:[&_[data-periodo-rotulo-tela]]:sr-only max-sm:[&_[data-busca-caixa]>span:first-child]:sr-only";
+/**
+ * A barra enxuta no celular: uma linha para o período, outra para a pesquisa e a Conta ao lado de Mais filtros. Na lista
+ * sem campo fixo, é a pesquisa que fica ao lado de Mais filtros.
+ */
+const CELULAR_ENXUTO = "items-end max-sm:[&>[data-periodo]]:basis-full max-sm:[&>[data-seletor-contas]]:flex-1 max-sm:[&_[data-periodo-rotulo-tela]]:sr-only max-sm:[&_[data-busca-caixa]>span:first-child]:sr-only";
 const reaisCurto = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }).replace(/\s/g, " ");
 
 /**
@@ -78,7 +81,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
   compacto?: boolean;
   /**
    * Sem a linha só do "Limpar filtros": ele fica depois de Mais filtros. No celular, período e pesquisa sem o rótulo
-   * em cima (o leitor de tela o lê) e os campos ao lado de Mais filtros (Contas a receber e a pagar).
+   * em cima (o leitor de tela o lê) e os campos ao lado de Mais filtros (as listas do financeiro).
    */
   enxuta?: boolean;
   /** Filtros rápidos (botões liga/desliga com contagem e total), ao lado de "Mais filtros" */
@@ -100,7 +103,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
       type="button" onClick={limpar} disabled={nada} data-limpar-filtros
       // desabilitado, diz por quê (varredura da OS: nenhum botão apagado sem o motivo)
       title={nada ? "Nenhum filtro aplicado" : undefined}
-      className={cn("inline-flex items-center gap-1.5 max-lg:min-h-11 text-sm font-medium text-primary-700 hover:underline disabled:opacity-40 disabled:no-underline", enxuta && (nada ? "max-sm:hidden" : "max-sm:basis-full"))}
+      className={cn("inline-flex items-center gap-1.5 max-lg:min-h-11 text-sm font-medium text-primary-700 hover:underline disabled:opacity-40 disabled:no-underline", enxuta && (nada ? "max-sm:hidden" : "max-sm:order-2 max-sm:basis-full"))}
     >
       <Trash2 className="w-4 h-4" aria-hidden /> Limpar filtros
     </button>
@@ -109,7 +112,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
   return (
     <div className={cn(compacto ? "space-y-2" : "card p-2.5 sm:p-3", className)} data-barra-filtros data-compacto={compacto || undefined}>
       {/* Linha 1: período · busca · Mais filtros · extras (cada um com o rótulo em cima) */}
-      <div className={cn("flex sm:flex-row flex-wrap sm:items-end gap-2.5", enxuta ? CELULAR_ENXUTO : "flex-col max-sm:flex-nowrap")}>
+      <div className={cn("flex sm:flex-row flex-wrap sm:items-end gap-2.5", enxuta ? cn(CELULAR_ENXUTO, campos ? "max-sm:[&>[data-busca-caixa]]:basis-full" : "max-sm:[&>[data-busca-caixa]]:basis-40 max-sm:[&>[data-busca-caixa]]:grow") : "flex-col max-sm:flex-nowrap")}>
         {periodo}
         {/* sem campo de busca (a tela não tem o que pesquisar), nem o rótulo aparece: rótulo sozinho é poluição */}
         {busca && <CaixaPesquisa rotulo={periodo ? "Pesquisar no período selecionado" : undefined} className="max-sm:flex-none">{busca}</CaixaPesquisa>}
@@ -121,7 +124,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
             return (
               <button key={f.param} type="button" aria-pressed={ligado} title={f.dica} data-filtro-rapido={f.param} data-ligado={ligado || undefined}
                 onClick={() => navegar({ [f.param]: ligado ? null : f.valor, pagina: null })}
-                className={cn("inline-flex items-center gap-1.5 h-9 max-lg:min-h-11 px-3 rounded-lg text-sm font-semibold border transition-colors tabular-nums",
+                className={cn("inline-flex items-center gap-1.5 h-9 max-lg:min-h-11 px-3 rounded-lg text-sm font-semibold border transition-colors tabular-nums", enxuta && "max-sm:order-1",
                   ligado ? "bg-atencao-claro border-atencao/40 text-atencao-texto" : "bg-white border-surface-border text-ink hover:bg-surface-alt")}>
                 {f.rotulo}
                 <span className="font-bold" data-filtro-rapido-qtd>{f.quantidade}</span>

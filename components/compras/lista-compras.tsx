@@ -107,7 +107,7 @@ function Filtros({ periodo, compradores }: Pick<ListaComprasProps, "periodo" | "
     render: () => <FiltroSelectUrl param={param} vazio={vazio} rotulo={label} className="w-full" opcoes={opcoes} />,
   });
   return (
-    <BarraFiltros
+    <BarraFiltros enxuta
       periodo={<BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos dica="Pela data da compra. O pedido recorrente aparece enquanto a repetição vale." />}
       busca={<BuscaSimplesUrl placeholder="Pesquisar" rotulo="Pesquisar nº, item, fornecedor, valor ou nota no período selecionado" />}
       paramBusca="q" navegar={navegar}
@@ -271,7 +271,7 @@ function Corpo(props: ListaComprasProps) {
       <Topo total={total} podeCriar={podeCriar} podeImportar={props.podeImportar} verRecebidas={props.verRecebidas} />
       <PainelDaLista>
       <Filtros periodo={periodo} compradores={props.compradores} />
-      <FaixaQuantidade rotuloAcessivel="Compras por tipo de movimento" ativa={faixa}
+      <FaixaQuantidade semRolar rotuloAcessivel="Compras por tipo de movimento" ativa={faixa}
         onEscolher={(id) => navegar({ mov: id === "TODOS" || id === faixa ? null : id.toLowerCase() })}
         partes={FAIXAS_COMPRA.map((f) => ({ id: f, rotulo: LABEL_FAIXA[f], cor: COR_FAIXA[f], q: faixas[f] }))} />
       {/* Sem overflow-hidden: o cabeçalho da tabela fica preso no alto ao rolar */}
