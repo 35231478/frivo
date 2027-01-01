@@ -40,6 +40,11 @@ describe("o número sugerido e a variação", () => {
 describe("o contrato ainda está como antes do termo", () => {
   const l = [termo({ tipo: "PRAZO_E_VALOR", dataFimAnterior: "2028-01-10", dataFimNova: "2029-01-10", valorAnterior: 1000, valorNovo: 1200 })];
   const falta = (dataFim: string | null, valorMensal: number, lista = l, hoje = "2028-02-01") => oQueFaltaNoContrato(lista, { dataFim, valorMensal }, hoje).map((f) => f.falta);
+  it("os equipamentos do termo que o plano ainda não acompanhou; sem plano, ou antes de o termo valer, não avisa", () => {
+    const t = [termo({ tipo: "ACRESCIMO", equipamentos: [{ equipamentoId: "q3", nome: "Split 3", movimento: "ENTROU" }, { equipamentoId: "q1", nome: "Split 1", movimento: "SAIU" }] })];
+    const ver = (noPlano: string[] | null, hoje = "2028-02-01") => oQueFaltaNoContrato(t, { dataFim: null, valorMensal: 1000 }, hoje, noPlano).map((f) => f.falta);
+    expect([ver(["q1", "q2"]), ver(["q1", "q2", "q3"]), ver(["q2", "q3"]), ver(null), ver(["q1"], "2028-01-01")]).toEqual([["EQUIPAMENTOS"], ["EQUIPAMENTOS"], [], [], []]);
+  });
   it("avisa o que falta; feito, para de avisar", () => {
     expect(falta("2028-01-10", 1000)).toEqual(["PRAZO", "VALOR"]); expect(falta("2029-01-10", 1000)).toEqual(["VALOR"]); expect(falta("2029-01-10", 1200)).toEqual([]);
   });

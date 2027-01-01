@@ -2,6 +2,9 @@
 
 import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { comManter } from "@/lib/cadastros/manter";
+import { EquipamentosEmQuantidade } from "@/components/orcamento/equipamentos-em-quantidade";
+import { Button } from "@/components/ui/button";
+import { hrefAcaoDaFicha } from "@/lib/contratos/acoes-linha";
 import { avisoDaHeranca, comRtEArtDoContrato, type RtEArt } from "@/lib/pmoc-rt-art-do-contrato";
 import { AbrirArt } from "@/components/arts/abrir-art";
 import { AvisoLocaisFora } from "@/components/contratos/locais-fora";
@@ -808,6 +811,9 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
   const [buscaEquip, setBuscaEquip] = useState("");
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [ocupado, setOcupado] = useState(false);
+  const [emQuantidade, setEmQuantidade] = useState(false);
+  // O contrato que continua no mesmo valor depois da mudança (lib/contratos/valor-e-equipamentos)
+  const [semMudarValor, setSemMudarValor] = useState<string | null>(null);
 
   useEffect(() => {
     if (somenteLeitura) return;
@@ -820,15 +826,16 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
   const candidatos = semBusca.filter((e) => selecionados.has(e.id) || temAsPalavras([rotuloEquip(e), e.marca, e.modelo, e.patrimonio, tipoEquip(e), localEquip(e), e.unidade?.nome].filter(Boolean).join(" "), buscaEquip));
   const daUnidade = (disponiveis ?? []).filter((e) => !noPmoc.has(e.id) && e.unidadeId === pmoc.unidadeId);
 
-  async function adicionar(ids: string[]) {
-    if (!ids.length) return;
+  async function adicionar(ids: string[]): Promise<boolean> {
+    if (!ids.length) return true;
     setOcupado(true);
     try {
       const res = await fetch(`/api/pmocs/${pmoc.id}/equipamentos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ equipamentoIds: ids }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { onErro(d.erro ?? "Não foi possível adicionar. Tente de novo."); return; }
-      onAtualizar(d); setSelecionados(new Set());
-    } catch { onErro("Sem conexão. Tente de novo."); } finally { setOcupado(false); }
+      if (!res.ok) { onErro(d.erro ?? "Não foi possível adicionar. Tente de novo."); setTentativa((n) => n + 1); return false; }
+      onAtualizar(d); setSelecionados(new Set()); setSemMudarValor(d.contratoSemMudarValor ?? null);
+      return true;
+    } catch { onErro("Sem conexão. Tente de novo."); return false; } finally { setOcupado(false); }
   }
   async function remover(e: EquipamentoPmoc) {
     // auditoria 05/12, N10: confirmação da casa antes de excluir do plano
@@ -844,7 +851,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
       const res = await fetch(`/api/pmocs/${pmoc.id}/equipamentos?equipamentoId=${e.id}`, { method: "DELETE" });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { onErro(d.erro ?? "Não foi possível remover. Tente de novo."); return; }
-      onAtualizar(d);
+      onAtualizar(d); setSemMudarValor(d.contratoSemMudarValor ?? null);
       if (d.retirada) toast(d.retirada);
     } catch { onErro("Sem conexão. Tente de novo."); } finally { setOcupado(false); }
   }
@@ -877,6 +884,11 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
             {pmoc.equipamentos.length > cobertosDoPlano(pmoc) && <span className="text-sm font-normal text-ink-muted"> · {pmoc.equipamentos.length - cobertosDoPlano(pmoc)} fora do plano</span>}
           </h2>
         </div>
+        {semMudarValor && (
+          <p className="border-b border-surface-border bg-atencao-claro px-4 py-2 text-sm text-atencao-texto" data-contrato-sem-mudar-valor>
+            O valor do contrato{pmoc.contrato ? ` ${pmoc.contrato.numero}` : ""} não mudou. <a href={hrefAcaoDaFicha(semMudarValor, "editar")} className="font-medium text-acento hover:underline">Editar o valor</a>
+          </p>
+        )}
         {pmoc.equipamentos.length === 0 ? (
           <PrimeiraVez compacto frase="Nenhum equipamento neste PMOC." texto={somenteLeitura ? undefined : "Adicione abaixo os equipamentos do local."} />
         ) : (
@@ -933,11 +945,17 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
               <h2 className="font-semibold text-ink">Adicionar equipamentos</h2>
               <p className="text-xs text-ink-muted">Sugestão: os equipamentos de <strong>{pmoc.unidade.nome}</strong>.</p>
             </div>
-            <label className="inline-flex items-center gap-2 text-xs text-ink-muted select-none">
-              <input type="checkbox" checked={outrasUnidades} onChange={(e) => setOutrasUnidades(e.target.checked)} className="accent-primary-600" />
-              Mostrar outros locais do cliente
-            </label>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <label className="inline-flex items-center gap-2 text-xs text-ink-muted select-none">
+                <input type="checkbox" checked={outrasUnidades} onChange={(e) => setOutrasUnidades(e.target.checked)} className="accent-primary-600" />
+                Mostrar outros locais do cliente
+              </label>
+              {podeCriarEquipamento && <Button type="button" variant="secondary" size="sm" onClick={() => setEmQuantidade(true)} data-cadastrar-em-quantidade><Plus className="w-4 h-4" aria-hidden /> Cadastrar em quantidade</Button>}
+            </div>
           </div>
+          {emQuantidade && (
+            <EquipamentosEmQuantidade noPlano clienteId={pmoc.clienteId} locais={[{ id: pmoc.unidadeId, nome: pmoc.unidade.nome }]} onFechar={() => setEmQuantidade(false)} onCadastrados={adicionar} />
+          )}
           {falhou && disponiveis === null ? (
             <ErroAoCarregar oque="os equipamentos" onTentar={() => { setFalhou(false); setTentativa((n) => n + 1); }} />
           ) : disponiveis === null ? (
