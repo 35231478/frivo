@@ -1,3 +1,4 @@
+import { parcelasDaFatura } from "@/lib/faturamento/parcelas-da-fatura";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
@@ -65,12 +66,13 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
 
   // Documento integrado: o relatório consolidado e, na medição mensal de contrato (D1), o resumo do período e os
   // relatórios do mês. DOC-44: tudo em paralelo, com as fotos por referência (lib/medicao-relatorios-server)
-  const [relatorios, contatos, comEnvio, marca, orgao] = await Promise.all([
+  const [relatorios, contatos, comEnvio, marca, orgao, parcelas] = await Promise.all([
     relatoriosDaMedicao(medicao),
     Promise.all([emailCobranca(medicao.cliente), whatsappCobranca(medicao.cliente)]),
     escritorioLogado(medicao.empresaId),
     getPortalBranding(medicao.empresaId),
     orgaoDaFatura(medicao.empresaId, medicao.contratoId),
+    parcelasDaFatura(medicao),
   ]);
 
   return (
@@ -98,7 +100,7 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
           )}
 
           <div className="bg-white rounded-card shadow-card p-6 md:p-10 print:p-0 print:shadow-none">
-            <MedicaoDocumento medicao={medicao} empresa={medicao.empresa} cliente={medicao.cliente} fatura={peloPortal} orgao={orgao} />
+            <MedicaoDocumento medicao={medicao} empresa={medicao.empresa} cliente={medicao.cliente} fatura={peloPortal} orgao={orgao} parcelas={parcelas} />
           </div>
 
           <RelatoriosDaMedicaoSecoes dados={relatorios} classeCartao="bg-white rounded-card shadow-card p-6 md:p-10 print:p-0 print:shadow-none" />
