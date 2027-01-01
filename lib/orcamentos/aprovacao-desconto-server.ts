@@ -14,7 +14,6 @@ import {
   contaDoDesconto, decisaoAoSalvar, motivoNaoDecide, pctBR, situacaoDoDesconto,
   type ContaDoDesconto, type LinhaDoDesconto, type SituacaoDesconto,
 } from "@/lib/orcamentos/aprovacao-desconto";
-import { valeOValorMensal } from "@/lib/orcamentos/valor-da-negociacao";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
@@ -41,7 +40,7 @@ export async function limiteAoEditar(orcamentoId: string, quem: QuemSalva): Prom
 }
 
 const SELECT_DINHEIRO = {
-  clienteId: true, desconto: true, cobrancaMateriais: true, tipo: true, totalGeral: true, valorMensal: true,
+  clienteId: true, desconto: true, cobrancaMateriais: true, tipo: true, valorMensal: true,
   servicos: { select: {
     servicoId: true, quantidade: true, valorUnitario: true, valorTotal: true, valorBase: true, valorManual: true, ajusteMateriais: true,
     materiais: { select: { produtoId: true, quantidade: true, quantidadePadrao: true, valorVendaUnit: true, comportamento: true } },
@@ -51,7 +50,7 @@ const SELECT_DINHEIRO = {
 type Dinheiro = Prisma.OrcamentoGetPayload<{ select: typeof SELECT_DINHEIRO }>;
 
 /** O valor combinado da proposta recorrente; 0 = vale o total dos itens */
-const combinadoDe = (o: Dinheiro) => (valeOValorMensal(o) ? n(o.valorMensal) : 0);
+const combinadoDe = (o: Dinheiro) => (o.tipo === "PROPOSTA_CONTRATO" ? n(o.valorMensal) : 0);
 
 /** O que faz o desconto mudar: cliente (a tabela de preço), itens, quantidades, preços, desconto e valor combinado. A ordem não conta */
 function chave(o: Dinheiro): string {
