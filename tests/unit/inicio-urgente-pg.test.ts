@@ -99,6 +99,14 @@ describe.skipIf(!URL_PG)("O Início: os números urgentes e as listas (PostgreSQ
     expect(await sinais(false)).toEqual({ t1: null, t2: null, t3: null });
   });
 
+  it("Equipe hoje diz há quanto tempo a visita devia ter começado; quem já saiu, sem horário ou em execução, não", async () => {
+    const atrasos = async () => Object.fromEntries((await servidor.dadosEquipe("e1", AGORA)).linhas.filter((l) => l.chave.startsWith("t")).map((l) => [l.chave, l.atraso]));
+    expect(await atrasos()).toEqual({ t1: null, t2: "Não iniciada há 40 min", t3: null });
+    await prisma.atividadeAviso.create({ data: { id: "indo", empresaId: "e1", atividadeId: "tarde1", evento: "A_CAMINHO", dia: new Date("2026-12-16T00:00:00.000Z"), registradoEm: antes(5), usuarioId: "u1" } });
+    expect(await atrasos()).toEqual({ t1: null, t2: null, t3: null });
+    await prisma.atividadeAviso.delete({ where: { id: "indo" } });
+  });
+
   it("com mais técnicos do que o bloco mostra, quem está sem sinal vem primeiro e não fica escondido no \"+ N\"", async () => {
     const ids = Array.from({ length: 9 }, (_, i) => `x${i}`);
     await prisma.tecnico.createMany({ data: ids.map((id, i) => ({ id, empresaId: "e1", nome: `Reforço ${i}`, cpf: `1111111110${i}`, telefone: "", email: `${id}@ficticio.test` })) });

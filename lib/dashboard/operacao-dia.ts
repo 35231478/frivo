@@ -9,7 +9,7 @@
 import { SITUACOES, type Situacao } from "@/lib/operacao/situacao";
 import { diaMais } from "@/lib/periodo";
 import { horaBR } from "@/lib/fuso";
-import { textoDuracao } from "@/lib/viagens/duracao";
+import { textoDuracao, textoNaoIniciada } from "@/lib/viagens/duracao";
 
 /** Uma atividade do dia, só com o que o painel mostra */
 export interface AtividadePainel {
@@ -122,8 +122,7 @@ export function fimPrevisto(a: Pick<AtividadePainel, "inicio" | "semHorario" | "
  */
 export function naoIniciadaHa(a: Pick<AtividadePainel, "inicio" | "semHorario" | "desde" | "situacao">, agora: string | Date): string | null {
   if (a.desde || !a.inicio || a.semHorario || situacaoNoPainel(a.situacao) !== "AGENDADA") return null;
-  const min = Math.floor((new Date(agora).getTime() - new Date(a.inicio).getTime()) / 60_000);
-  return min >= 1 ? `Não iniciada há ${textoDuracao(min)}` : null;
+  return textoNaoIniciada(a.inicio, agora);
 }
 
 /** A faixa em que o dia está: a última hora que já começou (null = o dia ainda não começou ou não tem hora marcada) */
