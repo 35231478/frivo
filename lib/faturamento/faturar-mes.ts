@@ -132,6 +132,17 @@ export interface LinhaAFaturar {
   href: string;
   /** OS do contrato CONSOLIDADO: a chave do contrato em que ela entra */
   dentroDe?: string;
+  /** Mês de antes de o contrato entrar no Frivo: pode ser cobrada, mas vem desmarcada e a geração automática não leva */
+  conferir?: boolean;
+}
+
+/** O motivo que a tela e o resumo mostram na mensalidade de antes da entrada do contrato */
+export const CONFERIR_ANTES_DO_FRIVO = "Mês anterior à entrada do contrato no Frivo. Marcar só se o sistema anterior não cobrou.";
+
+/** A competência é de antes do mês em que o contrato foi cadastrado no Frivo (horário de Brasília)? */
+export function antesDoFrivo(criadoEm: Date, c: Competencia): boolean {
+  const { ano, mes } = partesBR(criadoEm);
+  return c.ano * 12 + c.mes < ano * 12 + mes + 1;
 }
 
 export interface ClienteAFaturar {
@@ -151,7 +162,7 @@ export interface AFaturar {
 
 const ROTA_ORIGEM: Record<TipoOrigem, string> = { contrato: "contratos", os: "ordens", orcamento: "orcamentos" };
 const TIPOS_ORIGEM: TipoOrigem[] = ["contrato", "os", "orcamento"];
-type LinhaCompacta = [tipo: number, id: string, titulo: string, detalhe: string, valor: number, retencoes?: number, bloqueio?: string | null, dentroDe?: string, chave?: string, href?: string];
+type LinhaCompacta = [tipo: number, id: string, titulo: string, detalhe: string, valor: number, retencoes?: number, bloqueio?: string | null, dentroDe?: string, chave?: string, href?: string, conferir?: 1];
 
 /**
  * O "A faturar" para viajar até o aparelho: a mesma informação, sem os nomes dos campos em cada linha e sem a chave e o
@@ -161,10 +172,12 @@ export function compactarAFaturar(d: AFaturar): string {
   const linha = (l: LinhaAFaturar): LinhaCompacta => {
     const x: LinhaCompacta = [TIPOS_ORIGEM.indexOf(l.tipo), l.id, l.titulo, l.detalhe, l.valor];
     const chave = l.chave === `${l.tipo}:${l.id}` ? undefined : l.chave, href = l.href === `/${ROTA_ORIGEM[l.tipo]}/${l.id}` ? undefined : l.href;
-    if (l.retencoes || l.bloqueio != null || l.dentroDe || chave || href) x.push(l.retencoes);
-    if (l.bloqueio != null || l.dentroDe || chave || href) x.push(l.bloqueio);
-    if (l.dentroDe || chave || href) x.push(l.dentroDe ?? "");
-    if (chave || href) x.push(chave ?? "", href ?? "");
+    const fim = chave || href || l.conferir;
+    if (l.retencoes || l.bloqueio != null || l.dentroDe || fim) x.push(l.retencoes);
+    if (l.bloqueio != null || l.dentroDe || fim) x.push(l.bloqueio);
+    if (l.dentroDe || fim) x.push(l.dentroDe ?? "");
+    if (fim) x.push(chave ?? "", href ?? "");
+    if (l.conferir) x.push(1);
     return x;
   };
   return JSON.stringify([d.competencia.ano, d.competencia.mes, d.clientes.map((c) => [c.id, c.nome, (c.comAprovacao ? 1 : 0) + (c.porContrato ? 2 : 0), c.linhas.map(linha)])]);
@@ -177,9 +190,9 @@ export function abrirAFaturar(texto: string): AFaturar {
     competencia: { ano, mes },
     clientes: clientes.map(([id, nome, marcas, linhas]) => ({
       id, nome, comAprovacao: !!(marcas & 1), porContrato: !!(marcas & 2),
-      linhas: linhas.map(([t, idLinha, titulo, detalhe, valor, retencoes = 0, bloqueio = null, dentroDe, chave, href]) => {
+      linhas: linhas.map(([t, idLinha, titulo, detalhe, valor, retencoes = 0, bloqueio = null, dentroDe, chave, href, conferir]) => {
         const tipo = TIPOS_ORIGEM[t];
-        return { chave: chave || `${tipo}:${idLinha}`, tipo, id: idLinha, titulo, detalhe, valor, retencoes, bloqueio, href: href || `/${ROTA_ORIGEM[tipo]}/${idLinha}`, ...(dentroDe ? { dentroDe } : {}) };
+        return { chave: chave || `${tipo}:${idLinha}`, tipo, id: idLinha, titulo, detalhe, valor, retencoes, bloqueio, href: href || `/${ROTA_ORIGEM[tipo]}/${idLinha}`, ...(dentroDe ? { dentroDe } : {}), ...(conferir ? { conferir: true } : {}) };
       }),
     })),
   };
@@ -196,12 +209,18 @@ export function podeMarcar(linha: LinhaAFaturar, marcadas: ReadonlySet<string>):
   return !linha.dentroDe || marcadas.has(linha.dentroDe);
 }
 
-/** Tudo o que pode ser cobrado vem marcado */
-export function marcacaoInicial(dados: AFaturar): Set<string> {
-  const s = new Set<string>();
-  for (const c of dados.clientes) for (const l of c.linhas) if (!l.bloqueio) s.add(l.chave);
-  return s;
-}
+const livres = (dados: AFaturar, entra: (l: LinhaAFaturar) => boolean = () => true) =>
+  new Set(dados.clientes.flatMap((c) => c.linhas.filter((l) => !l.bloqueio && entra(l)).map((l) => l.chave)));
+
+/** Tudo o que pode ser cobrado vem marcado, menos a mensalidade de antes da entrada do contrato no Frivo */
+export const marcacaoInicial = (dados: AFaturar): Set<string> => livres(dados, (l) => !l.conferir);
+
+/** O "Selecionar todos": também a mensalidade a conferir (a confirmação avisa) */
+export const marcacaoCompleta = (dados: AFaturar): Set<string> => livres(dados);
+
+/** Quantas mensalidades de antes da entrada do contrato estão marcadas */
+export const aConferirMarcadas = (dados: AFaturar, marcadas: ReadonlySet<string>): number =>
+  dados.clientes.reduce((n, c) => n + c.linhas.filter((l) => l.conferir && marcadas.has(l.chave)).length, 0);
 
 /** As chaves que valem (a OS do contrato desmarcado não vale sozinha) */
 export function chavesValidas(cliente: ClienteAFaturar, marcadas: ReadonlySet<string>): string[] {
@@ -241,7 +260,7 @@ export function clientesDaPagina(dados: AFaturar, pagina: number, porPagina: num
 
 /** O que há para faturar na competência, em todas as páginas: clientes, itens que podem ser cobrados e o total deles */
 export function totaisDeTudo(dados: AFaturar): Totais {
-  return totaisGerais(dados, marcacaoInicial(dados));
+  return totaisGerais(dados, marcacaoCompleta(dados));
 }
 
 /**
@@ -250,10 +269,10 @@ export function totaisDeTudo(dados: AFaturar): Totais {
  */
 export function selecaoDaPagina(dados: AFaturar, daPagina: readonly ClienteAFaturar[], marcadas: ReadonlySet<string>) {
   const livres = daPagina.flatMap((c) => c.linhas.filter((l) => !l.bloqueio).map((l) => l.chave));
-  const todas = [...marcacaoInicial(dados)];
+  const todas = [...marcacaoCompleta(dados)];
   return {
     pagina: livres.length > 0 && livres.every((k) => marcadas.has(k)),
-    alguma: livres.some((k) => marcadas.has(k)),
+    alguma: daPagina.some((c) => chavesValidas(c, marcadas).length > 0),
     tudo: todas.length > 0 && todas.every((k) => marcadas.has(k)),
     livresDaPagina: livres,
   };

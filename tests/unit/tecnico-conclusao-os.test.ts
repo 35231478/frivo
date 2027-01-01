@@ -64,6 +64,10 @@ describe("resumo em números e horários", () => {
     // 13:00Z = 10:00 em Brasília
     expect(horariosDaConclusao("2026-11-12T13:00:00.000Z", Date.parse("2026-11-12T15:28:00.000Z"))).toEqual({ inicio: "10:00", termino: "12:28", duracao: "2h28" });
     expect(horariosDaConclusao(null, Date.parse("2026-11-12T15:00:00.000Z"))).toEqual({ inicio: null, termino: "12:00", duracao: null });
+    // OS reaberta: começou em outro dia, e a espera até a retomada não é serviço
+    const espera = [{ inicio: "2026-11-11T16:00:00.000Z", fim: "2026-11-12T14:58:00.000Z" }];
+    expect(horariosDaConclusao("2026-11-11T14:45:00.000Z", Date.parse("2026-11-12T15:28:00.000Z"), espera)).toEqual({ inicio: "11/11 11:45", termino: "12:28", duracao: "1h45", pausas: "22h58" });
+    expect(horariosDaConclusao("2026-11-08T14:45:00.000Z", Date.parse("2026-11-12T15:28:00.000Z"), [{ ...espera[0], inicio: "2026-11-08T16:00:00.000Z" }]).pausas).toBe("3 dias");
     expect([duracaoCurta(45 * 60_000), duracaoCurta(120 * 60_000), duracaoCurta(-5)]).toEqual(["45 min", "2h", "0 min"]);
   });
 
@@ -81,12 +85,20 @@ describe("resumo em números e horários", () => {
 });
 
 describe("próxima parada", () => {
-  const c = (atividadeId: string, status: string) => ({ atividadeId, status } as any);
+  const c = (atividadeId: string, s: string) => ({ atividadeId, s } as any);
+  const ir = (atividades: any[], atual: string, anteriores: any[] = [], s = (q: any) => q.s) => proximaParada({ atividades, anteriores }, atual, s)?.atividadeId ?? null;
   it("a primeira do dia que não é esta e não está encerrada (na ordem da lista)", () => {
-    const lista = [c("a1", "CONCLUIDA"), c("a2", "EM_ANDAMENTO"), c("a3", "AGENDADA"), c("a4", "CANCELADA")];
-    expect(proximaParada(lista, "a2", (q) => q.status)?.atividadeId).toBe("a3");
-    expect(proximaParada(lista, "a3", (q) => q.status)?.atividadeId).toBe("a2");
+    const lista = [c("a1", "encerrada"), c("a2", "andamento"), c("a3", "a-fazer"), c("a4", "encerrada")];
+    expect(ir(lista, "a2")).toBe("a3");
+    expect(ir(lista, "a3")).toBe("a2");
     // a situação do aparelho manda (concluída aqui, ainda a enviar)
-    expect(proximaParada(lista, "a2", (q) => (q.atividadeId === "a3" ? "CONCLUIDA" : q.status))).toBeNull();
+    expect(ir(lista, "a2", [], (q) => (q.atividadeId === "a3" ? "encerrada" : q.s))).toBeNull();
+  });
+  it("31/12: a pausada às 13h e a parada de outro dia não passam à frente da OS das 16h30", () => {
+    const hoje = [c("13h", "pausada"), c("15h30", "andamento"), c("16h30", "a-fazer")], antes = [c("ontem", "pausada")];
+    expect(ir(hoje, "15h30", antes)).toBe("16h30");
+    // sem mais nada de hoje por fazer: a pausada de hoje, e depois a de outro dia
+    expect(ir(hoje.slice(0, 2), "15h30", antes)).toBe("13h");
+    expect(ir([hoje[1]], "15h30", antes)).toBe("ontem");
   });
 });

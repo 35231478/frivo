@@ -55,6 +55,22 @@ export function conferenciaInicial(s: EquipamentoContado): { confirmados: Set<st
 }
 
 
+/** A conferência já confirmada, de volta à folha: o que foi tirado, confirmado um a um e respondido à mão */
+export function estadoDaConferencia(s: EquipamentoContado, c: Conferencia) {
+  const tirados = new Set<string>(), confirmados = new Set<string>(), escolhas: Record<string, "trocar"> = {}, propostos = new Set(s.itens.map((i) => i.itemId));
+  const marcar = (chave: string, p: Pick<ItemProposto, "umAUm" | "atual">, entrou: boolean) => {
+    if (entrou && p.atual) escolhas[chave] = "trocar";
+    else if (entrou && p.umAUm) confirmados.add(chave);
+    else if (!entrou && !precisaToque(p)) tirados.add(chave);
+  };
+  for (const p of s.itens) marcar(`item:${p.itemId}`, p, c.itens.some((i) => i.itemId === p.itemId));
+  for (const f of s.campos) marcar(`campo:${f.campoId}`, f, c.campos.some((x) => x.campoId === f.campoId));
+  s.pecas.forEach((p, i) => { if (!c.pecas.some((x) => x.trecho === p.trecho && x.descricao === p.descricao)) tirados.add(`peca:${i}`); });
+  if (s.parado && !c.parado) tirados.add("parado");
+  const respostas: Record<string, ItemProposto> = Object.fromEntries(c.itens.filter((i) => !propostos.has(i.itemId)).map((i) => [i.itemId, i]));
+  return { tirados, confirmados, escolhas, respostas };
+}
+
 /** "Gravado: 3 respostas, 1 material e a observação." */
 export function textoGravados(c: Conferencia): string {
   const n = c.itens.length + c.campos.length + c.tudoNormal.length;

@@ -647,6 +647,8 @@ export class MotorSync {
     const guardada = await this.banco.ler<{ dados: T; baixadoEm: number }>(chave).catch(() => null);
     // C2/C3: o servidor respondeu com erro — vai junto com a cópia guardada (a tela diz o motivo, não "Sem sinal")
     let erro: string | undefined;
+    // A lista vale pelo instante em que foi PEDIDA: o que sobe enquanto ela vem não está nela (lib/tecnico/chegada)
+    const baixadoEm = this.agora();
     if (!this.online() || this.travado) this.publicar(); // o indicador já mostra "Offline"
     else {
       try {
@@ -665,7 +667,6 @@ export class MotorSync {
           }
           // A OS de ontem com gravação que ainda não subiu continua no Meu dia (lib/tecnico/saiu-do-dia)
           if (chave === "meuDia") dados = comGravacaoNaFila(dados, guardada?.dados, await this.banco.fila().catch(() => []));
-          const baixadoEm = this.agora();
           await this.banco.gravar(chave, { dados, baixadoEm }).catch(() => { /* banco fechado: a lista vale só agora */ });
           this.semRede = false; this.publicar();
           this.houveContato();

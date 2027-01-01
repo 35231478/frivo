@@ -7,7 +7,7 @@ A Frivo IA aprende com a correção. Quando a pessoa muda sempre a mesma coisa n
 | Regra | Vale para | Exemplo | Onde é usada |
 | --- | --- | --- | --- |
 | Outro nome do cliente | O nome dito | "marlene" é o Condomínio Primavera | Cartões e consultas do chat |
-| Outro nome do produto | O nome dito | "tubo fino" é o Tubo de cobre 1/4 | Fechar a OS, no material |
+| Outro nome do produto | O nome dito | "tubo fino" é o Tubo de cobre 1/4 | Fechar a OS, no material, e Novo orçamento |
 | Equipe | O cliente, ou todos | Santa Clara: Equipe Norte | Abrir OS |
 | Vencimento | O cliente, ou todos | Santa Clara: 30 dias depois, ou todo dia 10 | Fechar a OS, no Faturar |
 | Forma de pagamento | O cliente, ou todos | Santa Clara: PIX | Fechar a OS, no Faturar |

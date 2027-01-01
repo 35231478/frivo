@@ -9,15 +9,19 @@ import { cn, formatarMoeda } from "@/lib/utils";
 import { formatarDocumento } from "@/lib/documento";
 import { plural } from "@/lib/texto/plural";
 import { Button } from "@/components/ui/button";
+import { CompetenciaDaPlanilha } from "@/components/importacao/competencia-da-planilha";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { Modal, RodapeJanela } from "@/components/ui/modal";
 import { DesfazerImportacao } from "@/components/implantacao/importacoes-lotes";
 import { avisoSemSaldo } from "@/lib/importacao/ja-lancada";
 import { LigarColunas, textoErros } from "@/components/importacao/importar-planilha";
+import { CorrigirLinha, ResumoAjustes } from "@/components/importacao/corrigir-linha";
+import { mensagemDaLinha } from "@/lib/importacao/nome-coluna";
+import { comLinhas, type Ajustes } from "@/lib/importacao/ajustes";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import type { LigacaoColunas, Ligacoes } from "@/lib/importacao/motor";
 import {
-  COLUNAS_LIDAS_LANCAMENTOS, erroDaPessoa, LEITURAS, ROTULO_LEITURA, type Criar, type Leitura, type LinhaPreviaLancamento, type NovaPessoa, type PreviaLancamentos, type TipoLancamento,
+  COLUNAS_LANCAMENTOS, COLUNAS_LIDAS_LANCAMENTOS, erroDaPessoa, LEITURAS, ROTULO_LEITURA, type Criar, type Leitura, type LinhaPreviaLancamento, type NovaPessoa, type PreviaLancamentos, type TipoLancamento,
 } from "@/lib/importacao/lancamentos";
 import { LOTE_LANCAMENTOS } from "@/lib/importacao/lotes-regras";
 import { AvisoLancarMesFechado } from "@/components/financeiro/lancamento/aviso-lancar-mes-fechado";
@@ -31,14 +35,20 @@ const CLIQUE_REPETIDO_MS = 1000;
 /** O nome e o documento que faltam na planilha, digitados na tela */
 type Digitados = Record<string, { nome: string; documento: string }>;
 
+type Voltar = { href: string; rotulo: string; acao: string };
+/** Aberta fora das listas (Implantação): o resultado leva à lista do que entrou */
+const listaDoResultado = (r: ResultadoLancamentos): Voltar => r.receitas
+  ? { href: "/financeiro/contas-receber", rotulo: "Ver contas a receber", acao: "ver-contas-receber" }
+  : { href: "/financeiro/contas-pagar", rotulo: "Ver contas a pagar", acao: "ver-contas-pagar" };
+
 /** O botão que abre a janela da importação, em tela cheia e em etapas, como no Conta Azul */
-export function ImportarLancamentos({ voltar, abrir = false }: { voltar: { href: string; rotulo: string; acao: string }; abrir?: boolean }) {
+export function ImportarLancamentos({ voltar, abrir = false, rotulo = "Importar planilha", variante }: { voltar?: Voltar; abrir?: boolean; rotulo?: string; variante?: "primary" | "secondary" }) {
   const [aberto, setAberto] = useState(abrir);
   const router = useRouter();
   const fechar = () => { setAberto(false); router.refresh(); };
   return (
     <>
-      <Button type="button" onClick={() => setAberto(true)} data-acao="importar-planilha"><FileUp className="w-4 h-4" /> Importar planilha</Button>
+      <Button type="button" variant={variante} onClick={() => setAberto(true)} data-acao="importar-planilha" data-importar={LOTE_LANCAMENTOS}><FileUp className="w-4 h-4" /> {rotulo}</Button>
       <Modal aberto={aberto} onFechar={fechar} titulo="Importar receitas e despesas" telaCheia>
         {aberto && <Assistente voltar={voltar} onFechar={fechar} />}
       </Modal>
@@ -47,7 +57,7 @@ export function ImportarLancamentos({ voltar, abrir = false }: { voltar: { href:
 }
 
 /** `inicial`: arquivo já escolhido em outra tela (vários de uma vez) */
-export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar: { href: string; rotulo: string; acao: string }; onFechar: () => void; inicial?: File; onImportado?: (r: ResultadoLancamentos) => void }) {
+export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar?: Voltar; onFechar: () => void; inicial?: File; onImportado?: (r: ResultadoLancamentos) => void }) {
   const [etapa, setEtapa] = useState<Etapa>("arquivo");
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [previa, setPrevia] = useState<PreviaLancamentos | null>(null);
@@ -57,6 +67,7 @@ export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar:
   const [digitados, setDigitados] = useState<Digitados>({});
   const [ligacoes, setLigacoes] = useState<Ligacoes | undefined>();
   const [ligar, setLigar] = useState<LigacaoColunas | null>(null);
+  const [ajustes, setAjustes] = useState<Ajustes>({});
   const [ocupado, setOcupado] = useState<"" | "lendo" | "gravando" | "baixando">("");
   const [erro, setErro] = useState("");
   const [resultado, setResultado] = useState<ResultadoLancamentos | null>(null);
@@ -76,7 +87,7 @@ export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar:
   }
 
   /** Confere de novo com o que está na tela. `inicio`: arquivo, colunas ou leitura mudou, e as listas recomeçam marcadas */
-  async function conferir(o: { arq?: File; leitura?: Leitura | null; ligacoes?: Ligacoes | null; conta?: string; inicio?: boolean } = {}): Promise<boolean> {
+  async function conferir(o: { arq?: File; leitura?: Leitura | null; ligacoes?: Ligacoes | null; conta?: string; inicio?: boolean; ajustes?: Ajustes } = {}): Promise<boolean> {
     const arq = o.arq ?? arquivo;
     if (!arq) return false;
     setErro(""); setOcupado("lendo");
@@ -86,6 +97,7 @@ export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar:
     if (lei) fd.append("leitura", lei);
     if (lig) fd.append("ligacoes", JSON.stringify(lig));
     if (con) fd.append("conta", con);
+    anexarAjustes(fd, o.ajustes ?? ajustes);
     if (!o.inicio) fd.append("criar", JSON.stringify(criar()));
     try {
       const r = await fetch(API, { method: "POST", body: fd });
@@ -118,8 +130,8 @@ export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar:
   function escolher(f: File | undefined) {
     if (inputRef.current) inputRef.current.value = "";
     if (!f) return;
-    setArquivo(f); setPrevia(null); setLigar(null); setLigacoes(undefined); setLeitura(null); setConta("");
-    void conferir({ arq: f, leitura: null, ligacoes: null, conta: "", inicio: true });
+    setArquivo(f); setPrevia(null); setLigar(null); setLigacoes(undefined); setLeitura(null); setConta(""); setAjustes({});
+    void conferir({ arq: f, leitura: null, ligacoes: null, conta: "", inicio: true, ajustes: {} });
   }
   async function continuar() {
     const seguinte = etapas[etapas.indexOf(etapa as Exclude<Etapa, "feito">) + 1];
@@ -139,6 +151,7 @@ export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar:
     if (leitura) fd.append("leitura", leitura);
     if (ligacoes) fd.append("ligacoes", JSON.stringify(ligacoes));
     if (conta) fd.append("conta", conta);
+    anexarAjustes(fd, ajustes);
     try {
       const r = await fetch(API, { method: "POST", body: fd });
       const d = await r.json().catch(() => ({}));
@@ -159,13 +172,14 @@ export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar:
     } catch { setErro("Não foi possível gerar a planilha de erros. Tente de novo."); } finally { setOcupado(""); }
   }
   function recomecar() {
-    setEtapa("arquivo"); setArquivo(null); setPrevia(null); setLeitura(null); setConta(""); setMarcados(new Set()); setDigitados({}); setLigacoes(undefined); setLigar(null); setResultado(null); setErro("");
+    setEtapa("arquivo"); setArquivo(null); setPrevia(null); setLeitura(null); setConta(""); setMarcados(new Set()); setDigitados({}); setLigacoes(undefined); setLigar(null); setResultado(null); setErro(""); setAjustes({});
   }
   const alternar = (chaves: string[], v: boolean) => setMarcados((m) => { const n = new Set(m); for (const c of chaves) { if (v) n.add(c); else n.delete(c); } return n; });
 
   const avisoErro = erro && <p className="flex items-start gap-2 text-sm text-atrasado" role="alert"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" /> {erro}</p>;
 
-  if (etapa === "feito" && resultado) return (
+  const lista = voltar ?? (resultado && listaDoResultado(resultado));
+  if (etapa === "feito" && resultado && lista) return (
     <div className="flex-1 flex flex-col gap-5" data-importar-lancamentos="feito">
       <Resultado r={resultado} />
       {resultado.loteId && pode("configuracoes", "gerenciar") && (
@@ -175,7 +189,7 @@ export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar:
       <RodapeJanela className="mt-auto flex-wrap">
         <Button type="button" variant="outline" onClick={onFechar} data-cancelar-janela="" data-acao="fechar-importacao">Fechar</Button>
         <Button type="button" variant="outline" onClick={recomecar} data-acao="recomecar">Importar outra</Button>
-        <Link href={voltar.href} className="btn-primary inline-flex items-center text-sm" data-acao={voltar.acao}>{voltar.rotulo}</Link>
+        <Link href={lista.href} className="btn-primary inline-flex items-center text-sm" data-acao={lista.acao}>{lista.rotulo}</Link>
       </RodapeJanela>
     </div>
   );
@@ -214,7 +228,8 @@ export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar:
           </section>
           {ligar && (
             <LigarColunas key={JSON.stringify(ligar.ligadas)} colunas={COLUNAS_LIDAS_LANCAMENTOS} ligar={ligar} ocupado={ocupado === "lendo"}
-              onAplicar={(l) => { setLigacoes(l); void conferir({ ligacoes: l, inicio: true }); }} onCancelar={previa ? () => setLigar(null) : undefined} />
+              fixos={ajustes.fixos ?? {}}
+              onAplicar={(l, fixos) => { const aj = { ...ajustes, fixos }; setLigacoes(l); setAjustes(aj); void conferir({ ligacoes: l, inicio: true, ajustes: aj }); }} onCancelar={previa ? () => setLigar(null) : undefined} />
           )}
           {previa && !ligar && (
             <section className="space-y-3" data-lida>
@@ -254,8 +269,10 @@ export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar:
           <p className="text-xs text-ink-muted">Cada um entra com o nome e o documento. Complete o resto na ficha.</p>
         </div>
       )}
+      {etapa === "conferencia" && previa && <CompetenciaDaPlanilha ligar={previa.colunas} colunas={COLUNAS_LANCAMENTOS} linhas={previa.linhas} ocupado={!!ocupado} onTrocar={(l) => { setLigacoes(l); void conferir({ ligacoes: l }); }} />}
       {etapa === "conferencia" && previa && (
         <Conferencia p={previa} conta={conta} ocupado={!!ocupado} onConta={(v) => { setConta(v); void conferir({ conta: v }); }}
+          ajustes={ajustes} onAjustes={(aj) => { setAjustes(aj); void conferir({ ajustes: aj }); }}
           onErros={() => baixarErros(previa.linhas)} baixando={ocupado === "baixando"} />
       )}
       {avisoErro}
@@ -271,6 +288,8 @@ export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar:
   );
 }
 
+const TITULOS = COLUNAS_LIDAS_LANCAMENTOS.map((c) => c.titulo);
+const anexarAjustes = (fd: FormData, a: Ajustes) => { if (a.fixos || a.linhas) fd.append("ajustes", JSON.stringify(a)); };
 const motivoSemCriar = (p: PreviaLancamentos, x: NovaPessoa) => (x.tipo === "RECEITA" ? p.semCriar.clientes : p.semCriar.fornecedores);
 function contagem(linhas: LinhaPreviaLancamento[]) {
   const lidas = linhas.filter((l) => l.status !== "fora");
@@ -333,8 +352,11 @@ function Lista({ titulo, id, motivo, itens, marcados, alternar, digitados, digit
   );
 }
 
-function Conferencia({ p, conta, ocupado, onConta, onErros, baixando }: { p: PreviaLancamentos; conta: string; ocupado: boolean; onConta: (v: string) => void; onErros: () => void; baixando: boolean }) {
+function Conferencia({ p, conta, ocupado, onConta, onErros, baixando, ajustes, onAjustes }: { ajustes: Ajustes; onAjustes: (a: Ajustes) => void; p: PreviaLancamentos; conta: string; ocupado: boolean; onConta: (v: string) => void; onErros: () => void; baixando: boolean }) {
   const [filtro, setFiltro] = useState<TipoLancamento | "todos" | "erro" | "fora" | "aviso">("todos");
+  const vazio = (filtro === "erro" && !p.resumo.erros) || (filtro === "aviso" && !p.resumo.avisos);
+  // Corrigida a última linha do filtro, a lista volta para todas
+  useEffect(() => { if (vazio) setFiltro("todos"); }, [vazio]);
   const linhas = p.linhas.filter((l) => filtro === "todos" || (filtro === "erro" || filtro === "fora" ? l.status === filtro : filtro === "aviso" ? !!l.avisos?.length : l.status === "criar" && l.tipo === filtro));
   const abas = [["todos", `Todas (${p.resumo.total})`, p.resumo.total], ["RECEITA", `Receitas (${p.totais.RECEITA.quantidade})`, p.totais.RECEITA.quantidade], ["DESPESA", `Despesas (${p.totais.DESPESA.quantidade})`, p.totais.DESPESA.quantidade], ["erro", `Com erro (${p.resumo.erros})`, p.resumo.erros], ["aviso", `Com aviso (${p.resumo.avisos})`, p.resumo.avisos], ["fora", `De fora (${p.resumo.fora ?? 0})`, p.resumo.fora ?? 0]] as const;
   return (
@@ -361,6 +383,7 @@ function Conferencia({ p, conta, ocupado, onConta, onErros, baixando }: { p: Pre
       <AvisoLancarMesFechado meses={p.mesesFechados} />
       {p.semSaldo.map((b) => <p key={b.conta} className="text-sm text-atencao-texto" data-sem-saldo>{avisoSemSaldo(b)}</p>)}
       {p.resumo.erros > 0 && <p className="text-sm text-atrasado-texto" data-bloqueada>{textoErros(p.resumo.erros)}</p>}
+      <ResumoAjustes ajustes={ajustes} ocupado={ocupado} onDesfazer={() => onAjustes({ fixos: ajustes.fixos })} />
       <section className="rounded-card border border-surface-border" data-previa>
         <div className="flex flex-wrap gap-2 px-4 py-3 border-b border-surface-border">
           {abas.filter(([, , n]) => n > 0).map(([k, r]) => (
@@ -373,8 +396,9 @@ function Conferencia({ p, conta, ocupado, onConta, onErros, baixando }: { p: Pre
               <span className="text-xs text-ink-subtle tabular-nums w-14 shrink-0 pt-0.5">linha {l.linha}</span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm text-ink break-words">{l.rotulo || "(sem descrição)"}</p>
-                {l.erros.map((e) => <p key={e} className={cn("text-xs break-words", l.status === "fora" ? "text-ink-muted" : "text-atrasado")}>{e}</p>)}
+                {l.erros.map((e) => <p key={e} className={cn("text-xs break-words", l.status === "fora" ? "text-ink-muted" : "text-atrasado")}>{mensagemDaLinha(e, TITULOS)}</p>)}
                 {l.avisos?.map((a) => <p key={a} className="text-xs text-atencao-texto break-words" data-linha-aviso>{a}</p>)}
+                <CorrigirLinha l={l} colunas={COLUNAS_LIDAS_LANCAMENTOS} linhas={p.linhas} ocupado={ocupado} onCorrigir={(c) => onAjustes(comLinhas(ajustes, c))} />
               </div>
               <span className={cn("text-xs font-medium whitespace-nowrap", l.status === "erro" ? "text-atrasado" : l.status === "criar" && l.tipo === "RECEITA" ? "text-success-700" : "text-ink-muted")}>{l.status === "erro" ? "Erro" : l.status === "fora" ? "De fora" : l.tipo === "RECEITA" ? "Receita" : "Despesa"}</span>
             </li>

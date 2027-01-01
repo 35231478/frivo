@@ -86,7 +86,7 @@ describe.skipIf(!URL_PG)("Frivo IA, Fase 6: Sua semana e níveis de autonomia (P
       // Contrato vencendo em 10 dias (também entra no "A faturar" da competência)
       await prisma.contrato.create({ data: {
         id: `k-${e}`, empresaId: e, clienteId: `c-${e}`, numero: e === "e1" ? "CT-12" : "CT-SIGILO", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO",
-        dataInicio: meiaNoite(diaDaqui(-355)), dataFim: meiaNoite(diaDaqui(10)), valorMensal: 500,
+        dataInicio: meiaNoite(diaDaqui(-355)), dataFim: meiaNoite(diaDaqui(10)), valorMensal: 500, criadoEm: new Date(AGORA.getTime() - 355 * DIA), // no Frivo desde o início: nos primeiros dias do mês, o cartão olha o mês anterior
       } });
       // Conta vencida há 20 dias
       await prisma.contaReceber.create({ data: {

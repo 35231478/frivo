@@ -46,6 +46,9 @@ describe("custo de referência = custo médio", () => {
       "app/(dashboard)/estoque/notas/[id]/page.tsx", // aviso "o custo mudou" na nota
       "lib/compras/notas.ts", // aviso ao lançar a nota
     ]) expect(usam).toContain(f);
-    expect(QUEM_USA("custosDeReferencia", "custo-referencia")).toEqual(["lib/cadastros/especificos.ts", "lib/estoque/composicao-server.ts"]);
+    expect(QUEM_USA("custosDeReferencia", "custo-referencia")).toEqual([
+      "lib/cadastros/especificos.ts", "lib/estoque/composicao-server.ts",
+      "lib/ia/orcar-sugerido-server.ts", // preço sugerido no orçamento pela conversa: a mesma conta da tela do serviço
+    ]);
   });
 });

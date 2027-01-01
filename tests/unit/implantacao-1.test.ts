@@ -106,7 +106,7 @@ describe("unidades e contatos (motor)", () => {
 
   it("unidade: cliente pelo documento da empresa; chave = nome no mesmo cliente; principal Sim/Não/vazio", () => {
     const r = linhaU({ cnpj_cpf: "11.444.777/0001-61", nome: "loja centro", principal: "SIM", cep: "30140000", estado: "mg" });
-    expect(r).toMatchObject({ ok: true, rotulo: "loja centro", chaves: ["un:c1|loja centro"], dados: { clienteId: "c1", nome: "loja centro", principal: true, cep: "30140-000", estado: "MG" } });
+    expect(r).toMatchObject({ ok: true, rotulo: "loja centro — 11.444.777/0001-61", chaves: ["un:c1|loja centro"], dados: { clienteId: "c1", nome: "loja centro", principal: true, cep: "30140-000", estado: "MG" } });
     expect(linhaU({ principal: "não" })).toMatchObject({ dados: { principal: false } });
     expect(linhaU({ principal: "x" })).toMatchObject({ dados: { principal: true } });
     expect((linhaU({}) as any).dados.principal).toBeUndefined();
@@ -246,7 +246,7 @@ describe("tela de importação: clientes → unidades → contatos", () => {
     expect(enviados[0].get("ligacoes")).toBeNull();
     expect($("[data-ligar-colunas]")!.textContent).toMatch(/A planilha não tem a coluna Nome com esse nome/);
     expect(($("[data-acao='aplicar-ligacao']") as HTMLButtonElement).disabled).toBe(true);
-    expect($$("[data-ligacao='nome'] option").map((o) => o.textContent)).toEqual(["— não importar —", "Denominação", "CPF/CNPJ", "Telefone principal"]);
+    expect($$("[data-ligacao='nome'] option").map((o) => o.textContent)).toEqual(["— não importar —", "Mesmo valor em todas", "Denominação", "CPF/CNPJ", "Telefone principal"]);
     expect(($("[data-ligacao='cnpj_cpf']") as HTMLSelectElement).value).toBe("CPF/CNPJ");
 
     // a mesma coluna da planilha não liga duas vezes: escolher de novo tira da anterior

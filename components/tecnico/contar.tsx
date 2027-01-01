@@ -22,7 +22,7 @@ import {
   type ContextoContar, type EquipamentoContado, type ItemProposto, type PerguntaContar, type ResultadoContar, type StatusContar,
 } from "@/lib/ia/contar";
 import { contextoContar } from "@/lib/tecnico/contar";
-import { operacoesDaConferencia, textoGravados, type Conferencia } from "@/lib/tecnico/contar-gravar";
+import { estadoDaConferencia, operacoesDaConferencia, textoGravados, type Conferencia } from "@/lib/tecnico/contar-gravar";
 import { TEXTO_ESTADO_RELATO, aoMudarGuardados, apagarRelato, estadoDoRelato, guardarRelato, relatosDaAtividade, type RelatoGuardado } from "@/lib/tecnico/contar-guardados";
 import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { horaBR } from "@/lib/fuso";
@@ -314,16 +314,18 @@ function FolhaContar({ x, contexto, equipamentoId, online, registrar, relato, on
 type Escolha = "manter" | "trocar";
 
 /** Um equipamento: a proposta destacada, as perguntas e o que faltou. Grava só o que ficou confirmado */
-export function ConferirEquipamento({ s, passo, total, onGravar, onPular }: {
+export function ConferirEquipamento({ s, passo, total, onGravar, onPular, inicial }: {
   s: EquipamentoContado; passo: number; total: number; onGravar: (c: Conferencia) => void; onPular: () => void;
+  /** O que já tinha sido confirmado (Serviço já feito, antes de registrar): a folha reabre do jeito que ficou */ inicial?: Conferencia;
 }) {
   // Entram sem toque: os itens comuns (ele tira o que não quer). Um a um e resposta de outra pessoa: esperam o toque
-  const [tirados, setTirados] = useState<ReadonlySet<string>>(new Set());
-  const [confirmados, setConfirmados] = useState<ReadonlySet<string>>(new Set());
-  const [escolhas, setEscolhas] = useState<Record<string, Escolha>>({});
-  const [respostas, setRespostas] = useState<Record<string, ItemProposto>>({});
-  const [observacao, setObservacao] = useState(s.observacao ?? "");
-  const [tudoNormal, setTudoNormal] = useState(false);
+  const [antes] = useState(() => (inicial ? estadoDaConferencia(s, inicial) : null));
+  const [tirados, setTirados] = useState<ReadonlySet<string>>(antes?.tirados ?? new Set());
+  const [confirmados, setConfirmados] = useState<ReadonlySet<string>>(antes?.confirmados ?? new Set());
+  const [escolhas, setEscolhas] = useState<Record<string, Escolha>>(antes?.escolhas ?? {});
+  const [respostas, setRespostas] = useState<Record<string, ItemProposto>>(antes?.respostas ?? {});
+  const [observacao, setObservacao] = useState((inicial ? inicial.observacao : s.observacao) ?? "");
+  const [tudoNormal, setTudoNormal] = useState(!!inicial?.tudoNormal.length);
   const alternar = (set: ReadonlySet<string>, k: string) => { const n = new Set(set); if (n.has(k)) n.delete(k); else n.add(k); return n; };
 
   const entra = (p: { umAUm: unknown; atual: unknown }, k: string) => {
@@ -406,7 +408,7 @@ export function ConferirEquipamento({ s, passo, total, onGravar, onPular }: {
                 {f.tipoResposta === "OK_ATENCAO_NA" ? (
                   <Chips valor={respostas[f.itemId]?.status} onEscolher={(st) => responder({ itemId: f.itemId, texto: f.texto, trecho: "", status: st, umAUm: null, atual: null, origem: "regra" })} />
                 ) : f.tipoResposta === "MEDICAO" ? (
-                  <CampoMedicao titulo={f.texto} unidade={f.unidade ?? null} usado={respostas[f.itemId]?.valor}
+                  <CampoMedicao titulo={f.texto} unidade={f.unidade ?? null} usado={respostas[f.itemId]?.valor} sugestao={antes?.respostas[f.itemId]?.valor}
                     onUsar={(valor) => responder({ itemId: f.itemId, texto: f.texto, trecho: "", valor, unidade: f.unidade ?? null, umAUm: null, atual: null, origem: "regra" })} />
                 ) : null}
               </li>

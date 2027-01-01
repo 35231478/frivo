@@ -15,6 +15,7 @@
  * Sem gradiente, sem borda colorida na esquerda dos cartões, toques de 44 px ou mais.
  */
 import { agoraMs, horaCertaDe } from "@/lib/tecnico/relogio";
+import { MSG_FALTA_ASSINATURA } from "@/lib/os/aceite";
 import { osJaComecou } from "@/lib/tecnico/assinatura-pendente";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, ChevronDown, ChevronRight, ClipboardPlus, CloudOff, Clock3, Pause, Plus, QrCode, Receipt, RefreshCw } from "lucide-react";
@@ -38,7 +39,7 @@ import { DETALHE_GAVETA, ICONE_GAVETA, ITEM_GAVETA, ROTULO_GAVETA } from "@/comp
 import { rotuloSync } from "@/components/tecnico/indicador-sync";
 import { areaDeRolagem } from "@/components/tecnico/rolagem";
 import { duracaoTexto } from "@/lib/tecnico/andamento";
-import { situacaoDoCartao, type Guardado } from "@/lib/tecnico/chegada";
+import { listaAindaNaoSabe, situacaoDoCartao, type Guardado } from "@/lib/tecnico/chegada";
 import { pausaDoCartao } from "@/lib/pausas/regras";
 import { identidadeDaOs } from "@/lib/tecnico/linha-os";
 import { dataLongaBR, linhaParado, listaVelha, localDoInicio, proximoEquipamento, textoNaoIniciadas, type SituacaoInicio } from "@/lib/tecnico/inicio-dia";
@@ -79,9 +80,10 @@ export const useDepoisDoTituloInicio = () => useContext(DepoisDoTituloInicio);
 export function situacaoNoInicio(c: CartaoTela, fila: OperacaoFila[], op: { guardado?: Guardado | null; listaEm?: number | null }): SituacaoInicio {
   const { status } = situacaoDoCartao(c, fila, op);
   if (status === "CONCLUIDA" || status === "CANCELADA") return "encerrada";
+  if (c.faltaCompletar && !pausaDoCartao(c.atividadeId, c.pausa, fila)) return "completar";
   if (status !== "EM_ANDAMENTO") return "a-fazer";
   // Encerrada como "não concluída" (ainda na fila) volta a Agendada (a regra das OS simultâneas)
-  if (fila.some((o) => o.atividadeId === c.atividadeId && o.estado !== "enviada" && o.tipo === "naoConcluida")) return "a-fazer";
+  if (fila.some((o) => o.atividadeId === c.atividadeId && listaAindaNaoSabe(o, op.listaEm) && o.tipo === "naoConcluida")) return "a-fazer";
   return pausaDoCartao(c.atividadeId, c.pausa, fila) ? "pausada" : "andamento";
 }
 
@@ -402,7 +404,7 @@ export function CartaoParado({ c, fila, guardado, listaEm, comentariosNovos = 0 
           <LocalDoCartao onde={onde} />
           {/* 23/12 (um dia inteiro): o número, como nos outros cartões: duas OS do mesmo tipo e cliente ficavam iguais */}
           <span className="block text-xs text-ink-subtle whitespace-nowrap" data-os-linha>{c.osNumero}</span>
-          <span className={cn("block text-sm font-semibold", pausa ? "text-atencao-texto" : "text-ink-muted")} data-linha-parado data-pausa-linha={pausa?.motivo}>{linha.texto}</span>
+          <span className={cn("line-clamp-4 text-sm font-semibold", pausa ? "text-atencao-texto" : "text-ink-muted")} data-linha-parado data-pausa-linha={pausa?.motivo}>{linha.texto}</span>
           {comentariosNovos > 0 && <span className="block text-sm font-semibold text-ink" data-cartao-comentarios={comentariosNovos}>{textoComentarios(comentariosNovos)}</span>}
         </span>
       </button>
@@ -434,7 +436,8 @@ export function CartaoCompacto({ c, fila, guardado, listaEm, comentariosNovos = 
   const id = identidadeDaOs(c, { verDados: config.exibirDadosCliente });
   const onde = localDoInicio(c, config.exibirDadosCliente);
   const encerrada = estado === "concluida" || estado === "cancelada";
-  const rotulo = estado === "concluida" ? "Concluída" : estado === "cancelada" ? "Cancelada" : estado === "em-andamento" ? "Em andamento"
+  const completar = !encerrada && !!c.faltaCompletar;
+  const rotulo = estado === "concluida" ? "Concluída" : estado === "cancelada" ? "Cancelada" : completar ? "Serviço já feito" : estado === "em-andamento" ? "Em andamento"
     : estado === "a-caminho" ? "A caminho" : estado === "chegou" ? "No local" : null;
   const extras = encerrada ? [] : extrasDoCartao(c, comentariosNovos, { aguardando: estado === "antes" || estado === "a-caminho", materiais: config.oQueLevar });
   return (
@@ -443,6 +446,7 @@ export function CartaoCompacto({ c, fila, guardado, listaEm, comentariosNovos = 
         className="toque-inicio w-full min-h-[60px] rounded-card flex items-center gap-3 pl-4 pr-2 py-3 text-left active:bg-surface-alt touch-target">
         <span className={cn("w-[4.5rem] shrink-0 tabular-nums leading-tight", encerrada ? "text-ink-muted" : "text-ink")}>
           <span className={cn("block font-bold", c.hora ? "text-base" : "text-xs")} data-hora>{c.hora ?? "Sem hora"}</span>
+          {completar && c.dia && c.dia !== chaveDiaBR(new Date(agora)) && <span className="block text-xs text-ink-muted" data-dia-linha>{c.dia.split("-").slice(1).reverse().join("/")}</span>}
           <span className="block text-xs text-ink-subtle whitespace-nowrap" data-os-linha>{c.osNumero}</span>
         </span>
         <span className="min-w-0 flex-1 leading-snug">
@@ -451,6 +455,8 @@ export function CartaoCompacto({ c, fila, guardado, listaEm, comentariosNovos = 
           {(rotulo || extras.length > 0) && (
             <span className="flex flex-wrap gap-x-3 text-sm text-ink-muted" data-estado-linha>
               {rotulo && <span data-status={estado}>{rotulo}</span>}
+              {/* O app fechado entre o Concluir e a assinatura: sem o aviso, a falta só aparecia no escritório */}
+              {estado === "concluida" && guardado?.faltaAssinatura && <span className="font-semibold text-ink" data-falta-assinatura>{MSG_FALTA_ASSINATURA}</span>}
               {extras.map((x) => <span key={x.chave} className="font-semibold text-ink" {...x.dados}>{x.texto}</span>)}
             </span>
           )}

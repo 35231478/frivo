@@ -189,7 +189,7 @@ function podeResponder(ctx: ContextoIA, tipo: TipoMemoria, gatilho: string): boo
   if (ehTecnico(ctx)) return false;
   if (gatilho === TODOS && !podeCtx(ctx, "configuracoes", "gerenciar")) return false;
   if (tipo === "equipe") return podeCtx(ctx, "ordens", "criar");
-  if (tipo === "produto") return podeCtx(ctx, "ordens", "editar") || podeCtx(ctx, "ordens", "concluir");
+  if (tipo === "produto") return podeCtx(ctx, "ordens", "editar") || podeCtx(ctx, "ordens", "concluir") || podeCtx(ctx, "orcamentos", "criar");
   if (tipo === "vencimento") return podeCtx(ctx, "financeiro", "medicoes");
   if (tipo === "forma_pagamento") return podeCtx(ctx, "financeiro", "contasReceber");
   return podeCtx(ctx, "clientes", "visualizar");

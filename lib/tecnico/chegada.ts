@@ -15,6 +15,7 @@
  * A trava vale para a atividade AGENDADA: é o "Cheguei" desta visita que abre a porta.
  */
 import { agoraMs, horaDoToque } from "@/lib/tecnico/relogio";
+import { faltaAssinatura } from "@/lib/os/aceite";
 import { aplicarToque, avisoDoDia, avisosDepoisDe, chegadaAberta, juntarAvisos, type AvisoClienteRetrato, type AvisosTela } from "@/lib/tecnico/aviso-cliente";
 import { estadoDaAtividade, naoAtendido } from "@/lib/tecnico/offline/estado";
 import { linhaDoEquipamento, ordemNoApp, textoCurto } from "@/lib/tecnico/equipamento-na-lista";
@@ -37,13 +38,16 @@ export interface Guardado {
    * sala (sem sala, o nome) e a linha curta (tipo, marca e o QR; sem QR, a TAG), de lib/tecnico/equipamento-na-lista
    */
   listaEquipamentos?: { id: string; sala: string; curto: string; /** Nova tela inicial: já resolvido (o "Próximo" pula) */ resolvido?: boolean }[];
+  /** Concluída sem a assinatura que o relatório do cliente mostra, e sem o motivo */
+  faltaAssinatura?: boolean;
 }
 
 /** O que o card aproveita de um retrato guardado. */
 export function guardadoDoRetrato(r: RetratoAtividade, salvoEm: number, fila?: OperacaoFila[]): Guardado {
   const g: Guardado = { status: r.execucao.atividade.status, avisos: r.execucao.avisos, avisoCliente: r.avisoCliente, salvoEm };
   if (fila) {
-    const lista = estadoDaAtividade(r, fila).equipamentos;
+    const tela = estadoDaAtividade(r, fila), lista = tela.equipamentos;
+    g.faltaAssinatura = faltaAssinatura({ atividadeConcluida: tela.atividade.status === "CONCLUIDA", retrato: r.aceite, aceiteLocal: tela.aceiteLocal, recusaLocal: tela.recusaLocal });
     // T1 (4): o andamento dos equipamentos (com o que está no aparelho, sem sinal também) para a barra do dia
     g.equipamentos = equipamentosResolvidos(lista);
     // T1 (2): os equipamentos da OS, para os detalhes abertos na própria linha do Meu dia
@@ -76,18 +80,26 @@ export function estadoDoCartao(status: string, avisos: AvisosTela | null | undef
 }
 
 /**
+ * A gravação que a lista do dia ainda não sabe: a que não subiu, e a que subiu DEPOIS de a lista ser pedida. O sinal volta
+ * por um instante, a lista é pedida, a conclusão sobe em seguida e o sinal cai: sem isto, a OS já concluída (e assinada)
+ * voltava a "Em andamento" e segurava a próxima com "Outra OS em andamento" até a internet voltar de vez. Sem a hora da lista, vale o que ela disser.
+ */
+export const listaAindaNaoSabe = (o: OperacaoFila, listaEm?: number | null): boolean =>
+  o.estado !== "enviada" || (listaEm != null && (o.enviadaEm ?? new Date(o.criadoEm).getTime()) > listaEm);
+
+/**
  * 23/12: a visita encerrada sem concluir neste aparelho, que a lista na tela ainda não sabe. O escritório é quem dá a
  * nova data: a OS sai do Meu dia e da Agenda na hora, sem sinal também (com sinal, a lista nova já vem sem ela).
  */
 export function visitaEncerradaAqui(atividadeId: string, fila: readonly OperacaoFila[], listaEm?: number | null): boolean {
   return fila.some((o) => o.atividadeId === atividadeId && o.tipo === "naoConcluida" && o.estado !== "erro"
-    && (o.estado !== "enviada" || new Date(o.criadoEm).getTime() > (listaEm ?? 0)));
+    && listaAindaNaoSabe(o, listaEm ?? 0));
 }
 
 /**
  * A situação do card: o que a lista baixou + o retrato guardado da OS (se for mais novo que a lista)
  * + o que o técnico gravou no aparelho e ainda não está em nenhum dos dois.
- *  - situação: iniciar/concluir ainda a enviar já contam;
+ *  - situação: iniciar/concluir ainda a enviar, ou que subiram depois de a lista ser pedida, já contam;
  *  - toques de hoje: a lista, o retrato e a fila (inclusive o que já subiu e espera o retrato novo).
  */
 export function situacaoDoCartao(
@@ -99,7 +111,8 @@ export function situacaoDoCartao(
   const minhas = fila.filter((o) => o.atividadeId === c.atividadeId).sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
   const aEnviar = minhas.filter((o) => o.estado !== "enviada");
   const base = g && g.salvoEm > (op.listaEm ?? 0) ? g.status : c.status;
-  const status = aEnviar.some((o) => o.tipo === "concluir") ? "CONCLUIDA" : aEnviar.some((o) => o.tipo === "iniciar") && base === "AGENDADA" ? "EM_ANDAMENTO" : base;
+  const novas = minhas.filter((o) => listaAindaNaoSabe(o, op.listaEm));
+  const status = novas.some((o) => o.tipo === "concluir") ? "CONCLUIDA" : novas.some((o) => o.tipo === "iniciar") && base === "AGENDADA" ? "EM_ANDAMENTO" : base;
   // A cópia guardada sabe a chegada que a lista ainda não sabe. A exceção é o retorno: a cópia ainda em andamento e a
   // lista mais nova dizendo Agendada (o escritório reagendou) — aquela chegada é da visita que já foi encerrada
   const deOutraVisita = !!g && g.status === "EM_ANDAMENTO" && c.status === "AGENDADA" && g.salvoEm < (op.listaEm ?? 0);

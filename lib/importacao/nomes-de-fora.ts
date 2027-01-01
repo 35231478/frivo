@@ -8,15 +8,20 @@ import { nomeDaColuna } from "@/lib/importacao/nome-coluna";
 
 export const NOMES_DE_FORA: Record<string, Record<string, string[]>> = {
   clientes: {
-    cnpj_cpf: ["cnpj_cpf_id_estrangeiro"], email: ["e_mail_principal"], telefone: ["telefone_principal"], contato: ["nome_de_contato"],
+    nome: ["razao_social_nome", "nome_ou_razao_social"], cnpj_cpf: ["cnpj_cpf_id_estrangeiro"], email: ["e_mail_principal"], telefone: ["telefone_principal"], contato: ["nome_de_contato"],
     situacao: ["status_situacao"],
   },
   fornecedores: {
-    cnpj_cpf: ["cnpj_cpf_id_estrangeiro"], email: ["e_mail_principal"], telefone: ["telefone_principal"], situacao: ["status_situacao"],
+    nome: ["razao_social_nome", "nome_ou_razao_social"], cnpj_cpf: ["cnpj_cpf_id_estrangeiro"], email: ["e_mail_principal"], telefone: ["telefone_principal"], situacao: ["status_situacao"],
   },
-  equipamentos: { modelo: ["nome_do_modelo"], unidade: ["localizacao"] },
+  equipamentos: {
+    modelo: ["nome_do_modelo"], unidade: ["localizacao"], nome: ["equipamento", "nome_do_equipamento"],
+    capacidade: ["capacidade_btus", "capacidade_btu_h", "capacidade_em_btu", "capacidade_em_btus", "btu_h", "capacidade_tr"],
+  },
+  servicos: { codigo_municipal: ["cod_servico_municipal", "codigo_servico_municipal", "cod_municipal"] },
+  despesas: { fornecedor: ["cnpj_do_fornecedor", "cpf_cnpj_do_fornecedor", "cnpj_cpf_do_fornecedor"] },
   colaboradores: { cpf: ["cpf_cnpj", "cnpj_cpf"] },
-  contratos: { periodicidade: ["frequencia"] },
+  contratos: { periodicidade: ["frequencia"], descricao_servicos: ["objeto", "objeto_do_contrato"] },
 };
 
 export function comNomesDeFora(def: DefImportacao): DefImportacao {
@@ -34,8 +39,8 @@ const FAZEM_FALTA: Record<string, string[][]> = {
   clientes: [["cnpj_cpf"], ["email"], ["telefone", "celular"]],
   fornecedores: [["cnpj_cpf"], ["email"], ["telefone"]],
   contatos: [["telefone", "whatsapp"], ["email"]],
-  equipamentos: [["marca"], ["modelo"], ["numero_serie", "patrimonio"], ["ambiente", "nome"]],
-  colaboradores: [["telefone"], ["email"]],
+  equipamentos: [["marca"], ["modelo"], ["numero_serie", "patrimonio"], ["ambiente", "nome"], ["capacidade"]],
+  colaboradores: [["telefone"], ["email"], ["tipos_os"]],
   servicos: [["valor_padrao"]],
   produtos: [["valor_padrao"]],
   contratos: [["valor_mensal"], ["periodicidade"], ["dia_vencimento"]],

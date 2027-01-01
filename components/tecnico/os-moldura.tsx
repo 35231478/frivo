@@ -117,7 +117,7 @@ export function TopoOs({ r, x, agora, previa, acoes }: {
   // O estado com o ponto de cor, na mesma regra da linha do Meu dia. A18: "Em andamento" com o ponto pulsando só com
   // o cronômetro correndo; "Pausada" com o motivo na faixa; g2-36: a visita encerrada sem concluir diz "Não concluída"
   const pausada = !!x.pausa && status === "EM_ANDAMENTO";
-  const est = x.naoConcluida ? ESTADO_NAO_CONCLUIDA : estadoDaLinha({ estado: ESTADO_DO_STATUS[status] ?? "antes", status, pausada, prazo: c.prazo, agora });
+  const est = x.naoConcluida ? ESTADO_NAO_CONCLUIDA : estadoDaLinha({ estado: ESTADO_DO_STATUS[status] ?? "antes", status, pausada, prazo: c.prazo, agora, faltaCompletar: c.faltaCompletar });
   const problema = descricaoParaApp(c.descricao, config);
   const rotaVisivel = verDados && (!!c.rota || !!c.cliente) && rotaNoTopo(status);
   // App de campo, item 2 (19/12): sem Ligar e sem WhatsApp — o técnico não vê o telefone do cliente (o escritório vê)
@@ -174,6 +174,13 @@ export function TopoOs({ r, x, agora, previa, acoes }: {
           </div>
         )}
       </section>
+      {/* OS reaberta: por que voltou, antes do pedido original. Parada, o motivo já está no cartão da pausa */}
+      {c.motivoReabertura && status === "EM_ANDAMENTO" && !x.pausa && (
+        <section className="px-1" data-motivo-reabertura>
+          <h2 className={ROTULO_SECAO}>Motivo da reabertura</h2>
+          <p className="text-base text-ink whitespace-pre-line break-words">{c.motivoReabertura}</p>
+        </section>
+      )}
       {/* O que fazer: o problema relatado (ou a descrição do serviço) INTEIRO */}
       {oQueFazer && (
         <section className="px-1" data-problema>
@@ -437,8 +444,9 @@ export function AcoesDaBarraOs({ menu, camera, cameraGerais }: {
  * O rodapé fixo: UM botão principal, na largura toda. Antes de chegar, com o "A caminho" ainda por tocar, ele fica ao
  * lado do "Cheguei", discreto — C1 (auditoria 05/12): a mesma ordem da linha do Meu dia.
  */
-export function RodapeOs({ acao, tocando, chegando = false, proximo, onAcao }: {
+export function RodapeOs({ acao, tocando, chegando = false, proximo, continuar = false, onAcao }: {
   acao: AcaoOs; tocando: boolean; /** O "Cheguei" em curso: o botão diz "Registrando..." */ chegando?: boolean; /** A18: o próximo equipamento (sala, bloco, tipo, marca e a posição "2 de 7") */ proximo?: DestinoProximo | null;
+  /** O próximo é o equipamento em que o app fechou: o rótulo diz "Continuar equipamento" */ continuar?: boolean;
   onAcao: (tipo: AcaoOs["tipo"] | "a-caminho") => void;
 }) {
   const medir = useMedirRodape();
@@ -447,7 +455,7 @@ export function RodapeOs({ acao, tocando, chegando = false, proximo, onAcao }: {
     <div ref={medir} className="fixed inset-x-0 z-20 bg-white/95 backdrop-blur border-t border-surface-border" style={RODAPE_SOBRE_A_BARRA} data-rodape-os>
       <div className="max-w-2xl mx-auto px-4 py-2 flex items-center gap-2">
         <div className="flex-1 min-w-0">
-          <BotaoPrincipal acao={acao} tocando={tocando} chegando={chegando} proximo={proximo} onAcao={onAcao} />
+          <BotaoPrincipal acao={acao} tocando={tocando} chegando={chegando} proximo={proximo} continuar={continuar} onAcao={onAcao} />
         </div>
         {acao.tipo === "cheguei" && acao.aCaminho && (
           <button type="button" onClick={() => onAcao("a-caminho")} disabled={tocando} data-aviso="A_CAMINHO"
@@ -460,7 +468,8 @@ export function RodapeOs({ acao, tocando, chegando = false, proximo, onAcao }: {
   );
 }
 
-function BotaoPrincipal({ acao, tocando, chegando, proximo, onAcao }: { acao: AcaoOs; tocando: boolean; chegando: boolean; proximo?: DestinoProximo | null; onAcao: (tipo: AcaoOs["tipo"]) => void }) {
+function BotaoPrincipal({ acao, tocando, chegando, proximo, continuar, onAcao }: { acao: AcaoOs; tocando: boolean; chegando: boolean; proximo?: DestinoProximo | null; continuar: boolean; onAcao: (tipo: AcaoOs["tipo"]) => void }) {
+  const rotuloProximo = continuar ? "Continuar equipamento" : "Próximo equipamento";
   switch (acao.tipo) {
     case "cheguei":
       return <button type="button" onClick={() => onAcao("cheguei")} disabled={tocando} data-aviso="CHEGOU" data-cheguei data-acao-principal="cheguei" className={cn(BOTAO, "bg-acento text-white active:bg-acento-hover")}>{chegando ? <RotuloCheguei registrando /> : <><MapPin className="w-6 h-6" aria-hidden /> Cheguei</>}</button>;
@@ -485,9 +494,9 @@ function BotaoPrincipal({ acao, tocando, chegando, proximo, onAcao }: { acao: Ac
       // A18: largura toda, plano, sem seta; a sala do próximo em letra grande e o "2 de 7" numa linha com o rótulo
       return (
         <button type="button" onClick={() => onAcao("proximo")} data-proximo-equipamento={acao.equipamentoId} data-acao-principal="proximo"
-          aria-label={proximo ? `Próximo equipamento: ${proximo.linha.sala}` : "Próximo equipamento"}
+          aria-label={proximo ? `${rotuloProximo}: ${proximo.linha.sala}` : rotuloProximo}
           className={cn(BOTAO, "bg-primary-600 text-white active:bg-primary-700 py-2.5")}>
-          {proximo ? <ConteudoProximo rotulo="Próximo equipamento" destino={proximo} posicao={false} curta /> : "Próximo equipamento"}
+          {proximo ? <ConteudoProximo rotulo={rotuloProximo} destino={proximo} posicao={false} curta /> : rotuloProximo}
         </button>
       );
     case "concluir":

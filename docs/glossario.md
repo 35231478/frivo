@@ -109,6 +109,7 @@ O app do colaborador e o escritório no celular usam o mesmo termo das telas do 
 | A caminho / Cheguei | Os dois avisos ao cliente antes de começar | Saí, Estou indo |
 | Concluir atividade | Terminar a atividade no app. "Encerrar sem concluir" fecha a visita que não terminou, com o motivo | Finalizar |
 | Pausar atividade | Parar sem concluir, para voltar depois | Suspender |
+| Falta completar | A OS do Serviço já feito registrada sem o que o checklist ou as fotos pedem. Não segura a próxima OS e fica no Meu dia até ser concluída. Decisão do Edione, 01/01/2027 | Em andamento (quando o serviço já terminou), Pendente |
 | Pedir material | No app: pausar a atividade por falta de peça ou material, com aviso ao escritório | Solicitar peça |
 | Não atendido | O equipamento previsto que ficou sem serviço, com o motivo | Pulado, Ignorado |
 | Sincronização | A fila do que foi feito sem sinal e ainda não subiu | Upload, Fila de envio |

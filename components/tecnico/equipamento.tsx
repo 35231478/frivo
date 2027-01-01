@@ -1,5 +1,6 @@
 "use client";
 
+import { guardarEquipamentoAberto, saiuDoEquipamento } from "@/lib/tecnico/equipamento-aberto";
 import { ROTULO_SITUACAO_APP, comissoesDaTela, type ComissaoRetrato } from "@/lib/tecnico/comissao";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BarraInterna, tituloDaBarra } from "@/components/tecnico/barra-interna";
@@ -152,6 +153,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   const atividadeId = x.atividade.id;
   const equipamentoId = e.equipamento.id;
   const { motor, config, usuario } = useTecnico();
+  // O app fechado com o equipamento na tela não passa por aqui: ao voltar, a OS leva de novo a ele
+  useEffect(() => { guardarEquipamentoAberto(atividadeId, equipamentoId); return () => saiuDoEquipamento(atividadeId, equipamentoId); }, [atividadeId, equipamentoId]);
   // N6: o equipamento que ELE cadastrou em campo nesta OS se desfaz pelo ⋯, antes de concluir
   const desfazivel = !!r && !!fila && podeDesfazerCadastro(x, fila, equipamentoId);
   async function desfazerCadastro() {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { OPCOES_DIA_DO_MES, rotuloDiaDoMes, rotuloDiaCurto, dataPrimeiraVenda, dataTermino, textoVigencia, vencimentoDoContrato } from "@/lib/orcamentos/recorrencia";
+import { OPCOES_DIA_DO_MES, rotuloDiaDoMes, rotuloDiaCurto, dataPrimeiraVenda, dataTermino, textoVigencia, primeiroVencimentoDoContrato, vencimentoDoContrato } from "@/lib/orcamentos/recorrencia";
 
 describe("venda recorrente: regras da recorrência", () => {
   it("dias de 1 a 30 e o último dia do mês (31)", () => {
@@ -31,5 +31,16 @@ describe("venda recorrente: regras da recorrência", () => {
     expect(vencimentoDoContrato({ diaFaturamento: 1, diaVencimentoContrato: null })).toMatchObject({ diasAposVencimento: 0 });
     // Sem dia da geração, vale o do cliente, como antes
     expect(vencimentoDoContrato({ diaFaturamento: null, diaVencimentoContrato: null })).toEqual({ diaVencimento: null });
+  });
+
+  it("1ª cobrança com o dia da geração já passado: vence na data da primeira venda, e não antes do início", () => {
+    const venc = (inicio: string, dia: number | null, fixo: number | null = null) =>
+      primeiroVencimentoDoContrato({ inicio: new Date(`${inicio}T00:00:00Z`), diaFaturamento: dia, diaVencimentoContrato: fixo })?.toISOString().slice(0, 10) ?? null;
+    expect(venc("2027-01-15", 1)).toBe("2027-01-15");
+    expect(venc("2026-12-31", 30)).toBe("2026-12-31");
+    // O dia ainda vem, é o próprio início, ou é o último do mês: vale a regra
+    expect([venc("2027-01-15", 20), venc("2027-01-15", 15), venc("2027-02-28", 31)]).toEqual([null, null, null]);
+    // Vencer sempre no dia 10, ou sem dia da geração: nada muda
+    expect([venc("2027-01-15", 1, 10), venc("2027-01-15", null)]).toEqual([null, null]);
   });
 });

@@ -30,8 +30,8 @@ O que não existe: um campo "exige aprovação" no cliente, um "agrupar por cont
   - **Contrato**: mensalidade da competência (mesmo cálculo de `gerarMedicaoDeContratos`, sem gravar). Contrato CONSOLIDADO mostra as OS do mês dentro dele, como hoje.
   - **OS**: concluída, com valor (`itensFaturaveisDaOs` > 0), ainda não cobrada (`osJaFaturada`). Entra também a OS de contrato com adicionais SEPARADO.
   - **Orçamento**: aprovado, com saldo a faturar (`faturamentoDaOrigem`, a mesma regra de `lib/financeiro/a-faturar.ts`) e executado: a OS gerada por ele está concluída. Quando há essa OS, a linha é o orçamento (com o número da OS), para não contar duas vezes.
-- Tudo vem **marcado**. Desmarcar deixa a origem para o próximo faturamento (nada é gravado).
-- Linhas que não podem ser cobradas agora aparecem desmarcadas e travadas, com o motivo numa dica: aguarda pedido de compra, material de campo a conferir, contrato com faturamento automático.
+- Tudo vem **marcado**, menos a mensalidade de mês anterior à entrada do contrato no Frivo (pela data de criação do registro): vem livre e **desmarcada**, com o aviso de conferir se o sistema anterior já cobrou. Desmarcar deixa a origem para o próximo faturamento (nada é gravado).
+- Linhas que não podem ser cobradas agora aparecem desmarcadas e travadas, com o motivo numa dica: aguarda pedido de compra, material de campo a conferir, contrato com faturamento automático que a rotina diária ainda vai cobrar nesse mês. A mensalidade do contrato automático que a rotina não cobra fica livre.
 - Rodapé fixo: quantos clientes e itens marcados, total bruto, retenções previstas, total líquido, botão **Gerar faturas**.
 - Dados: `GET /api/faturar-mes?competencia=` (função nova `aFaturarDoMes`, só leitura). Permissão: a mesma de hoje (`financeiro` › `medicoes`).
 
@@ -70,7 +70,7 @@ Como ficou no PR3: o item Medições saiu do menu. As telas foram para `/finance
 
 Como ficou no PR4: Configurações › Comercial e financeiro › **Faturar o mês** (permissão Financeiro › Medições).
 - **Dia de corte** (1 a 28, padrão 10): o mês que o Faturar o mês abre. Com o mês anterior já faturado, abre o atual, quando ele tem o que faturar; a geração automática segue só o corte.
-- **Gerar as faturas sozinho** (desligado): no dia escolhido (1 a 28, padrão 5, horário de Brasília), a rotina diária (`/api/cron/faturar-contratos`) fatura o mês que acabou com tudo o que vem marcado, uma vez por competência. As faturas saem em nome de quem ligou. Se essa pessoa ficar inativa ou perder a permissão, nada é gerado e o resumo diz o motivo.
+- **Gerar as faturas sozinho** (desligado): no dia escolhido (1 a 28, padrão 5, horário de Brasília), a rotina diária (`/api/cron/faturar-contratos`) fatura o mês que acabou com tudo o que vem marcado, uma vez por competência. Mês anterior à entrada do contrato no Frivo nunca entra. As faturas saem em nome de quem ligou. Se essa pessoa ficar inativa ou perder a permissão, nada é gerado e o resumo diz o motivo.
 - **Aviso:** a pendência "Faturas geradas sozinhas" (Painel de pendências, escopo de quem fatura) fica por 7 dias, com a quantidade e o valor. Se deu erro, leva ao Faturar o mês. A lista do sino fica no `header.tsx`, que esta frente não mexe; aparecer lá é uma linha (`doPainel("faturasAuto")`).
 - **SQL:** `prisma/sql/2027-06-10_configuracao_faturar_mes.sql`, aditivo e idempotente.
 
