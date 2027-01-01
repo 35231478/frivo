@@ -25,6 +25,8 @@ import { criarPrimeiraAtividade, prepararExecucao, proximoNumeroOs, type Execuca
 import { MAX_ATIVIDADES_ABERTURA, MSG_SEM_TIPO_OS } from "@/lib/os/nova-os";
 import { lerPrazoDigitado, prazoAoCriar } from "@/lib/os/prazo-execucao";
 import { fixarLimitesDaOs } from "@/lib/atendimento/prazo-server";
+import { MSG_DE_OUTRA_PESSOA, erroDoQuando, erroDoTermino, registroDepoisSchema } from "@/lib/os/ja-feita/registro";
+import { JaRegistrada, gravarRegistroDepois, osDoRegistro } from "@/lib/os/ja-feita/registro-server";
 
 const osCreateSchema = z.object({
   clienteId: z.string().min(1),
@@ -59,11 +61,15 @@ const osCreateSchema = z.object({
   /** Nova OS (como no Field): os marcadores da empresa e as outras atividades, gravados junto com a OS */
   marcadorIds: z.array(z.string().min(1)).max(50).optional(),
   outrasAtividades: z.array(z.unknown()).max(MAX_ATIVIDADES_ABERTURA - 1, `A OS abre com até ${MAX_ATIVIDADES_ABERTURA} atividades.`).optional(),
+  /** OS do que já foi feito: o serviço foi antes da OS (lib/os/ja-feita/registro). O mesmo registro não cria duas */
+  registroDepois: registroDepoisSchema.optional(),
 });
 
 /** Teto da lista do GET e o cabeçalho que avisa o corte (lido pela aba Atendimento da ficha do cliente) */
 const LIMITE_LISTA_OS = 100;
 const CABECALHO_LISTA_CORTADA = "X-Lista-Cortada";
+
+const jaRegistrada = (j: JaRegistrada) => (j.deOutraPessoa ? NextResponse.json({ erro: MSG_DE_OUTRA_PESSOA }, { status: 409 }) : NextResponse.json(j.os));
 
 export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("ordens", "visualizar");
@@ -128,6 +134,18 @@ export async function POST(req: NextRequest) {
 
   // Como no Field (decisão do Edione, 23/12): a OS aberta no escritório tem tipo (no app do colaborador é opcional)
   if (!body?.execucao?.tipoOsId) return erroNoCampo("tipoOsId", MSG_SEM_TIPO_OS);
+
+  // O que já foi feito: o registro repetido devolve a OS dele, antes de qualquer conferência (o cadastro pode ter mudado)
+  const registro = parsed.data.registroDepois;
+  if (registro) {
+    const ja = await osDoRegistro(prisma, { empresaId, usuarioId }, registro);
+    if (ja) return jaRegistrada(ja);
+    const erroQuando = erroDoQuando(body.execucao.dataAgendada);
+    if (erroQuando) return erroNoCampo("dataAgendada", erroQuando);
+    const erroTermino = erroDoTermino(body.execucao.dataAgendada, registro.terminoEm);
+    if (erroTermino) return erroNoCampo("terminoEm", erroTermino);
+    body.execucao.avisarTecnicos = false; // o serviço já foi feito: não há OS nova a avisar
+  }
 
   // As conferências só leem (nada é gravado antes de todas passarem): as que dependem só do corpo saem juntas; as do
   // cliente, assim que se sabe qual é ele. As recusas seguem na ordem de sempre
@@ -205,11 +223,15 @@ export async function POST(req: NextRequest) {
   }
 
   let os;
+  let primeiraAtividadeId = "";
   try {
   os = await prisma.$transaction(async (tx) => {
    if (retornoId) await travarRetornoAberto(tx, empresaId, retornoId, parsed.data.clienteId);
    // Número pelo contador da empresa, sob trava, na mesma transação do INSERT
    const numero = await proximoNumeroOs(tx, empresaId);
+   // A trava do número enfileira os envios da empresa: o segundo toque já vê a OS do primeiro
+   const ja = registro && await osDoRegistro(tx, { empresaId, usuarioId }, registro);
+   if (ja) throw ja;
    const criada = await tx.ordemServico.create({
     data: {
       empresaId,
@@ -235,13 +257,15 @@ export async function POST(req: NextRequest) {
    // Chamado de cliente em contrato: fixa os limites do prazo de atendimento (comparecer e resolver)
    if (chamadoAbertoEm) await fixarLimitesDaOs(tx, criada.id);
    const osComTipo = !!prep.execucao.tipoOsId;
-   const atividadeId = await criarPrimeiraAtividade(tx, empresaId, criada.id, prep.execucao, { osComTipo });
+   const atividadeId = await criarPrimeiraAtividade(tx, empresaId, criada.id, prep.execucao, { osComTipo, ...(registro && { feito: { inicio: prep.execucao.dataAgendada!, fim: new Date(registro.terminoEm) } }) });
+   primeiraAtividadeId = atividadeId;
    for (const o of outras) await criarPrimeiraAtividade(tx, empresaId, criada.id, o, { osComTipo });
    if (marcadorIds.length) await tx.osMarcadorVinculo.createMany({ data: marcadorIds.map((marcadorId) => ({ ordemServicoId: criada.id, marcadorId, empresaId })) });
    if (equipamentoIds.length) await tx.atividadeEquipamento.createMany({ data: equipamentoIds.map((equipamentoId) => ({ atividadeId, equipamentoId })) });
    await tx.osHistorico.create({
     data: { ordemServicoId: criada.id, usuarioId, acao: "OS criada", detalhes: `Ordem de serviço ${numero} criada.` },
    });
+   if (registro) await gravarRegistroDepois(tx, { empresaId, usuarioId }, { id: criada.id, feitoEm: prep.execucao.dataAgendada! }, registro);
    if (garantiaDeOsId) {
     await tx.osHistorico.create({
      data: { ordemServicoId: criada.id, usuarioId, acao: garantiaCortesiaMotivo ? "Marcada como garantia por cortesia" : "Marcada como garantia", detalhes: textoGarantia },
@@ -251,11 +275,12 @@ export async function POST(req: NextRequest) {
    return criada;
   });
   } catch (e) {
+    if (e instanceof JaRegistrada) return jaRegistrada(e);
     if (e instanceof ErroRetornoFechado) return NextResponse.json({ erro: e.message }, { status: 409 });
     throw e;
   }
 
   // Central da OS: a 1ª atividade agendada com data já põe a OS em "Agendada"
   await sincronizarStatusOs(os.id, empresaId, usuarioId);
-  return NextResponse.json(os, { status: 201 });
+  return NextResponse.json(registro ? { ...os, atividadeId: primeiraAtividadeId } : os, { status: 201 });
 }

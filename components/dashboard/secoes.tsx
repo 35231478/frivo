@@ -101,11 +101,13 @@ export function SecaoAtencao({ d, verSolicitacoes }: { d: AtencaoDeSempre & Part
   const n = (v: number) => v.toLocaleString("pt-BR");
   const paradas = d.paradas?.total ?? 0, naoIniciadas = d.naoIniciadas ?? 0, prazoHoje = d.prazoHoje ?? 0, esperando = d.esperando?.total ?? 0;
   const cartoes = 1 + Number(verSolicitacoes) + [naoIniciadas, paradas, prazoHoje, esperando].filter(Boolean).length;
+  // Nada pendente (a empresa nova, o dia em ordem): cartões baixos, e a Operação do dia sobe
+  const emDia = !d.atrasadas && !(verSolicitacoes && d.solicitacoes) && cartoes === 1 + Number(verSolicitacoes);
   return (
     <section aria-labelledby="secao-atencao" data-bloco="atencao">
       <TituloSecao id="atencao" titulo="Precisa da sua atenção" />
-      <div className={cn("grid gap-3", cartoes === 1 ? "grid-cols-1" : "grid-cols-2", COLUNAS_ATENCAO[cartoes])}>
-        <CartaoNumero id="atrasadas" valor={d.atrasadas.toLocaleString("pt-BR")} href={HREF_ATIVIDADES_ATRASADAS}
+      <div className={cn("grid gap-3", cartoes === 1 ? "grid-cols-1" : emDia ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2", COLUNAS_ATENCAO[cartoes])}>
+        <CartaoNumero id="atrasadas" baixo={emDia} valor={d.atrasadas.toLocaleString("pt-BR")} href={HREF_ATIVIDADES_ATRASADAS}
           rotulo={d.atrasadas === 1 ? "Atividade atrasada" : "Atividades atrasadas"} tom={d.atrasadas > 0 ? "saida" : "neutro"}
           extra={d.atrasadas > 0 ? textoMaiorAtraso(d.maiorAtraso) : "Nenhuma atividade fora do prazo"} />
         {naoIniciadas > 0 && <CartaoNumero id="nao-iniciadas" valor={n(naoIniciadas)} href={HREF_NAO_INICIADAS} tom="saida"
@@ -117,7 +119,7 @@ export function SecaoAtencao({ d, verSolicitacoes }: { d: AtencaoDeSempre & Part
         {prazoHoje > 0 && <CartaoNumero id="prazo-hoje" valor={n(prazoHoje)} href={HREF_PRAZO_HOJE} tom="atencao"
           rotulo="OS com prazo hoje" extra="Ainda não concluídas" />}
         {verSolicitacoes && (
-          <CartaoNumero id="solicitacoes" valor={d.solicitacoes.toLocaleString("pt-BR")} href={HREF_SOLICITACOES}
+          <CartaoNumero id="solicitacoes" baixo={emDia} valor={d.solicitacoes.toLocaleString("pt-BR")} href={HREF_SOLICITACOES}
             rotulo={d.solicitacoes === 1 ? "Solicitação aguardando triagem" : "Solicitações aguardando triagem"}
             extra={d.solicitacoes > 0 ? textoOrigens(d.origem) : "Nenhuma solicitação nova"} />
         )}

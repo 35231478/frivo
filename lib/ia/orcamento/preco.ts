@@ -1,8 +1,8 @@
 /**
  * FRIVO IA, FASE 3 (Entrega C) — o preço pelo custo na lista dos documentos: as regras puras.
  *  - material: o CUSTO MÉDIO do estoque (o custo de referência do sistema, decisão de 07/12); sem entrada no estoque, o
- *    da última nota de compra; sem nenhum dos dois, sem custo;
- *  - serviço: horas × o custo-hora médio da equipe (o mesmo cálculo do Custo de pessoal); as horas vêm do documento
+ *    da última nota de compra; sem nenhum dos dois, o custo informado no cadastro do produto; sem os três, sem custo;
+ *  - serviço: horas × o custo da hora informado pela empresa ou, sem ele, o médio da equipe (o do Custo de pessoal); as horas vêm do documento
  *    quando ele diz, senão a pessoa preenche (vazio = sem custo);
  *  - deslocamento: km × custo por km + visitas × custo por visita (Configurações › Orçamentos e propostas);
  *  - preço = custo ÷ (1 − margem − impostos). Sem custo, o preço fica em branco e marcado: nunca inventado.
@@ -18,9 +18,13 @@ export interface ConfigPreco {
   custoKm: number | null;
   /** Custo fixo por visita (R$); null = não configurado */
   custoVisita: number | null;
+  /** Custo de uma hora de uma pessoa da equipe (R$), digitado; null = o médio do Custo de pessoal */
+  custoHora: number | null;
+  /** Km médio de uma visita, ida e volta; só entra na formação de preço do serviço */
+  kmVisita: number | null;
 }
 
-export const CONFIG_PRECO_PADRAO: ConfigPreco = { margemPct: 0, impostosPct: 0, custoKm: null, custoVisita: null };
+export const CONFIG_PRECO_PADRAO: ConfigPreco = { margemPct: 0, impostosPct: 0, custoKm: null, custoVisita: null, custoHora: null, kmVisita: null };
 
 export const MARGEM_MAX = 90;
 export const IMPOSTOS_MAX = 60;
@@ -28,6 +32,8 @@ export const IMPOSTOS_MAX = 60;
 export const SOMA_MAX = 95;
 export const CUSTO_KM_MAX = 1_000;
 export const CUSTO_VISITA_MAX = 100_000;
+export const CUSTO_HORA_MAX = 10_000;
+export const KM_VISITA_MAX = 10_000;
 
 export const MSG_SOMA_ALTA = `Margem e impostos somados ficam abaixo de ${SOMA_MAX}%.`;
 
@@ -39,6 +45,9 @@ export function conferirConfigPreco(c: ConfigPreco): string | null {
   if (c.margemPct + c.impostosPct >= SOMA_MAX) return MSG_SOMA_ALTA;
   if (c.custoKm != null && !ok(c.custoKm, CUSTO_KM_MAX)) return "Custo por km inválido.";
   if (c.custoVisita != null && !ok(c.custoVisita, CUSTO_VISITA_MAX)) return "Custo por visita inválido.";
+  // Zero não é custo: a hora sem custo é o campo em branco
+  if (c.custoHora != null && !(ok(c.custoHora, CUSTO_HORA_MAX) && c.custoHora > 0)) return "Custo da hora inválido.";
+  if (c.kmVisita != null && !ok(c.kmVisita, KM_VISITA_MAX)) return "Km por visita inválido.";
   return null;
 }
 
@@ -60,11 +69,12 @@ export function custoHoraMedio(custos: readonly number[]): number | null {
 }
 
 /** De onde saiu o custo da linha */
-export type FonteCusto = "ESTOQUE" | "NOTA" | "HORAS" | "DESLOCAMENTO";
+export type FonteCusto = "ESTOQUE" | "NOTA" | "INFORMADO" | "HORAS" | "DESLOCAMENTO";
 
 export const ROTULO_FONTE: Record<FonteCusto, string> = {
   ESTOQUE: "custo médio do estoque",
   NOTA: "última nota de compra",
+  INFORMADO: "custo informado no cadastro",
   HORAS: "horas × custo-hora da equipe",
   DESLOCAMENTO: "km e visitas",
 };
@@ -74,9 +84,9 @@ export type FaltaCusto = "FORA_DO_CADASTRO" | "SEM_COMPRA" | "SEM_HORAS" | "SEM_
 
 export const ROTULO_FALTA: Record<FaltaCusto, string> = {
   FORA_DO_CADASTRO: "Fora do cadastro, sem custo",
-  SEM_COMPRA: "Sem entrada no estoque nem nota de compra",
+  SEM_COMPRA: "Sem compra e sem custo informado no produto",
   SEM_HORAS: "Preencha as horas para ter o custo",
-  SEM_CUSTO_HORA: "A equipe está sem custo-hora no Custo de pessoal",
+  SEM_CUSTO_HORA: "Custo da hora não configurado",
   SEM_KM: "Preencha o km e as visitas",
   SEM_CUSTO_DESLOCAMENTO: "Configure o custo por km e por visita",
 };
@@ -98,7 +108,9 @@ export interface InsumosDeCusto {
   custosMedios: ReadonlyMap<string, number>;
   /** produtoId → custo da última nota de compra (por unidade do produto) */
   custosDeNota: ReadonlyMap<string, number>;
-  /** O custo-hora médio da equipe; null = ninguém com custo */
+  /** produtoId → custo informado no cadastro (por unidade do produto) */
+  custosInformados?: ReadonlyMap<string, number>;
+  /** O custo da hora de uma pessoa (informado ou o médio da equipe); null = sem custo */
   custoHora: number | null;
 }
 
@@ -124,8 +136,10 @@ export function precoDaLinha(l: LinhaParaCusto, ins: InsumosDeCusto): PrecoDaLin
     if (!l.cadastroId) return semCusto("FORA_DO_CADASTRO");
     const medio = ins.custosMedios.get(l.cadastroId);
     const nota = ins.custosDeNota.get(l.cadastroId);
+    const informado = ins.custosInformados?.get(l.cadastroId);
     if (medio != null && medio > 0) { custoUnit = medio; fonte = "ESTOQUE"; }
     else if (nota != null && nota > 0) { custoUnit = nota; fonte = "NOTA"; }
+    else if (informado != null && informado > 0) { custoUnit = informado; fonte = "INFORMADO"; }
     else return semCusto("SEM_COMPRA");
   } else if (l.tipo === "SERVICO") {
     if (l.horas == null || !(l.horas > 0)) return semCusto("SEM_HORAS");

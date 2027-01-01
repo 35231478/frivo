@@ -30,6 +30,8 @@ export interface ContextoExecucao {
   escopo: EscopoTecnico;
   atividade: {
     id: string; titulo: string; status: string; tipoOsId: string | null; tecnicoId: string | null;
+    /** Só a OS do que já foi feito tem o término antes de concluir (lib/os/ja-feita): as horas informadas valem */
+    concluidaEm?: Date | null;
     ordemServico: { id: string; clienteId: string; unidadeId: string | null };
   };
   vinculo: { id: string; feito: boolean; equipamento: { id: string; tipoEquipamentoId: string | null; temperaturaMin?: number | null; temperaturaMax?: number | null } } | null;
@@ -111,7 +113,7 @@ export async function carregarContexto(
   } = {},
 ): Promise<ContextoExecucao | Falha> {
   const select = {
-    id: true, titulo: true, status: true, tipoOsId: true, tecnicoId: true,
+    id: true, titulo: true, status: true, tipoOsId: true, tecnicoId: true, concluidaEm: true,
     ordemServico: { select: { id: true, clienteId: true, unidadeId: true, status: true } },
   } as const;
   const where = { id: atividadeId, empresaId: ator.empresaId, ...(op.osId && { ordemServicoId: op.osId }) };

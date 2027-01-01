@@ -6,6 +6,7 @@
  *   "Aberta há 2 h, sem visita marcada · prazo sex, 11/12"
  *   "Agendada para qua, 09/12 às 08:30 · Rafael Souza"
  *   "Em execução há 1h12 · Rafael Souza"
+ *   "Falta concluir · término em qua, 09/12 às 15:30" (o que já foi feito e tem item obrigatório sem resposta)
  *   "Concluída em qua, 09/12 · cliente confirmou · falta faturar"
  *   "Concluída em qua, 09/12 · falta conferir" (parte 5a: a empresa confere antes de faturar)
  *   "Faturada em 10/12 · pago"
@@ -38,6 +39,8 @@ export interface EntradaSituacao {
   aCaminho?: { desde: Data; quem: string | null } | null;
   /** Atividade correndo sem pausa (A19) */
   aoVivo?: { desde: Data; quem: string | null } | null;
+  /** O que já foi feito e falta concluir: o término informado, sem outra atividade correndo */
+  terminouEm?: Data | null;
   /** Pausa aberta (D1) */
   pausa?: { desde: Data; motivo: string | null } | null;
   /** Quantas atividades (não canceladas) e quantas concluídas */
@@ -138,6 +141,10 @@ export function fraseDaSituacao(e: EntradaSituacao, agora: Data | null = new Dat
         tom = "vivo";
         principal = `Em execução${ha(e.aoVivo.desde, agora)}`;
         if (e.aoVivo.quem) detalhes.push(e.aoVivo.quem);
+      } else if (e.terminouEm) {
+        tom = "atencao";
+        principal = "Falta concluir";
+        detalhes.push(`término em ${diaCurto(e.terminouEm)} às ${horaCurta(e.terminouEm)}`);
       } else {
         tom = "atencao";
         principal = "Em execução";
@@ -242,7 +249,9 @@ export function entradaDaSituacao(os: OsParaSituacao, ctx: {
   const chegouDepois = (a: AtividadeOs, em: Data) => (a.avisosCliente ?? []).some((x) => x.evento === "CHEGOU" && t(x.registradoEm) >= t(em));
   const indo = abertas.find((a) => a.status === "AGENDADA" && !!caminhoDe(a) && !chegouDepois(a, caminhoDe(a)!.registradoEm));
   const aCaminho = indo ? { desde: caminhoDe(indo)!.registradoEm, quem: quemDa(indo) } : null;
-  const correndo = ativas.find((a) => a.status === "EM_ANDAMENTO" && !(a.pausas ?? []).some((p) => !p.fim));
+  const emAndamento = ativas.filter((a) => a.status === "EM_ANDAMENTO");
+  const terminos = emAndamento.every((a) => a.concluidaEm) ? emAndamento.map((a) => t(a.concluidaEm)) : [];
+  const correndo = emAndamento.find((a) => !a.concluidaEm && !(a.pausas ?? []).some((p) => !p.fim));
   const pausada = ativas.filter((a) => a.status === "EM_ANDAMENTO").map((a) => (a.pausas ?? []).find((p) => !p.fim)).find(Boolean);
   const conclusoes = ativas.map((a) => t(a.concluidaEm)).filter(Number.isFinite);
   const ajuste = (os.historico ?? []).find((h) => h.acao === "Status ajustado manualmente");
@@ -257,6 +266,7 @@ export function entradaDaSituacao(os: OsParaSituacao, ctx: {
     proximaVisita: proxima ? { quando: proxima.dataAgendada ?? null, quem: quemDa(proxima) } : null,
     aCaminho,
     aoVivo: os.aoVivoDesde ? { desde: os.aoVivoDesde, quem: correndo ? quemDa(correndo) : null } : null,
+    terminouEm: terminos.length ? new Date(Math.max(...terminos)) : null,
     pausa: pausada ? { desde: pausada.inicio, motivo: pausada.motivo ? minuscula(pausada.motivo) : null } : null,
     atividades: ctx.atividades,
     concluidaEm: conclusoes.length ? new Date(Math.max(...conclusoes)) : null,

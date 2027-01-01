@@ -136,7 +136,28 @@ export interface Intervalo { inicio: Date; fim: Date | null }
  */
 export function horasDaAtividade(inicio: Date | null, fim: Date | null, pausas: readonly Intervalo[], tempoExecucaoMs: (i: Date, f: Date, p: readonly Intervalo[]) => number): number {
   if (!inicio || !fim || fim <= inicio) return 0;
-  return limitarJornada(inicio, fim, tempoExecucaoMs(inicio, fim, pausas));
+  return r4(trechosDeTrabalho(inicio, fim, pausas).reduce((s, t) => s + limitarJornada(t.inicio, t.fim, tempoExecucaoMs(t.inicio, t.fim, pausas)), 0));
+}
+
+/** O dia de Brasília (UTC−3) */
+const diaBR = (d: Date) => Math.floor((d.getTime() - 3 * 3_600_000) / 86_400_000);
+
+/**
+ * Os trechos de trabalho separados por pausa que vira o dia (a OS reaberta, a falta de peça): a jornada máxima vale para
+ * cada um. Sem isso, os dias parados aumentavam o teto, e as horas cortadas por ele voltavam. A pausa que termina no mesmo
+ * dia não separa: um dia, um teto.
+ */
+export function trechosDeTrabalho(inicio: Date, fim: Date, pausas: readonly Intervalo[]): { inicio: Date; fim: Date }[] {
+  const out: { inicio: Date; fim: Date }[] = [];
+  let desde = inicio;
+  for (const p of [...pausas].sort((a, b) => a.inicio.getTime() - b.inicio.getTime())) {
+    const volta = p.fim ?? fim;
+    if (volta <= desde || p.inicio >= fim || diaBR(volta) === diaBR(p.inicio)) continue;
+    if (p.inicio > desde) out.push({ inicio: desde, fim: p.inicio });
+    desde = volta;
+  }
+  if (fim > desde) out.push({ inicio: desde, fim });
+  return out;
 }
 
 /**
@@ -145,8 +166,7 @@ export function horasDaAtividade(inicio: Date | null, fim: Date | null, pausas: 
  */
 export function limitarJornada(inicio: Date, fim: Date, ms: number): number {
   if (fim <= inicio) return 0;
-  // Os dias de Brasília (UTC−3) que a atividade atravessa
-  const diaBR = (d: Date) => Math.floor((d.getTime() - 3 * 3_600_000) / 86_400_000);
+  // Os dias de Brasília que a atividade atravessa
   const dias = Math.max(1, diaBR(fim) - diaBR(inicio) + 1);
   return r4(Math.min(Math.max(0, ms) / 3_600_000, dias * JORNADA_MAXIMA_DIA));
 }

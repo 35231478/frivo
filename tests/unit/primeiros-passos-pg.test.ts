@@ -126,6 +126,10 @@ describe.skipIf(!URL_PG)("Empresa nova (PostgreSQL real)", () => {
     expect((await passo("receber")).botao).toBe("Contas a receber");
     await prisma.ordemServico.update({ where: { id: os.id }, data: { status: "CONCLUIDA", dataConclusao: new Date() } });
     expect(await passo("receber")).toMatchObject({ botao: "Cobrar a OS", href: `/ordens/${os.id}?aba=cobranca` });
+    const fatura = await prisma.medicao.create({ data: { empresaId, clienteId: cliente.id, numero: "1", tokenPublico: "fatura-da-aprovacao", avulsa: true, status: "APROVADA", valorLiquido: 100 } });
+    expect(await passo("receber")).toMatchObject({ botao: "Abrir a fatura", href: `/financeiro/faturas/${fatura.id}` });
+    await prisma.medicao.update({ where: { id: fatura.id }, data: { status: "CANCELADA" } });
+    expect((await passo("receber")).botao).toBe("Cobrar a OS");
     await prisma.ordemServico.update({ where: { id: os.id }, data: { emGarantia: true } });
     expect((await passo("receber")).botao).toBe("Contas a receber");
     await prisma.preferenciaUsuario.create({ data: { usuarioId: u.id, chave: "primeirosPassos", valor: { fechado: true } } });

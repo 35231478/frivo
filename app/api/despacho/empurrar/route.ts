@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
   const pedido = Number(req.nextUrl.searchParams.get("termina")), termina = (OPCOES_TERMINA as readonly number[]).includes(pedido) ? pedido : 0;
   const local = { unidade: { select: { latitude: true, longitude: true } } } as const;
   const emCurso = await prisma.atividadeOs.findMany({
-    where: { empresaId: u.empresaId, status: "EM_ANDAMENTO", tecnicoId: so ?? { not: null }, dataAgendada: limitesDoDia(hoje), iniciadaEm: { not: null }, ordemServico: { AND: [filtroOrdens(u), { status: { notIn: ["CONCLUIDA", "CANCELADA"] } }] } },
+    where: { empresaId: u.empresaId, status: "EM_ANDAMENTO", concluidaEm: null, tecnicoId: so ?? { not: null }, dataAgendada: limitesDoDia(hoje), iniciadaEm: { not: null }, ordemServico: { AND: [filtroOrdens(u), { status: { notIn: ["CONCLUIDA", "CANCELADA"] } }] } },
     select: { tecnicoId: true, iniciadaEm: true, duracaoMin: true, tecnico: { select: { nome: true } }, ordemServico: { select: { numero: true, ...local } } },
     orderBy: { iniciadaEm: "desc" },
   });

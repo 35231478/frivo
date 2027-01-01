@@ -44,8 +44,9 @@ const PRODUTO_COMPOSICAO = { id: true, nome: true, unidade: true, ativo: true, e
 /**
  * A17 — o PREVISTO dos serviços (do catálogo) que estão nas linhas da OS; só produto ativo, só da empresa:
  *  - `regras` (por equipamento atendido): o material padrão POR EQUIPAMENTO do serviço (servico_materiais_equipamento,
- *    com a faixa de capacidade); o serviço SEM ele entra com a sua COMPOSIÇÃO (servico_materiais, kit aberto), uma
- *    unidade do serviço por equipamento (origem "COMPOSICAO"). Os dois juntos contariam em dobro: vale o por equipamento.
+ *    com a faixa de capacidade); o serviço SEM ele entra com a sua COMPOSIÇÃO (servico_materiais, kit aberto), no mínimo
+ *    uma unidade do serviço por equipamento (origem "COMPOSICAO"). Vendido em quantidade maior que os equipamentos da OS
+ *    (5 m para um equipamento), a quantidade se divide entre eles. Os dois juntos contariam em dobro: vale o por equipamento.
  *  - `semEquipamento` (a atividade sem equipamento nenhum): a composição × a quantidade da linha da OS, somada por produto.
  */
 export async function previstoDaOs(empresaId: string, osId: string): Promise<{ regras: RegraMaterialPadrao[]; semEquipamento: PrevistoSemEquipamento[] }> {
@@ -81,6 +82,13 @@ export async function previstoDaOs(empresaId: string, osId: string): Promise<{ r
   }
   const ativosDaEmpresa = new Set(linhas.flatMap((l) => (l.servico?.materiais ?? []).flatMap((m) => [m.produto, ...(m.kit?.itens ?? []).map((i) => i.produto)]))
     .filter((p): p is NonNullable<typeof p> => !!p && p.ativo && p.empresaId === empresaId).map((p) => p.id));
+  const equipamentosDaOs = (await prisma.atividadeEquipamento.findMany({
+    where: { atividade: { ordemServicoId: osId, empresaId, status: { not: "CANCELADA" } }, equipamento: { empresaId } }, distinct: ["equipamentoId"], select: { equipamentoId: true },
+  })).length;
+  const porEquipamento = (sid: string) => {
+    const vendida = linhas.reduce((s, l) => s + (l.servicoId === sid ? Number(l.quantidade) : 0), 0);
+    return equipamentosDaOs ? Math.max(1, vendida / equipamentosDaOs) : 1;
+  };
   const regras: RegraMaterialPadrao[] = [];
   for (const sid of servicoIds) { // a ordem das linhas da OS (o primeiro serviço primeiro)
     const doServico = porEquip.filter((r) => r.servicoId === sid);
@@ -93,7 +101,7 @@ export async function previstoDaOs(empresaId: string, osId: string): Promise<{ r
     }
     for (const m of composicao.get(sid) ?? []) {
       if (!ativosDaEmpresa.has(m.produtoId)) continue;
-      regras.push({ servicoId: sid, produtoId: m.produtoId, nome: m.nome, unidade: m.unidade, quantidade: m.quantidade, capacidadeMin: null, capacidadeMax: null, origem: "COMPOSICAO" });
+      regras.push({ servicoId: sid, produtoId: m.produtoId, nome: m.nome, unidade: m.unidade, quantidade: arred(m.quantidade * porEquipamento(sid)), capacidadeMin: null, capacidadeMax: null, origem: "COMPOSICAO" });
     }
   }
   const semEquipamento: PrevistoSemEquipamento[] = [];

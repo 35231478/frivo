@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from "react";
 import { AvisoRascunho, useRascunhoGuardado } from "@/components/tecnico/rascunho-guardado";
-import { Check, Loader2, MapPin } from "lucide-react";
+import { Check, ChevronRight, History, Loader2, MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/avisos";
 import { FormField } from "@/components/ui/form-field";
@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { TelaInterna } from "@/components/tecnico/tela-interna";
-import { irPara } from "@/components/tecnico/contexto";
+import { irPara, useTecnicoOpcional } from "@/components/tecnico/contexto";
 import type { ClienteNovaOs } from "@/lib/tecnico/nova-os-server";
 import { LOCAIS_SEM_BUSCA, enderecoDoLocal, localCombina } from "@/lib/locais/busca";
 import { SemResultado } from "@/components/ui/sem-dado";
@@ -37,6 +37,8 @@ export function NovaOs({ onFechar: fechar }: { onFechar: () => void }) {
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const q = busca.trim();
+  // OS do que já foi feito: quem lê o relato é a Frivo IA (components/os/ja-feita)
+  const jaFeita = !!useTecnicoOpcional()?.usuario.perguntar;
   const guardado = useRascunhoGuardado({
     chave: "nova-os", campos: { cliente, localId, tipoId, descricao }, preenchido: !!cliente || !!descricao.trim(),
     restaurar: (c) => { setCliente(c.cliente); setLocalId(c.localId); setTipoId(c.tipoId); setDescricao(c.descricao); },
@@ -104,6 +106,13 @@ export function NovaOs({ onFechar: fechar }: { onFechar: () => void }) {
       <div className="space-y-5" data-nova-os-app>
         <AvisoRascunho recuperado={guardado.recuperado} aoRecomecar={() => { setCliente(null); setLocalId(""); setTipoId(""); setDescricao(""); guardado.dispensar(); }} />
         {erro && <p role="alert" className="rounded-card bg-atrasado-claro p-3 text-sm text-atrasado-texto" data-erro-nova-os>{erro}</p>}
+        {jaFeita && !cliente && !q && (
+          <a href="/tecnico/ja-feita" className={cn(OPCAO, "border-surface-border")} data-servico-ja-feito>
+            <History className="w-5 h-5 shrink-0 text-ink-muted" aria-hidden />
+            <span className="min-w-0 flex-1 font-semibold">Serviço já feito</span>
+            <ChevronRight className="w-5 h-5 shrink-0 text-ink-muted" aria-hidden />
+          </a>
+        )}
         <div className="space-y-2">
           <FormField label="Cliente" required name="clienteId" error={erros.clienteId}>
             {cliente ? (

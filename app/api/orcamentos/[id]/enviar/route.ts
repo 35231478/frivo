@@ -7,7 +7,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { buildPublicUrl, buildMailtoLink } from "@/lib/orcamento-helpers";
 import { contatosDoAssunto } from "@/lib/cliente/contato-marcado";
 import { whatsappLink } from "@/lib/utils";
-import { emailConfigAtiva, enviarOrcamento } from "@/lib/email";
+import { emailConfigAtiva, enviarOrcamento, orcamentoTemEmail } from "@/lib/email";
 import { numeroFormalOrcamento } from "@/lib/orcamentos/proposta";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { bloqueioEnvio } from "@/lib/orcamentos/ciclo";
@@ -54,16 +54,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   // A venda aprovada continua aprovada: enviar o pedido de venda não reabre a negociação
   const venda = orcamento.status === "APROVADO";
-  const atualizado = await prisma.orcamento.update({
-    // O desconto pode ter voltado a aguardar entre a leitura e aqui
-    where: { id, ...(!venda && ONDE_DESCONTO_LIVRE) },
-    data: {
-      ...(!venda && { status: "ENVIADO" }),
-      enviadoEm: orcamento.enviadoEm ?? new Date(),
-    },
-  }).catch((e) => { if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") return null; throw e; });
-  if (!atualizado) return NextResponse.json({ erro: "O orçamento mudou agora há pouco. Atualize a página." }, { status: 409 });
-
   const origem = new URL(req.url).origin;
   const publicUrl = buildPublicUrl(orcamento.tokenPublico, origem);
   const numero = numeroFormalOrcamento(orcamento.codigo);
@@ -82,6 +72,23 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     `${ola}\n\nSegue o ${venda ? "pedido de venda" : "orçamento"} Nº ${numero} de ${empresaNome}:\n${publicUrl}` +
     (venda ? "" : `\n\nPelo link acima é possível aprovar, recusar ou pedir ajuste.`);
   const whatsappUrl = telefone ? whatsappLink(telefone, msgWhats) : null;
+  // Sem para onde mandar, nada sai: o orçamento não passa a Enviado e a tela pede o e-mail ou o celular ali mesmo
+  const configAtiva = canal === "EMAIL" && await emailConfigAtiva(empresaId);
+  if (canal === "EMAIL" && !mailtoUrl && !(configAtiva && await orcamentoTemEmail(empresaId, id)))
+    return NextResponse.json({ erro: "Cliente sem e-mail. Preencha o e-mail no cadastro para enviar o orçamento.", falta: "EMAIL" }, { status: 400 });
+  if (canal === "WHATSAPP" && !whatsappUrl)
+    return NextResponse.json({ erro: "Cliente sem celular. Preencha o celular no cadastro para enviar o orçamento.", falta: "WHATSAPP" }, { status: 400 });
+
+  const atualizado = await prisma.orcamento.update({
+    // O desconto pode ter voltado a aguardar entre a leitura e aqui
+    where: { id, ...(!venda && ONDE_DESCONTO_LIVRE) },
+    data: {
+      ...(!venda && { status: "ENVIADO" }),
+      enviadoEm: orcamento.enviadoEm ?? new Date(),
+    },
+  }).catch((e) => { if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") return null; throw e; });
+  if (!atualizado) return NextResponse.json({ erro: "O orçamento mudou agora há pouco. Atualize a página." }, { status: 409 });
+
   const evento = (tipo: string, detalhe: string | null) =>
     registrarEvento({ empresaId, orcamentoId: id, tipo, detalhe, usuarioId: session.user!.id });
 
@@ -90,7 +97,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   let erroEmail: string | null = null;
 
   if (canal === "EMAIL") {
-    if (await emailConfigAtiva(empresaId)) {
+    if (configAtiva) {
       const r = await enviarOrcamento(id).catch(() => ({ ok: false, erro: "E-mail não enviado. Tente de novo." } as { ok: boolean; erro?: string; para?: string; cc?: string[] }));
       emailEnviado = r.ok;
       para = r.para ?? null;
