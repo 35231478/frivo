@@ -217,7 +217,7 @@ describe("toda gravação confirma por toast", () => {
 
   it("conciliação: rascunho e lançamento viram toast; a tela fica só com o erro", () => {
     const src = ler(CONCILIACAO);
-    expect(src).toContain('import { toast } from "@/components/ui/avisos";');
+    expect(src).toMatch(/import \{ (confirmar, )?toast \} from "@\/components\/ui\/avisos";/);
     expect(src).toMatch(/toast\(acao === "salvar"/);
     expect(src).toMatch(/Nota lançada: entrada no estoque e conta a pagar criadas\./);
     expect(src).not.toMatch(/setMsg\(\{ tipo: "ok"/);

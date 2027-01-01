@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowRightLeft, Check, Lightbulb, Link2, Loader2, PackagePlus, Save, Search, Sparkles, X } from "lucide-react";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { Input } from "@/components/ui/input";
@@ -17,8 +17,8 @@ import { avisoCusto, converterItem, formatarFator, lerNumero, mesmaUnidade, unid
 import { formatarNcm } from "@/lib/compras/rotulos";
 import { PrecoVenda, type PrecoDefinido } from "@/components/estoque/preco-venda";
 import { corpoFinanceiro, FinanceiroNotaEditor, financeiroInicial, type FinanceiroNota, type FinanceiroUi } from "@/components/compras/financeiro-nota";
-import { SugestoesPedido } from "@/components/compras/pedido-da-nota";
-import type { SugestaoPedidoTela } from "@/lib/compras/conciliacao";
+import { ComprasJaRecebidas, SugestoesPedido } from "@/components/compras/pedido-da-nota";
+import { textoLancarDeNovo, type CompraRecebidaTela, type SugestaoPedidoTela } from "@/lib/compras/conciliacao";
 import { fatorDoCadastro, type ConversaoCompra } from "@/lib/produtos/conversao-compra";
 import type { FatorDoXml } from "@/lib/compras/nfe";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -95,7 +95,7 @@ function fatorEfetivo(i: ItemConciliacao, e: Escolha, txt: string): number | nul
  *    parcelas editáveis, com o boleto de cada uma.
  * "Salvar rascunho" grava tudo sem lançar; "Confirmar e lançar" faz tudo numa transação.
  */
-export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, podeLancar, motivoSemLancar, cancelada = false, financeiro, podePrecificar = false, sugestoes: sugestoesDoServidor = [], automaticoId: automaticoDoServidor = null, outrasAcoes }: {
+export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, podeLancar, motivoSemLancar, cancelada = false, financeiro, podePrecificar = false, sugestoes: sugestoesDoServidor = [], automaticoId: automaticoDoServidor = null, recebidas: recebidasDoServidor = [], podeVincular = false, outrasAcoes }: {
   /** As ações da nota (Descartar), antes do Salvar rascunho, no rodapé */
   outrasAcoes?: ReactNode;
   notaId: string; itens: ItemConciliacao[];
@@ -105,6 +105,8 @@ export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, p
   pedidos: { id: string; numero: string }[];
   /** Pedidos que combinam com a NF e por quê; `automaticoId` = o idêntico, que vincula sozinho ao lançar */
   sugestoes?: SugestaoPedidoTela[]; automaticoId?: string | null;
+  /** Compras do fornecedor que já entraram sem NF; `podeVincular` = Compras › gerenciar */
+  recebidas?: CompraRecebidaTela[]; podeVincular?: boolean;
   /** Fluxo de caixa ou Compras › Lançar notas de compra: lança e mexe no financeiro */
   podeLancar: boolean; motivoSemLancar?: string | null; cancelada?: boolean;
   financeiro: FinanceiroNota;
@@ -141,7 +143,7 @@ export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, p
     return !!e && (e.modo === "existente" || e.nome.trim().length >= 2) && fatorEfetivo(i, e, fatores[i.id] ?? "") != null;
   };
   const vinculados = itens.filter(completo).length;
-  const { sugestoes, automaticoId } = useSugestoes(notaId, { sugestoes: sugestoesDoServidor, automaticoId: automaticoDoServidor }, itens.map((i) => {
+  const { sugestoes, automaticoId, recebidas } = useSugestoes(notaId, { sugestoes: sugestoesDoServidor, automaticoId: automaticoDoServidor, recebidas: recebidasDoServidor }, itens.map((i) => {
     const e = escolhas[i.id];
     return { itemId: i.id, produtoId: e?.modo === "existente" ? e.produto.id : null, fator: fatorEfetivo(i, e, fatores[i.id] ?? "") };
   }));
@@ -169,6 +171,9 @@ export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, p
       if (!f.ok) { setMsg({ tipo: "erro", texto: f.erro }); return; }
       corpoFin = f.corpo;
     }
+    if (acao === "lancar" && recebidas.length && !(await confirmar({
+      titulo: "Lançar a nota?", mensagem: textoLancarDeNovo(recebidas.map((c) => c.numero)), confirmarTexto: "Lançar mesmo assim", cancelarTexto: "Voltar", perigo: true,
+    }))) return;
     setEnviando(acao);
     try {
       const corpo = { itens: corpoItens(), ...(corpoFin && { financeiro: corpoFin }), ...(acao === "lancar" && { pedidoCompraId: pedidoId || null }) };
@@ -224,6 +229,7 @@ export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, p
 
       {temFinanceiro && <FinanceiroNotaEditor nota={financeiro} valor={fin} onChange={(v) => { setFin(v); setMsg(null); }} podeEditar={podeLancar} cancelada={cancelada} />}
 
+      <ComprasJaRecebidas notaId={notaId} compras={recebidas} podeVincular={podeVincular} />
       {(pedidos.length > 0 || sugestoes.length > 0) && (
         <div className="card p-4 space-y-3" data-pedido-compra>
           <SugestoesPedido sugestoes={sugestoes} automaticoId={automaticoId} escolhido={pedidoId} podeEscolher={pedidos.length > 0}
@@ -265,10 +271,10 @@ export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, p
 }
 
 /** Os pedidos sugeridos, refeitos quando a pessoa liga ou troca um produto (sem gravar nada). Falhou: ficam os da página */
-function useSugestoes(notaId: string, doServidor: { sugestoes: SugestaoPedidoTela[]; automaticoId: string | null }, itens: { itemId: string; produtoId: string | null; fator: number | null }[]) {
+function useSugestoes(notaId: string, doServidor: { sugestoes: SugestaoPedidoTela[]; automaticoId: string | null; recebidas: CompraRecebidaTela[] }, itens: { itemId: string; produtoId: string | null; fator: number | null }[]) {
   const chave = JSON.stringify(itens);
   const inicial = useRef(chave);
-  const [r, setR] = useState<{ chave: string; sugestoes: SugestaoPedidoTela[]; automaticoId: string | null } | null>(null);
+  const [r, setR] = useState<{ chave: string; sugestoes: SugestaoPedidoTela[]; automaticoId: string | null; recebidas: CompraRecebidaTela[] } | null>(null);
   useEffect(() => {
     if (chave === inicial.current) return;
     const abortar = new AbortController();
@@ -276,7 +282,7 @@ function useSugestoes(notaId: string, doServidor: { sugestoes: SugestaoPedidoTel
       try {
         const resp = await fetch(`/api/compras/notas/${notaId}/sugestoes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: `{"itens":${chave}}`, signal: abortar.signal });
         const j = await resp.json();
-        if (resp.ok && Array.isArray(j.sugestoes)) setR({ chave, sugestoes: j.sugestoes, automaticoId: j.automaticoId ?? null });
+        if (resp.ok && Array.isArray(j.sugestoes)) setR({ chave, sugestoes: j.sugestoes, automaticoId: j.automaticoId ?? null, recebidas: Array.isArray(j.recebidas) ? j.recebidas : [] });
       } catch { /* sem rede: ficam as sugestões que já estavam na tela */ }
     }, 400);
     return () => { clearTimeout(t); abortar.abort(); };

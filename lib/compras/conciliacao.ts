@@ -259,6 +259,16 @@ export function sugerirPedidos(pedidos: PedidoConc[], nota: NotaConc): { sugesto
   return { sugestoes, automatico: identicos.length === 1 ? identicos[0] : null };
 }
 
+/**
+ * Compra do mesmo fornecedor que já entrou sem NF: lançar a nota dela conta a mercadoria e as contas a pagar outra vez.
+ * `completa` = recebida por inteiro, e a nota se vincula a ela; senão, falta receber o resto antes.
+ */
+export interface CompraRecebidaTela { pedidoId: string; numero: string; completa: boolean; valor: number; itens: string[] }
+
+/** A confirmação antes de lançar uma nota que parece ser de compra já recebida */
+export const textoLancarDeNovo = (numeros: readonly string[]) =>
+  `${numeros.length === 1 ? `A compra ${numeros[0]} já entrou` : `As compras ${numeros.join(" e ")} já entraram`} sem NF. Lançar esta nota soma de novo o estoque e as contas a pagar.`;
+
 /** Pedido que combina com a NF e por quê, como a tela da nota mostra */
 export type SugestaoPedidoTela = Pick<Avaliacao, "pedidoId" | "numero" | "pontos" | "identico" | "motivos" | "divergencias">;
 export const sugestoesParaTela = (as: readonly Avaliacao[]): SugestaoPedidoTela[] =>
