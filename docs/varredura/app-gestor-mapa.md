@@ -507,6 +507,7 @@ Medição em 390 e 360: `docs/app-gestor/um-dia-do-dono-pequena.md`.
 
 | Problema | Tela | O que mudou | Resultado |
 |---|---|---|---|
+| Primeiros passos tomava a primeira tela | Início | no celular, uma linha a partir do 4º passo feito; o toque abre | corrigido, em PR próprio |
 | Salvar e Confirmar atrás do teclado | toda janela e tela cheia | ocupam só o espaço acima do teclado | corrigido |
 | Campo da resposta e Enviar atrás do teclado | Atendimento, Conversas | a conversa encolhe com o teclado | corrigido |
 | Lista de nomes atrás do teclado | Trocar técnico, abrir OS | a pesquisa sobe para o topo | corrigido |
