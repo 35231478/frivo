@@ -34,7 +34,7 @@ import { aditivosParaVer } from "@/lib/contratos/aditivos-server";
 import { proximaParcelaPrevista } from "@/lib/contratos/valor-contrato-server";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import {
-  alcanceNaJanela, percentualDe, proximoAniversario, reajusteSugerivel, sugestaoReajuste, textoCompetencia, textoPercentual, valorNovoDe,
+  alcanceNaJanela, anosDecididos, percentualDe, proximoAniversario, reajusteSugerivel, sugestaoReajuste, textoCompetencia, textoPercentual, valorNovoDe,
 } from "@/lib/contratos/reajuste";
 import { diasDoAteste } from "@/lib/contratos/publico";
 import { contratoPublico, nomeComMatricula } from "@/lib/contratos/publico-server";
@@ -204,7 +204,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
  * que já chegou pode ir junto; o próximo aparece só como informação.
  */
 function dadosDaRenovacao(
-  c: Parameters<typeof contratoDaRegra>[0] & { dataFim: Date | null; periodicidade: string | null; intervaloMeses: number | null; reajustes: { anoReferencia: number | null }[]; historicoStatus: { motivo: string | null; createdAt: Date }[] },
+  c: Parameters<typeof contratoDaRegra>[0] & { dataFim: Date | null; periodicidade: string | null; intervaloMeses: number | null; reajustes: Parameters<typeof anosDecididos>[0]; historicoStatus: { motivo: string | null; createdAt: Date }[] },
   diasAviso: number,
 ): DadosRenovacao | null {
   if (!podeRenovar(c) || !c.dataFim) return null;
@@ -212,7 +212,7 @@ function dadosDaRenovacao(
   const hoje = hojeReajuste();
   // Renovado, o contrato segue: o fim atual não segura o reajuste
   const base = contratoDaRegra({ ...c, status: "ATIVO", dataFim: null });
-  const decididos = c.reajustes.map((r) => r.anoReferencia).filter((a): a is number => typeof a === "number");
+  const decididos = anosDecididos(c.reajustes);
   const sugestao = sugestaoReajuste(base, decididos, hoje);
   const junto = reajusteNaRenovacao(sugestao);
   const pct = reajusteSugerivel(base) ? percentualDe(base) : null;
@@ -236,6 +236,6 @@ function dadosDaRenovacao(
     situacao: situacaoDaVigencia(fimAtual, diasAviso, chaveDiaCivil(hojeDiaCivil())), dias: diasAteDiaCivil(c.dataFim) ?? 0, reajuste,
     ...indiceNaRenovacao(base, sugestao),
     valor: valor > 0 ? { mensal: valor, itens: base.itens ?? [], desconto: base.desconto ?? { tipo: null, valor: null } } : null, exigeAceite: !!base.reajusteExigeAceite,
-    alcance: { renovando: alcanceNaJanela(base, decididos, hoje), semRenovar: alcanceNaJanela({ ...base, dataFim: c.dataFim }, decididos, hoje) },
+    alcance: { renovando: alcanceNaJanela(base, decididos, hoje, fimAtual), semRenovar: alcanceNaJanela({ ...base, dataFim: c.dataFim }, decididos, hoje) },
   };
 }

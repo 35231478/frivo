@@ -111,8 +111,8 @@ export async function renovarContrato(empresaId: string, contratoId: string, e: 
   if (e.reajuste) {
     try {
       const r = "percentual" in e.reajuste
-        ? await reajustarComPercentual(empresaId, contratoId, e.reajuste, usuarioId, agora)
-        : await decidirReajuste(empresaId, contratoId, { acao: "APLICAR", ano: e.reajuste.ano, valorEsperado: e.reajuste.valorEsperado }, usuarioId, agora);
+        ? await reajustarComPercentual(empresaId, contratoId, e.reajuste, usuarioId, agora, feito.fimAtual)
+        : await decidirReajuste(empresaId, contratoId, { acao: "APLICAR", ano: e.reajuste.ano, valorEsperado: e.reajuste.valorEsperado }, usuarioId, agora, feito.fimAtual);
       const texto = r.situacao === "APLICADO" ? r.texto : "Reajuste aplicado.";
       reajuste = { texto };
       await prisma.contratoHistoricoStatus.update({ where: { id: feito.historicoId }, data: { motivo: motivoDaRenovacao(feito.fimAtual, e.fimNovo, texto) } });

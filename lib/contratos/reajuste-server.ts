@@ -23,7 +23,7 @@ import { chaveDiaCivil, partesBR } from "@/lib/fuso";
 import { sincronizarPrevisoesDoContrato } from "@/lib/financeiro-server";
 import { valorProprioDaConta } from "@/lib/contratos/valor-parcela-server";
 import {
-  alcanceDoPercentual, desdeDoReajuste, resumoReajustesLigados, sugestaoReajuste, textoCompetencia, textoPercentual, valorReajustado,
+  alcanceDoPercentual, anosDecididos, desdeDoAplicado as inicioDoAplicado, desdeDoReajuste, resumoReajustesLigados, sugestaoReajuste, textoCompetencia, textoPercentual, valorReajustado,
   type Competencia, type ContratoReajuste, type HojeReajuste, type PreparoReajuste, type ResumoReajustesLigados, type SugestaoReajuste,
 } from "@/lib/contratos/reajuste";
 import { valorTotalDaVigencia, type PercentualAvulso } from "@/lib/contratos/renovacao";
@@ -57,10 +57,10 @@ export type LinhaReajuste = SugestaoReajuste & {
 /** Os anos de aniversário já decididos (aplicado ou dispensado), por contrato */
 async function decididosPorContrato(db: Db, contratoIds: string[]) {
   const decisoes = contratoIds.length
-    ? await db.reajusteContrato.findMany({ where: { contratoId: { in: contratoIds }, anoReferencia: { not: null } }, select: { contratoId: true, anoReferencia: true } })
+    ? await db.reajusteContrato.findMany({ where: { contratoId: { in: contratoIds }, anoReferencia: { not: null } }, select: { contratoId: true, anoReferencia: true, mesReferencia: true, itensAntes: true } })
     : [];
   const mapa = new Map<string, number[]>();
-  for (const d of decisoes) mapa.set(d.contratoId, [...(mapa.get(d.contratoId) ?? []), d.anoReferencia!]);
+  for (const d of decisoes) mapa.set(d.contratoId, [...(mapa.get(d.contratoId) ?? []), ...anosDecididos([d])]);
   return mapa;
 }
 
@@ -155,16 +155,17 @@ type Acao =
   | { acao: "DISPENSAR"; ano: number; motivo?: string | null };
 
 /** A sugestão do contrato agora, trancado; erro se o aniversário pedido não está mais em aberto */
-export async function sugestaoTrancada(tx: Prisma.TransactionClient, empresaId: string, contratoId: string, ano: number, agora: Date) {
+export async function sugestaoTrancada(tx: Prisma.TransactionClient, empresaId: string, contratoId: string, ano: number, agora: Date, fimAnterior: string | null = null) {
   const [trava] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM contratos WHERE id = ${contratoId} AND empresa_id = ${empresaId} FOR UPDATE`;
   if (!trava) throw new ErroReajuste("Contrato não encontrado. Atualize a página.", 404);
   const c = await tx.contrato.findUniqueOrThrow({ where: { id: contratoId }, select: CAMPOS });
   if (c.status !== "ATIVO" || !(Number(c.valorMensal) > 0)) throw new ErroReajuste("O contrato não está ativo ou está sem valor: não há o que reajustar.");
   const hoje = hojeReajuste(agora);
   const cobradas = (await competenciasCobradas(tx, [contratoId], hoje)).get(contratoId);
-  const s = sugestaoReajuste(contratoDaRegra(c, cobradas), (await decididosPorContrato(tx, [contratoId])).get(contratoId) ?? [], hoje);
+  const regra = contratoDaRegra(c, cobradas), anos = (await decididosPorContrato(tx, [contratoId])).get(contratoId) ?? [];
+  const s = sugestaoReajuste(regra, anos, hoje);
   if (!s || s.aniversario.ano !== ano) throw new ErroReajuste("Este reajuste não está mais em aberto (alguém já decidiu ou o contrato mudou). Atualize a tela.");
-  return { c, s };
+  return { c, s, naRenovacao: fimAnterior ? alcanceDoPercentual(regra, anos, hoje, fimAnterior) : null };
 }
 
 /** Por que o reajuste ainda não pode ser aplicado (null = pode) */
@@ -176,7 +177,8 @@ function impedimento(s: SugestaoReajuste): string | null {
   return null;
 }
 
-export async function decidirReajuste(empresaId: string, contratoId: string, a: Acao, usuarioId: string, agora = new Date()) {
+/** `fimAnterior`: veio junto da renovação, e o valor novo começa na vigência nova (a que vem depois deste fim) */
+export async function decidirReajuste(empresaId: string, contratoId: string, a: Acao, usuarioId: string, agora = new Date(), fimAnterior: string | null = null) {
   if (a.acao === "ADIAR") {
     return prisma.$transaction(async (tx) => {
       const { s } = await sugestaoTrancada(tx, empresaId, contratoId, a.ano, agora);
@@ -204,7 +206,7 @@ export async function decidirReajuste(empresaId: string, contratoId: string, a: 
 
   // APLICAR
   const feito = await prisma.$transaction(async (tx) => {
-    const { s } = await sugestaoTrancada(tx, empresaId, contratoId, a.ano, agora);
+    const { s, naRenovacao } = await sugestaoTrancada(tx, empresaId, contratoId, a.ano, agora, fimAnterior);
     const motivo = impedimento(s);
     if (motivo) throw new ErroReajuste(motivo);
     const outro = (x: number, y: number) => Math.round(x * 100) !== Math.round(y * 100);
@@ -215,10 +217,10 @@ export async function decidirReajuste(empresaId: string, contratoId: string, a: 
       throw new ErroReajuste(`O valor novo mudou (agora ${formatarMoeda(s.valorNovo)}). Atualize a tela e confira o reajuste.`);
     }
     const { antes, valorNovo } = await gravarReajuste(tx, empresaId, contratoId, {
-      indice: s.indice ?? "PERCENTUAL_FIXO", percentual: s.percentual, valorAtual: s.valorAtual, aniversario: s.aniversario, usuarioId, agora,
+      indice: s.indice ?? "PERCENTUAL_FIXO", percentual: s.percentual, valorAtual: s.valorAtual, aniversario: s.aniversario, usuarioId, agora, desde: naRenovacao?.desde,
       motivo: s.aceite ? `Aceite do cliente em ${formatarData(s.aceite.em)}${s.aceite.nome ? `, por ${s.aceite.nome}` : ""}.` : null,
     });
-    return { antes, percentual: s.percentual, valorAtual: s.valorAtual, valorNovo, valeDesde: s.valeDesde, desde: desdeDoReajuste(antes, s.aniversario, hojeReajuste(agora)) };
+    return { antes, percentual: s.percentual, valorAtual: s.valorAtual, valorNovo, valeDesde: naRenovacao ? naRenovacao.valeDesde : s.valeDesde, desde: naRenovacao?.desde ?? desdeDoReajuste(antes, s.aniversario, hojeReajuste(agora)) };
   }).catch(duplicado);
   return depoisDoReajuste(contratoId, feito, usuarioId, agora);
 }
@@ -232,6 +234,8 @@ function totalComValor(c: { dataInicio: Date; dataFim: Date | null; periodicidad
 /** Grava o reajuste e o valor novo do contrato (trancado). `aniversario` null = o percentual avulso, sem aniversário */
 async function gravarReajuste(tx: Prisma.TransactionClient, empresaId: string, contratoId: string, x: {
   indice: string; percentual: number; valorAtual: number; aniversario: Competencia | null; motivo: string | null; usuarioId: string; agora: Date;
+  /** Só no que vem junto da renovação: a 1ª competência com o valor novo */
+  desde?: Competencia;
 }) {
   const antes = await tx.contrato.findUniqueOrThrow({ where: { id: contratoId } });
   // Contratos (itens, 15/12): o valor é a soma dos itens − desconto — o percentual vai para cada item (e para o
@@ -240,7 +244,7 @@ async function gravarReajuste(tx: Prisma.TransactionClient, empresaId: string, c
   const desconto = { tipo: antes.descontoTipo, valor: numero(antes.desconto) };
   const itensAtuais = itensDaCobranca({ ...antes, itens: gravados });
   const r = reajustarItens(itensAtuais, desconto, valorReajustado(x.valorAtual, x.percentual));
-  const itensAntes: ItensAntes = { itens: gravados.length ? itensAtuais : [], desconto: desconto.valor };
+  const itensAntes: ItensAntes = { itens: gravados.length ? itensAtuais : [], desconto: desconto.valor, ...(x.desde && { desde: { ano: x.desde.ano, mes: x.desde.mes } }) };
   await tx.reajusteContrato.create({
     data: {
       empresaId, contratoId, indice: x.indice, percentual: x.percentual, valorAnterior: x.valorAtual, valorNovo: r.liquido,
@@ -282,10 +286,10 @@ async function depoisDoReajuste(contratoId: string, feito: {
  * Reajustar com um percentual digitado, fora do que estava previsto. Com o aniversário já em aberto (ou no mês que vem),
  * é ele que se decide, com este percentual: o ano não pede reajuste outra vez. Com menos de 12 meses, vale do primeiro
  * aniversário em diante. Depois disso, longe do aniversário, é um reajuste avulso: vale da cobrança deste mês em diante e
- * o aniversário seguinte continua valendo. O contrato que pede o aceite
+ * o aniversário seguinte continua valendo. Junto da renovação (`fimAnterior`), começa na vigência nova. O contrato que pede o aceite
  * do cliente segue pelo Reajustes. As regras do valor, dos itens, das previsões e do Desfazer são as mesmas.
  */
-export async function reajustarComPercentual(empresaId: string, contratoId: string, e: PercentualAvulso, usuarioId: string, agora = new Date()) {
+export async function reajustarComPercentual(empresaId: string, contratoId: string, e: PercentualAvulso, usuarioId: string, agora = new Date(), fimAnterior: string | null = null) {
   const feito = await prisma.$transaction(async (tx) => {
     const [trava] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM contratos WHERE id = ${contratoId} AND empresa_id = ${empresaId} FOR UPDATE`;
     if (!trava) throw new ErroReajuste("Contrato não encontrado. Atualize a página.", 404);
@@ -298,10 +302,10 @@ export async function reajustarComPercentual(empresaId: string, contratoId: stri
     }
     const hoje = hojeReajuste(agora);
     const { aniversario, desde, valeDesde } = alcanceDoPercentual(
-      contratoDaRegra(c, (await competenciasCobradas(tx, [contratoId], hoje)).get(contratoId)), (await decididosPorContrato(tx, [contratoId])).get(contratoId) ?? [], hoje,
+      contratoDaRegra(c, (await competenciasCobradas(tx, [contratoId], hoje)).get(contratoId)), (await decididosPorContrato(tx, [contratoId])).get(contratoId) ?? [], hoje, fimAnterior,
     );
     if (!valeDesde) throw new ErroReajuste("O contrato termina antes da primeira cobrança com o valor novo: renove o contrato primeiro.");
-    const { antes, valorNovo } = await gravarReajuste(tx, empresaId, contratoId, { indice: e.indice, percentual: e.percentual, valorAtual, aniversario, motivo: null, usuarioId, agora });
+    const { antes, valorNovo } = await gravarReajuste(tx, empresaId, contratoId, { indice: e.indice, percentual: e.percentual, valorAtual, aniversario, motivo: null, usuarioId, agora, ...(fimAnterior && { desde }) });
     return { antes, percentual: e.percentual, valorAtual, valorNovo, valeDesde, desde };
   }).catch(duplicado);
   return depoisDoReajuste(contratoId, feito, usuarioId, agora);
@@ -318,14 +322,14 @@ export async function basesDoPercentual(empresaId: string, ids: string[], agora 
     const valorMensal = Number(c.valorMensal ?? 0);
     return [c.id, {
       valorMensal, itens: regra.itens ?? [], desconto: regra.desconto ?? { tipo: null, valor: null }, indice: c.reajusteAtivo ? c.reajusteIndice : null, aniversario,
-      aniversarioRenovando: alcanceDoPercentual({ ...regra, status: "ATIVO", dataFim: null }, anos, hoje).aniversario,
+      ...(c.dataFim && (({ aniversario: a, valeDesde: v }) => ({ aniversarioRenovando: a, valeDesdeRenovando: v }))(alcanceDoPercentual({ ...regra, status: "ATIVO", dataFim: null }, anos, hoje, chaveDiaCivil(c.dataFim)))),
       impede: !(valorMensal > 0) ? "SEM_VALOR" : c.reajusteExigeAceite ? "ACEITE" : c.status !== "ATIVO" ? "INATIVO" : !valeDesde ? "TERMINA" : null,
     }];
   }));
 }
 
 /** Os itens e o desconto do contrato antes do reajuste (itens vazio: o contrato não tinha item gravado) */
-type ItensAntes = { itens: ItemContrato[]; desconto: number | null };
+type ItensAntes = { itens: ItemContrato[]; desconto: number | null; desde?: Competencia };
 const indiceDe = (c: Competencia) => c.ano * 12 + c.mes;
 
 /** Outra decisão do mesmo aniversário entrou primeiro (índice único) */
@@ -336,14 +340,13 @@ function duplicado(e: unknown): never {
 
 // ───────────────────────── Desfazer (CO-06) ─────────────────────────
 
-type ReajusteAplicado = { contratoId: string; anoReferencia: number | null; mesReferencia: number | null; valorAnterior: unknown; data: Date; criadoEm: Date };
+type ReajusteAplicado = { contratoId: string; anoReferencia: number | null; mesReferencia: number | null; valorAnterior: unknown; data: Date; criadoEm: Date; itensAntes?: unknown };
 type RegraDoContrato = { periodicidade: string | null; intervaloMeses: number | null; nfseReferencia: string | null };
 
-/** De que competência em diante as cobranças levam o valor deste reajuste */
+/** De que competência em diante as cobranças levam o valor deste reajuste (o avulso, do mês em que foi aplicado) */
 function desdeDoAplicado(r: ReajusteAplicado, c: RegraDoContrato): Competencia {
   const p = partesBR(r.data);
-  const aplicadoEm = { ano: p.ano, mes: p.mes + 1 };
-  return r.anoReferencia && r.mesReferencia ? desdeDoReajuste(c, { ano: r.anoReferencia, mes: r.mesReferencia }, aplicadoEm) : aplicadoEm;
+  return inicioDoAplicado(r, c) ?? { ano: p.ano, mes: p.mes + 1 };
 }
 
 /**
