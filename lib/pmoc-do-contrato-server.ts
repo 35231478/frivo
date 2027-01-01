@@ -20,7 +20,7 @@ import {
   diaDoRascunho, intervaloDaPeriodicidade, nomeDoRascunho, tipoOsDoRascunho, vigenciaDoRascunho,
   type LocalDoContrato, type ResultadoRascunhos,
 } from "@/lib/pmoc-do-contrato";
-import { rtEArtDoContrato } from "@/lib/pmoc-rt-art-do-contrato-server";
+import { artsDosRenovados, rtEArtDoContrato } from "@/lib/pmoc-rt-art-do-contrato-server";
 import { passoCobranca } from "@/lib/financeiro/contrato-previsao";
 
 const SELECT_CONTRATO = {
@@ -53,16 +53,18 @@ export async function locaisDoContrato(empresaId: string, contratoId: string): P
       contrato: { select: { tecnicoPreventivaId: true, equipePreventivaId: true } },
       equipamentos: { select: { equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } } } },
   });
-  const [assinaturas, doContrato] = await Promise.all([assinaturasDosPlanos(empresaId, planos.map((p) => p.id)), rtEArtDoContrato(empresaId, contratoId)]);
+  const [assinaturas, doContrato, renovados] = await Promise.all([assinaturasDosPlanos(empresaId, planos.map((p) => p.id)), rtEArtDoContrato(empresaId, contratoId), artsDosRenovados(empresaId, contratoId)]);
   return lido.unidades.map((u) => {
     const p = planos.find((x) => x.unidadeId === u.id);
     if (!p) return { unidadeId: u.id, nome: u.nome, plano: null };
     const equipamentos = contarCobertos(p.equipamentos.map((e) => e.equipamento), p.clienteId);
-    // O rascunho criado antes de o contrato ter RT ou ART herda os dois na hora de publicar (lib/pmoc-publicar-server)
+    // O rascunho criado antes de o contrato ter RT ou ART herda os dois na hora de publicar (lib/pmoc-publicar-server).
+    // O renovado só herda a ART que alcança a nova vigência: a outra, a pessoa confirma
+    const renovado = renovados.get(p.id), herdaArt = !renovado || renovado.alcanca;
     const falta = p.status === "RASCUNHO" ? pendenciasPublicacao({
-      rtNome: p.rtNome || doContrato?.rtNome, rtCrea: p.rtNome ? p.rtCrea : doContrato?.rtCrea, artNumero: p.artNumero || doContrato?.artNumero,
+      rtNome: p.rtNome || doContrato?.rtNome, rtCrea: p.rtNome ? p.rtCrea : doContrato?.rtCrea, artNumero: p.artNumero || (herdaArt ? doContrato?.artNumero : null),
     }, equipamentos) : [];
-    return { unidadeId: u.id, nome: u.nome, plano: { id: p.id, nome: p.nome, status: p.status, equipamentos, falta, semExecutor: p.status === "RASCUNHO" && !executorDoItem({}, p, p.contrato), assinatura: paraATela(assinaturas.get(p.id)) } };
+    return { unidadeId: u.id, nome: u.nome, plano: { id: p.id, nome: p.nome, status: p.status, equipamentos, falta, ...(renovado?.art && { artDoContrato: { ...renovado.art, alcanca: renovado.alcanca } }), semExecutor: p.status === "RASCUNHO" && !executorDoItem({}, p, p.contrato), assinatura: paraATela(assinaturas.get(p.id)) } };
   });
 }
 
