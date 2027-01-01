@@ -71,6 +71,15 @@ describe.skipIf(!URL_PG)("Validade renovada e lembretes (PostgreSQL real)", () =
     expect([podeLembrar(cfg, atual, agora), lembreteDoEnviado(cfg, atual, agora)]).toEqual([true, "vencendo"]);
   });
 
+  it("o enviado reaberto recomeça o ciclo inteiro com validade maior, igual ou menor", async () => {
+    for (const nova of [15, 5, 3]) {
+      const o = await criar(em(5));
+      await prisma.orcamento.update({ where: { id: o.id }, data: { status: "ENVIADO", enviadoEm: em(-4), visualizadoEm: em(-3), visualizacoes: 2, respostaVistaEm: em(-2) } });
+      expect((await chamar("orcamentos/[id]", "PUT", o.id, { ...formulario(em(nova)), reabrir: true })).status).toBe(200);
+      expect(await prisma.orcamento.findUnique({ where: { id: o.id } })).toMatchObject({ status: "RASCUNHO", validadeEm: em(nova), enviadoEm: null, visualizadoEm: null, visualizacoes: 0, respostaVistaEm: null, totalLembretes: 0, lembreteEnviadoEm: null });
+    }
+  });
+
   it("nova validade pelo formulário: zera; a mesma validade ou uma menor mantém a contagem", async () => {
     const nova = await criar(em(2)), mesma = await criar(em(5)), menor = await criar(em(5));
     const r = await chamar("orcamentos/[id]", "PUT", nova.id, formulario(em(15)));

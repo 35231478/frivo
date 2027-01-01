@@ -20,6 +20,8 @@ const RAIZ = path.resolve(__dirname, "../..");
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => new Map() }));
 vi.setConfig({ testTimeout: 90_000 });
 
 describe.skipIf(!URL_PG)("entrada no orçamento (banco)", () => {
@@ -129,6 +131,33 @@ describe.skipIf(!URL_PG)("entrada no orçamento (banco)", () => {
     expect(o.parcelas).toBe(4);
     expect((o.parcelasPlano as any[]).map((p) => p.valor)).toEqual([600, 466.68, 466.66, 466.66]);
     expect((o.parcelasPlano as any[])[0].entrada).toEqual({ tipo: "PERCENTUAL", valor: 30 });
+  });
+
+  it("a entrada mudou com o link aberto: a página antiga não aprova, e a fatura mostra a entrada que o cliente leu", async () => {
+    const { PUT } = await import("@/app/api/orcamentos/[id]/route"), { POST: enviar } = await import("@/app/api/orcamentos/[id]/enviar/route");
+    const { POST: aprovarNoLink } = await import("@/app/api/publico/orcamentos/[token]/aprovar/route"), { versaoDoOrcamento } = await import("@/lib/publico/ja-respondido");
+    const ler = (id: string) => prisma.orcamento.findUniqueOrThrow({ where: { id } });
+    const id = await criar({ parcelasPlano: plano() });
+    expect((await enviar(req("/x", "POST", { canal: "LINK" }), ctx(id))).status).toBe(200);
+    const o = await ler(id), lida = versaoDoOrcamento(o);
+    const responder = (versao: string) => aprovarNoLink(req("/x", "POST", { nome: "Carlos Lima", cpf: "123.456.789-09", versao, assinaturaUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=" }), { params: Promise.resolve({ token: o.tokenPublico! }) });
+    // Mesmo total, entrada de 50%: o valor sozinho não diz que mudou
+    const metade = [{ vencimento: chaveHojeBR(0), valor: 500.01, entrada: { tipo: "PERCENTUAL", valor: 50 } }, { vencimento: chaveHojeBR(30), valor: 500 }];
+    const r = await PUT(req("/x", "PUT", corpo({ parcelasPlano: metade, parcelas: 1, reabrir: true })), ctx(id));
+    expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);
+    expect((await responder(lida)).status).toBe(409); // em revisão na empresa
+    expect((await enviar(req("/x", "POST", { canal: "LINK" }), ctx(id))).status).toBe(200);
+    const novo = await ler(id); expect(Number(novo.totalGeral)).toBe(Number(o.totalGeral));
+    const antiga = await responder(lida); expect([antiga.status, (await antiga.json()).versaoNova]).toEqual([409, true]);
+    expect((await ler(id)).status).toBe("ENVIADO");
+    const lido2 = await documento(id);
+    expect((await responder(versaoDoOrcamento(novo))).status).toBe(200);
+    const m = await prisma.medicao.findFirstOrThrow({ where: { empresaId: "e1" }, orderBy: { criadoEm: "desc" } });
+    const contas = await cobrado(m.id);
+    expect(contas.map((c) => c.vencimento)).toEqual([chaveHojeBR(0), chaveHojeBR(30)]);
+    for (const linha of lido(contas)) expect(lido2).toContain(linha);
+    const { parcelasDaFatura } = await import("@/lib/faturamento/parcelas-da-fatura");
+    expect(await parcelasDaFatura(m)).toEqual(contas.map((c, i) => ({ numero: i + 1, total: 2, vencimento: formatarData(c.vencimento), valor: c.valor })));
   });
 
   it("sem entrada, nada muda: o plano de antes não aparece no link e a cobrança é a de sempre", async () => {

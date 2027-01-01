@@ -1,6 +1,6 @@
 /**
  * A soma dos pacotes no material da OS: a compra feita para ela, o uso no app, a NF que chega depois, o fornecedor sem CNPJ
- * e o Serviço já feito. O custo, a cobrança e o estoque contam uma vez só.
+ * e o Serviço já feito, com o estoque do veículo ligado e desligado. O custo, a cobrança e o estoque contam uma vez só.
  *   PG_TESTE_URL="postgresql://…" npx vitest run tests/unit/material-da-os-soma-pg
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -69,17 +69,39 @@ describe.skipIf(!URL_PG)("Material da OS: a compra, o app, a NF tardia e o Servi
   const cobrado = async (osId: string) => (await prisma.osItemOrcamento.findMany({ where: { ordemServicoId: osId }, orderBy: { ordem: "asc" } })).map((i: any) => [Number(i.quantidade), Number(i.valorTotal)]);
   const saldo = async (id: string) => Number((await prisma.produto.findUnique({ where: { id } })).saldo);
 
-  for (const controla of [true, false]) it(`comprada para a OS, usada no app e com a NF depois: um custo e uma cobrança (${controla ? "controla" : "não controla"} estoque)`, async () => {
-    const p = `peca-${controla}`; await prod(p, { controlaEstoque: controla });
+  // Com o controle do veículo, a peça sai dele; sem, sai do estoque principal. A conta é a mesma
+  const veiculo = (ligado: boolean) => prisma.configuracao.update({ where: { empresaId: "e1" }, data: { controlarEstoqueVeiculo: ligado } });
+  for (const doVeiculo of [true, false]) for (const controla of [true, false]) it(`comprada para a OS, usada no app e com a NF depois: um custo e uma cobrança (${controla ? "controla" : "não controla"} estoque, veículo ${doVeiculo ? "ligado" : "desligado"})`, async () => {
+    const p = `peca-${controla}-${doVeiculo}`; await veiculo(doVeiculo); await prod(p, { controlaEstoque: controla });
     const o = await os("peca"); await itemOs(o.id, p, 2);
-    const c = await comprar(o.id, p, 2, 30), depoisDaCompra = await saldo(p);
+    const c = await comprar(o.id, p, 2, 30);
     // No estoque, conta quando é usada; fora dele, pela compra
     expect(await custo(o.id)).toBe(controla ? 0 : 60);
     await usar(o.a, p, 2);
-    expect([await custo(o.id), await cobrado(o.id), await saldo(p)]).toEqual([60, [[2, 120]], controla ? 0 : depoisDaCompra]);
+    expect([await custo(o.id), await cobrado(o.id), await saldo(p)]).toEqual([60, [[2, 120]], 0]);
     await vincularNota(c.id, p, 2, 30);
-    expect([await custo(o.id), await cobrado(o.id), await saldo(p)]).toEqual([60, [[2, 120]], controla ? 0 : depoisDaCompra]);
+    expect([await custo(o.id), await cobrado(o.id), await saldo(p)]).toEqual([60, [[2, 120]], 0]);
     expect(Number((await prisma.contaPagar.aggregate({ where: { status: { not: "CANCELADO" }, OR: [{ recebimentoCompra: { pedidoId: c.id } }, { notaCompra: { itens: { some: { codigoFornecedor: p } } } }] }, _sum: { valorTotal: true } }))._sum.valorTotal)).toBe(60);
+    // O escritório informa o consumo da mesma peça depois: o que o app já baixou não sai nem custa de novo
+    if (!doVeiculo && controla) {
+      esc(); const m = await prisma.osMaterial.findFirst({ where: { ordemServicoId: o.id, produtoId: p } });
+      await api("ordens/[id]/consumo", "POST", { id: o.id }, { materiais: [{ id: m.id, quantidade: 2 }] });
+      expect([await custo(o.id), await cobrado(o.id), await saldo(p)]).toEqual([60, [[2, 120]], 0]);
+    }
+  });
+
+  it("usada além do previsto, com o veículo desligado: o excedente é um item só, e estoque, custo e cobrança batem", async () => {
+    await veiculo(false); await prod("capacitor"); await comprar(null, "capacitor", 10, 25);
+    const o = await os("troca"); await itemOs(o.id, "capacitor", 1);
+    await usar(o.a, "capacitor", 3);
+    expect([await saldo("capacitor"), await custo(o.id)]).toEqual([7, 75]);
+    expect((await cobrado(o.id)).reduce(([q, v]: number[], [a, b]: number[]) => [q + a, v + b], [0, 0])).toEqual([3, 180]);
+    const u = await prisma.atividadeMaterial.findFirst({ where: { ordemServicoId: o.id } }), { corrigirMaterialEscritorio, estornarMaterialEscritorio } = await import("@/lib/execucao/materiais-campo");
+    expect((await corrigirMaterialEscritorio("e1", o.id, u.id, "uA", 2)).ok).toBe(true);
+    expect([await saldo("capacitor"), await custo(o.id), (await cobrado(o.id)).reduce((t: number, [, v]: number[]) => t + v, 0)]).toEqual([8, 50, 120]);
+    expect((await estornarMaterialEscritorio("e1", o.id, u.id, "uA")).ok).toBe(true);
+    // Sem o uso, fica só o que já estava previsto na OS
+    expect([await saldo("capacitor"), await custo(o.id), await cobrado(o.id)]).toEqual([10, 0, [[1, 60]]]);
   });
 
   it("fornecedor cadastrado sem CNPJ: a NF tardia ganha o cadastro dele e acha a compra já recebida", async () => {
@@ -95,7 +117,7 @@ describe.skipIf(!URL_PG)("Material da OS: a compra, o app, a NF tardia e o Servi
   });
 
   it("Serviço já feito: o material confirmado vira um item, uma baixa e um custo, e o reenvio não repete", async () => {
-    await prod("correia"); await comprar(null, "correia", 5, 20);
+    await veiculo(false); await prod("correia"); await comprar(null, "correia", 5, 20);
     const inicio = new Date(Date.now() - 26 * 3_600_000), fim = new Date(inicio.getTime() + 3_600_000);
     tec(); const r = await api("tecnico/ordens", "POST", {}, { clienteId: "c1", descricao: "Troca da correia", feitoEm: inicio.toISOString(), registroDepois: { chave: randomUUID(), terminoEm: fim.toISOString() } });
     expect(r.s).toBe(201);

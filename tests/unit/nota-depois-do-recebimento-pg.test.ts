@@ -64,6 +64,25 @@ describe.skipIf(!URL_PG)("A NF que chega depois do recebimento (PostgreSQL real)
     expect(await entrou("comp")).toEqual({ saldo: 2, pagar: 1000, daNota: 0 });
     expect(await recebidas(n)).toEqual([]);
   });
+  it("comprada em rolo: a NF em rolo que chega depois não dobra o metro nem a conta, e a cancelada mostra o que desfazer em metro", async () => {
+    const { aDesfazerDaNota } = await import("@/lib/compras/nota-cancelada-server");
+    await prod("cobre", { unidade: "m" }); esc();
+    const r = await api("pedidos-compra", "POST", {}, { fornecedorId: "f1", motivo: "x", itens: [{ produtoId: "cobre", descricao: "cobre", quantidade: 2, unidade: "rolo", valorEstimado: 100, fatorConversao: 15 }] }); expect(r.s).toBeLessThan(300);
+    await receber(r.j, 30, 100 / 15);
+    expect(await entrou("cobre")).toEqual({ saldo: 30, pagar: 200, daNota: 0 });
+    const n = await importar([{ cod: "cobre", desc: "TUBO COBRE", un: "RL", q: 2, v: 100 }]);
+    expect(await recebidas(n, "cobre")).toEqual([[r.j.numero, true, 200, ["cobre: 30 m"]]]);
+    expect((await vincular(n, r.j.id)).s).toBe(201);
+    expect(await entrou("cobre")).toEqual({ saldo: 30, pagar: 200, daNota: 0 });
+    // Ligada à compra: nada é da nota, e a tela leva à compra
+    expect(await aDesfazerDaNota("e1", n)).toEqual({ estoque: [], contas: [], compra: { id: r.j.id, numero: r.j.numero } });
+    // Lançada sozinha, com 1 rolo = 15 m: o estoque a desfazer é em metro, e a conta é a da nota
+    const s = await importar([{ cod: "cobre2", desc: "TUBO COBRE", un: "RL", q: 2, v: 100 }]), it = await prisma.notaCompraItem.findFirst({ where: { notaId: s } });
+    await N.lancarNota({ empresaId: "e1", usuarioId: "uA", notaId: s, escolhas: [{ itemId: it.id, produtoId: "cobre", fator: 15 }] } as any);
+    expect((await entrou("cobre")).saldo).toBe(60);
+    const d = await aDesfazerDaNota("e1", s);
+    expect([d.estoque.map((e) => [e.nome, e.quantidade, e.unidade]), d.contas.reduce((t, c) => t + c.valor, 0), d.compra]).toEqual([[["cobre", 30, "m"]], 200, null]);
+  });
   it("recebida em parte sem NF: avisa que falta o restante e só vincula depois dele", async () => {
     await prod("valv"); const p = await pedido("valv", 10, 50); await receber(p, 6, 50);
     const n = await importar([{ cod: "valv", desc: "VALVULA", un: "UN", q: 10, v: 50 }]);
