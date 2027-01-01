@@ -269,6 +269,19 @@ describe.skipIf(!URL_PG)("Contratos da equipe (PostgreSQL real)", () => {
     expect([await lista(), (await contarVisitasDaEquipeInativa("e1", AGORA)).visitasEquipeInativa]).toEqual([0, 0]);
   });
 
+  it("a visita de hoje que passou da hora vai com a equipe nova, e o atraso passa para quem assume em Equipe hoje", async () => {
+    await contrato("ct1", { equipePreventivaId: "eqNorte" });
+    const dia = AGORA.toISOString().slice(0, 10);
+    const deHoje = await os("ct1", dia, { ...NORTE, dataAgendada: new Date(AGORA.getTime() - 40 * 60_000) });
+    await os("ct1", "2026-11-05", NORTE);
+    const { dadosEquipe } = await import("@/lib/dashboard/visao-geral-server");
+    const atrasos = async () => Object.fromEntries((await dadosEquipe("e1", AGORA)).linhas.filter((l) => l.atraso).map((l) => [l.chave, l.atraso]));
+    expect(await atrasos()).toEqual({ tLia: "Não iniciada há 40 min" });
+    expect((await mover(["ct1"], "eqSul", { levarFuturas: true, levarAtrasadas: true })).json).toMatchObject({ os: 2, visitas: { atrasadas: 1, futuras: 1 } });
+    expect(await visita(deHoje)).toEqual(["tRita", "eqSul", "v2"]);
+    expect(await atrasos()).toEqual({ tRita: "Não iniciada há 40 min" });
+  });
+
   it("inativar o colaborador segue a mesma regra, e quem não edita OS passa só o contrato", async () => {
     await prisma.tecnico.create({ data: { id: "tVai", empresaId: "e1", nome: "Ivo Prado (fictício)", cpf: "tVai", telefone: "62900000000", competencias: { connect: [{ id: "toPrev" }] } } });
     await contrato("ct1", { tecnicoPreventivaId: "tVai" }); await contrato("ct2", { tecnicoPreventivaId: "tVai" });

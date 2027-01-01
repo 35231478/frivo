@@ -249,6 +249,29 @@ describe.skipIf(!URL_PG)("Frivo IA: remarcar e trocar o técnico (PostgreSQL rea
     await prisma.atividadeOs.deleteMany({ where: { id: { startsWith: "at-" } } });
   });
 
+  it("visita atrasada presa na equipe inativa: passada a outro ou remarcada pelo cartão, sai das Pendências", async () => {
+    const { contarVisitasDaEquipeInativa } = await import("@/lib/equipes/visitas-da-equipe-inativa");
+    const presas = async () => (await contarVisitasDaEquipeInativa("e1", AGORA)).visitasEquipeInativa;
+    await prisma.equipe.create({ data: { id: "eq-inativa", empresaId: "e1", nome: "Norte", status: "INATIVA", liderId: "t-bruno", membros: { connect: [{ id: "t-bruno" }] } } });
+    await prisma.atividadeOs.create({ data: { id: "pr-1", empresaId: "e1", ordemServicoId: "os-308", titulo: "Retorno", status: "AGENDADA", tecnicoId: "t-bruno", equipeId: "eq-inativa", dataAgendada: new Date("2026-12-14T09:20:00-03:00") } });
+    expect(await presas()).toBe(1);
+    const t = await cartao("preparar_troca_tecnico", { os: "308", visitaHora: "09:20", tecnico: "marcos dias" });
+    expect(t.avisos).toContain("A equipe Norte sai da visita.");
+    const r = await confirmar(t.token);
+    expect([r.status, await presas()]).toEqual([200, 0]);
+    expect(await prisma.atividadeOs.findUnique({ where: { id: "pr-1" }, select: { tecnicoId: true, equipeId: true } })).toEqual({ tecnicoId: "t-md", equipeId: null });
+    // A equipe inativa não recebe a visita de volta: o cartão não oferece um Desfazer que seria recusado
+    expect(r.json.feito).not.toHaveProperty("desfazer");
+    await prisma.atividadeOs.update({ where: { id: "pr-1" }, data: { tecnicoId: "t-bruno", equipeId: "eq-inativa", tecnicosEquipe: { deleteMany: {} } } });
+    expect(await presas()).toBe(1);
+    const d = await cartao("preparar_agendamento", { os: "308", visitaHora: "09:20", data: "2026-12-17", hora: "15:00" });
+    const q = await confirmar(d.token);
+    expect([q.status, await presas()]).toEqual([200, 0]);
+    expect((await confirmar(q.json.feito.desfazer.token)).status).toBe(200);
+    expect(await presas()).toBe(1);
+    await prisma.atividadeOs.delete({ where: { id: "pr-1" } }); await prisma.equipe.delete({ where: { id: "eq-inativa" } });
+  });
+
   it("quem só vê a OS não prepara; o perfil de técnico não vê o e-mail do cliente", async () => {
     const { ferramentasDisponiveis } = await import("@/lib/ia/ferramentas");
     const so = permissoesTotais(); (so as any).ordens = { ...(so as any).ordens, editar: false };

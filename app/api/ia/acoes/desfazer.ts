@@ -179,6 +179,8 @@ async function planejar(c: ConteudoProposta, antes: Antes, registro: string, ids
       if (!v || !agora || (v.semHorario && v.dataAgendada)) return null;
       const trocouGente = !mesmaGente(v, agora), gente = composicao(v);
       if (trocouGente && !gente) return null;
+      // A visita saiu de uma equipe inativa: a tela não a aceita de volta
+      if (trocouGente && await prisma.equipe.count({ where: { empresaId, status: "INATIVA", id: { in: [...gente!.equipeIds, ...(gente!.equipeId ? [gente!.equipeId] : [])] } } })) return null;
       const mudouDia = v.dataAgendada?.getTime() !== agora.dataAgendada?.getTime();
       const corpo = { ...(mudouDia && { dataAgendada: v.dataAgendada?.toISOString() ?? null }), ...(trocouGente && gente) };
       if (!Object.keys(corpo).length) return null;

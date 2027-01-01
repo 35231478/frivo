@@ -90,6 +90,40 @@ describe.skipIf(!URL_PG)("Material da OS: a compra, o app, a NF tardia e o Servi
     }
   });
 
+  it("peça do estoque, compra direta e a OS reaberta que termina como Não concluída: cada custo uma vez, na Margem e na obra", async () => {
+    await veiculo(false); await prod("ventilador"); await prod("solda", { controlaEstoque: false });
+    await prisma.tecnico.update({ where: { id: "t1" }, data: { salario: 4400 } });
+    await prisma.colaboradorFolha.create({ data: { empresaId: "e1", colaboradorId: "t1", regime: "PJ", horasMes: 220 } }); // 20,00 por hora
+    const o = await os("obra");
+    await prisma.projeto.create({ data: { id: "p1", empresaId: "e1", numero: "OBR-1", titulo: "Obra", clienteId: "c1" } });
+    await prisma.projetoOs.create({ data: { empresaId: "e1", projetoId: "p1", ordemServicoId: o.id, origem: "VINCULADA" } });
+    await comprar(o.id, "ventilador", 1, 100); await comprar(o.id, "solda", 1, 45); await usar(o.a, "ventilador", 1);
+    const contas = async () => {
+      const l = (await M.fontesDaMargem("e1", PERIODO)).lancamentos.filter((x) => x.os === o.id), de = (t: string) => l.filter((x) => x.tipo === t).reduce((s, x) => s + x.valor, 0);
+      const obra: any = (await (await import("@/lib/projetos/custo-real-server")).custoRealDasObras("e1", ["p1"], true)).get("p1");
+      return { material: de("material"), maoDeObra: de("maoDeObra"), obra: obra.total };
+    };
+    expect(await contas()).toEqual({ material: 145, maoDeObra: 0, obra: 145 });
+    const { congelarAoConcluir } = await import("@/lib/projetos/apontamentos-server"), { naoConcluirAtividade } = await import("@/lib/pausas/servidor");
+    const hora = (h: number) => new Date(Date.now() - 48 * 3_600_000 + h * 3_600_000), [as0, as3, as5, as6] = [0, 3, 5, 6].map(hora);
+    await prisma.ordemServico.update({ where: { id: o.id }, data: { status: "CONCLUIDA", dataConclusao: as3 } });
+    await prisma.atividadeOs.update({ where: { id: o.a }, data: { status: "CONCLUIDA", dataAgendada: as0, iniciadaEm: as0, concluidaEm: as3 } });
+    await congelarAoConcluir("e1", o.a, "uA");
+    expect(await contas()).toEqual({ material: 145, maoDeObra: 60, obra: 205 });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(as3); esc();
+      expect((await api("ordens/[id]/reabrir", "POST", { id: o.id }, { motivo: "Voltou a pingar" })).s).toBe(200);
+      await prisma.atividadePausa.updateMany({ where: { atividadeId: o.a, fim: null }, data: { fim: as5 } });
+      vi.setSystemTime(as6);
+      await prisma.atividadePausa.create({ data: { empresaId: "e1", atividadeId: o.a, motivo: "Falta de peça", impedimento: true, inicio: as6, clientId: "imp-soma" } });
+      const atividade = await prisma.atividadeOs.findUnique({ where: { id: o.a }, include: { ordemServico: true } });
+      expect((await naoConcluirAtividade({ empresaId: "e1", usuarioId: "uA", atividade } as never, { pausaClientId: "imp-soma" })).ok).toBe(true);
+    } finally { vi.useRealTimers(); }
+    // 3 h da primeira vez e 1 h da volta; a peça e a compra não contam de novo
+    expect(await contas()).toEqual({ material: 145, maoDeObra: 80, obra: 225 });
+  });
+
   it("usada além do previsto, com o veículo desligado: o excedente é um item só, e estoque, custo e cobrança batem", async () => {
     await veiculo(false); await prod("capacitor"); await comprar(null, "capacitor", 10, 25);
     const o = await os("troca"); await itemOs(o.id, "capacitor", 1);

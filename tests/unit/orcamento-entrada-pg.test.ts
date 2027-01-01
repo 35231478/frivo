@@ -133,6 +133,20 @@ describe.skipIf(!URL_PG)("entrada no orçamento (banco)", () => {
     expect((o.parcelasPlano as any[])[0].entrada).toEqual({ tipo: "PERCENTUAL", valor: 30 });
   });
 
+  it("o orçamento com entrada vale o total uma vez; virou proposta com valor combinado, a entrada sai e vale o combinado", async () => {
+    const { somaDasNegociacoes } = await import("@/lib/orcamentos/valor-da-negociacao-server"), { valorDaNegociacao } = await import("@/lib/orcamentos/valor-da-negociacao"), { planoQueOClienteLe } = await import("@/lib/orcamentos/venda");
+    const { PUT } = await import("@/app/api/orcamentos/[id]/route");
+    const a = await criar({ parcelasPlano: plano() }), b = await criar({ parcelasPlano: plano() });
+    const soma = async () => (await somaDasNegociacoes({ empresaId: "e1", id: { in: [a, b] } })).valor;
+    expect(await soma()).toBe(2000.02);
+    // O formulário da proposta manda o plano vazio (a cobrança é a do contrato)
+    const r = await PUT(req("/x", "PUT", corpo({ tipo: "PROPOSTA_CONTRATO", parcelasPlano: null, valorMensal: 650, frequenciaContrato: "MENSAL", duracaoMeses: 12 })), ctx(b));
+    expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);
+    const o = await prisma.orcamento.findUniqueOrThrow({ where: { id: b } });
+    expect([o.tipo, planoQueOClienteLe(o), valorDaNegociacao(o)]).toEqual(["PROPOSTA_CONTRATO", null, 650]);
+    expect(await soma()).toBe(1650.01);
+  });
+
   it("a entrada mudou com o link aberto: a página antiga não aprova, e a fatura mostra a entrada que o cliente leu", async () => {
     const { PUT } = await import("@/app/api/orcamentos/[id]/route"), { POST: enviar } = await import("@/app/api/orcamentos/[id]/enviar/route");
     const { POST: aprovarNoLink } = await import("@/app/api/publico/orcamentos/[token]/aprovar/route"), { versaoDoOrcamento } = await import("@/lib/publico/ja-respondido");

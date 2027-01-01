@@ -372,6 +372,18 @@ describe.skipIf(!URL_PG)("Lote 8: garantia e retorno (PostgreSQL real)", () => {
     // As duas na mesma OS nova: a peça diz de qual aparelho é
     expect(await pecas("ev2,ev1")).toEqual([expect.objectContaining({ osRotulo: "OS-700", equipamento: "Evaporadora ev1" })]);
 
+    // O cliente reclama pelo serviço da placa, já fora do prazo do serviço: a reclamação fica nele, e não na preventiva, a
+    // última do aparelho; a peça segue em garantia, pela mesma OS
+    sessao.portal = { user: { id: "ct1", name: "Contato Fictício", empresaId: "e1", clienteId: "c1", clienteNome: "Clínica", permissoes: { verOS: true, verEquipamentos: true, abrirChamados: true } } };
+    const reclamar = async (ordemServicoId?: string) => {
+      const r = await chamar("portal/reclamacoes", "POST", {}, { descricao: `Placa queimou ${ordemServicoId ?? ""}`, equipamentoId: "ev1", ...(ordemServicoId && { ordemServicoId }) });
+      expect(r.status, JSON.stringify(r.json)).toBe(201);
+      return prisma.pmocOcorrencia.findUnique({ where: { id: r.json.id }, select: { ordemServicoId: true, equipamentoId: true } });
+    };
+    expect(await reclamar("osVrf")).toEqual({ ordemServicoId: "osVrf", equipamentoId: "ev1" });
+    expect(await reclamar()).toEqual({ ordemServicoId: "osPrev", equipamentoId: "ev1" });
+    expect((await pecas("ev1")).map((p: any) => [p.osRotulo, p.situacao])).toEqual([["OS-700", "vigente"]]);
+
     // Trocada de novo na preventiva: vale a última troca
     await usou("osPrev", "ev1", "pPlaca");
     expect((await pecas("ev1")).map((p: any) => p.osRotulo)).toEqual(["OS-701"]);

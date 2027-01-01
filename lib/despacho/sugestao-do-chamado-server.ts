@@ -13,13 +13,13 @@ import { equipesDoContrato } from "@/lib/contratos/equipe-preventiva-server";
 import { motivoDeNaoIr, quemPode, type Candidato } from "./quem-pode";
 import { candidatosDoDia, localDe, minutosBR } from "./quem-pode-server";
 import { foraDoExpediente, trechosDePlantao, type TrechoDePlantao } from "./plantao";
-import { MAX_OPCOES, PRIORIDADES_DE_PLANTAO, cumprePrazo, motivoDoConcorrente, ordenarConcorrentes, type ConcorrenteDoChamado, type SugestaoDoChamado } from "./sugestao-do-chamado";
+import { MAX_OPCOES, chamaPlantao, cumprePrazo, motivoDoConcorrente, ordenarConcorrentes, type ConcorrenteDoChamado, type SugestaoDoChamado } from "./sugestao-do-chamado";
 
 const UM_ANO_MS = 365 * 86_400_000;
 
 export interface PedidoDeSugestao {
   empresaId: string;
-  os: { clienteId: string; unidadeId: string | null; prioridade: string; origem: string | null; chamadoAbertoEm: Date | null };
+  os: { clienteId: string; unidadeId: string | null; prioridade: string; urgenciaCliente?: string | null; origem: string | null; chamadoAbertoEm: Date | null };
   tipoOs: { id: string; nome: string } | null;
   contratoId: string | null;
   /** Quem pede pode ver o Mapa (Equipes › Gerenciar): a distância parte da última posição */
@@ -87,7 +87,7 @@ export async function sugestaoDoChamado(p: PedidoDeSugestao): Promise<SugestaoDo
   const textoDoPrazo = prazo.comparecerAte ?? prazo.resolverAte;
   const vazia: SugestaoDoChamado = { opcoes: [], prazo: textoDoPrazo && formatarDataHora(textoDoPrazo) };
   if (!deSempre.length) return vazia;
-  const executores = PRIORIDADES_DE_PLANTAO.includes(p.os.prioridade) ? [...(await dePlantao(p.empresaId, deSempre, jornada, hoje, agoraMin)), ...deSempre] : deSempre;
+  const executores = chamaPlantao(p.os) ? [...(await dePlantao(p.empresaId, deSempre, jornada, hoje, agoraMin)), ...deSempre] : deSempre;
 
   const primeiroDia = expedienteDoDia(jornada, hoje) ? hoje : proximoDiaUtil(hoje, jornada);
   const naFila: VisitaNaFila[] = executores.map((e) => ({

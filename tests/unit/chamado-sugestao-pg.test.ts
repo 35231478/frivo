@@ -165,6 +165,26 @@ describe.skipIf(!URL_PG)("Sugestão pronta na solicitação (PostgreSQL real)", 
       expect(resumo(await sugerir({ ...urgente, agora: em("13:30", "2027-01-09") }))[0]).toBe("Caio 11 08:00");
     });
 
+    it("o Urgente que o cliente marca no portal vira Alta e também chama o plantão; aceito, sai da conta de urgentes", async () => {
+      const { PRIORIDADE_DA_URGENCIA } = await import("@/lib/portal/chamado-urgencia"), { contarAlertasPrazos } = await import("@/lib/prazo-server");
+      const [{ GET }, { POST }] = await Promise.all([import("@/app/api/solicitacoes/[id]/aceite/route"), import("@/app/api/solicitacoes/[id]/aceitar/route")]);
+      await jornada("eli", faixa(["SEG", "TER", "QUA", "QUI", "SEX"], "08:00", "17:00"), faixa(["SAB"], "08:00", "14:00"));
+      const abrir = (id: string, x: object) => prisma.ordemServico.create({ data: { id, empresaId: "e1", numero: id, clienteId: "c1", unidadeId: "u1", criadoPorId: "uA", tipoOsId: "corr", origem: "PORTAL_CLIENTE", status: "AGUARDANDO_ATENDIMENTO", descricao: "Aparelho parado", chamadoAbertoEm: sabado, ...x } });
+      await abrir("urg", { prioridade: PRIORIDADE_DA_URGENCIA.URGENTE, urgenciaCliente: "URGENTE" }); await abrir("nor", { prioridade: "NORMAL", urgenciaCliente: "NORMAL" });
+      const conta = async () => { const c = await contarAlertasPrazos("e1"); return [c.chamadosPortal, c.chamadosUrgentes]; };
+      vi.useFakeTimers({ toFake: ["Date"], now: sabado });
+      try {
+        const ler = async (id: string) => (await GET(new NextRequest(`http://localhost/api/solicitacoes/${id}/aceite?sugestao=1`), { params: Promise.resolve({ id }) })).json();
+        expect(await conta()).toEqual([2, 1]);
+        expect((await ler("nor")).sugestao.opcoes[0].motivo).not.toContain("plantão");
+        const d = await ler("urg"), o = d.sugestao.opcoes[0];
+        expect([o.executor.nome, o.dia, o.hora, o.motivo]).toEqual(["Eli", "2027-01-09", "10:30", "De plantão, atende Corretiva"]);
+        const r = await POST(new NextRequest("http://localhost/x", { method: "POST", body: JSON.stringify({ dataHora: `${o.dia}T${o.hora}`, descricao: d.descricaoOriginal, prioridade: d.prioridade, unidadeId: "u1", contratoId: "ct", tipoOsId: "corr", tecnicoIds: o.tecnicoIds, responsavelId: o.tecnicoIds[0] }) }), { params: Promise.resolve({ id: "urg" }) });
+        expect(r.status).toBe(200);
+        expect(await conta()).toEqual([1, 0]);
+      } finally { vi.useRealTimers(); }
+    });
+
     it("a noite segue na madrugada do dia seguinte, até a empresa abrir; entrar uma hora antes não é plantão", async () => {
       await jornada("caio", faixa(["SEG", "TER", "QUA", "QUI", "SEX"], "22:00", "06:00"));
       await jornada("davi", faixa(["SEG", "TER", "QUA", "QUI", "SEX"], "07:00", "17:00"));

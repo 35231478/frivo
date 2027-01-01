@@ -15,7 +15,10 @@ import { formatarDistancia } from "@/lib/geo";
 import { minutosPorDistancia } from "@/lib/calendario/sugestao-horario";
 
 /** As prioridades que chamam o plantão fora do expediente */
-export const PRIORIDADES_DE_PLANTAO: readonly string[] = ["URGENTE", "CRITICO"];
+const PRIORIDADES_DE_PLANTAO: readonly string[] = ["URGENTE", "CRITICO"];
+/** O chamado chama o plantão? O "Urgente" que o cliente marca no portal vira prioridade Alta: também chama, se ninguém a mudou */
+export const chamaPlantao = (os: { prioridade: string; urgenciaCliente?: string | null }) =>
+  PRIORIDADES_DE_PLANTAO.includes(os.prioridade) || (os.prioridade === "ALTA" && os.urgenciaCliente === "URGENTE");
 
 /** A principal e até duas alternativas */
 export const MAX_OPCOES = 3;

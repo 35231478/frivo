@@ -59,7 +59,8 @@ precisa ser confirmado. A trava veio no #2514.
 
 - **D-74 não.** A Nova OS continua só avisando o choque de horário, porque encaixe é rotina. A trava é só do aceite da solicitação.
 - **D-75 sim.** Chamado urgente ou crítico com a empresa fechada sugere primeiro quem está de plantão. Sem ninguém de plantão, a
-  sugestão é a de antes: o primeiro horário do próximo dia de expediente.
+  sugestão é a de antes: o primeiro horário do próximo dia de expediente. O "Urgente" que o cliente marca no portal vira
+  prioridade Alta e também chama o plantão; a Alta escolhida pelo escritório, não.
 
 ## De onde vem o plantão
 

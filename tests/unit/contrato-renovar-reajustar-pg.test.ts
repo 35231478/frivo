@@ -184,6 +184,27 @@ describe.skipIf(!URL_PG)("386 — Renovar e reajustar com percentual avulso (Pos
     expect({ ano: h.anoReferencia, mes: h.mesReferencia }).toEqual(referencia(1));
   });
 
+  it("renovado com reajuste e com o plano terminando na vigência antiga: o aviso do plano aparece; renovado o plano, some, e o valor não muda", async () => {
+    const { planosDoContrato } = await import("@/lib/contratos/ficha-server"), { visitasParadas } = await import("@/lib/contratos/locais"), { renovarPmoc } = await import("@/lib/pmoc-renovacao-server");
+    const { permissoesTotais } = await import("@/lib/permissoes");
+    await prisma.unidade.upsert({ where: { id: "un1" }, update: {}, create: { id: "un1", empresaId: "e1", clienteId: "c1", nome: "Sede" } });
+    await criar("ct10", { dataInicio: mesesAtras(11), dataFim: fim(1), unidades: { create: [{ unidadeId: "un1" }] } });
+    await previsao("w0", "ct10", 0);
+    await prisma.pmoc.create({ data: { id: "pl1", empresaId: "e1", clienteId: "c1", unidadeId: "un1", nome: "Plano da sede", status: "PUBLICADO", contratoId: "ct10", dataInicio: mesesAtras(11), dataExpiracao: fim(1) } });
+    const aviso = async () => {
+      const c = await prisma.contrato.findUnique({ where: { id: "ct10" }, include: { unidades: true } });
+      const p = (await planosDoContrato({ permissoes: permissoesTotais(), role: "ADMIN", empresaId: "e1" }, { ...c, recorrencia: false, recorrenciasLocais: [] } as never))!;
+      return visitasParadas(p.planos.map((x: any) => ({ unidadeId: x.unidadeId, dataExpiracao: chave(x.dataExpiracao) })), { status: c.status, dataFim: chave(c.dataFim), locais: p.locaisIds }, chave(new Date()));
+    };
+    expect(await aviso()).toBeNull(); // o plano termina com o contrato
+    expect((await renovar("ct10", { fimNovo: chave(fim(13)), fimEsperado: chave(fim(1)), reajuste: PCT })).status).toBe(200);
+    const valores = async () => [await valorDe("ct10"), await conta("w0"), await prisma.contaReceber.count({ where: { contratoId: "ct10" } })];
+    expect([await aviso(), await valores()]).toEqual([{ locais: 1, desde: chave(fim(1)) }, [1100, 1000, 13]]);
+    expect(await renovarPmoc("pl1", { empresaId: "e1", usuarioId: "uA" }, { nome: "Plano da sede", dataInicio: chave(mesesAtras(-1)), dataExpiracao: chave(fim(13)) })).toBeTruthy();
+    expect([await aviso(), await valores()]).toEqual([null, [1100, 1000, 13]]);
+    await prisma.pmoc.deleteMany({});
+  });
+
   it("com menos de 12 meses de contrato, o percentual digitado vale do primeiro aniversário em diante", async () => {
     await criar("ct9", { dataInicio: mesesAtras(7), dataFim: null });
     await previsao("v4", "ct9", 4); await previsao("v5", "ct9", 5);

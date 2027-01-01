@@ -32,9 +32,9 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | BK | 24, de #2542 a #2545 e de #2547 a #2566 | `claude/pacote-bk`, sobre a master | `bcf074a24` | #2567, já na master |
 | BL | 24, de #2569 a #2592 | `claude/pacote-bl`, sobre a master com o #2568 | `9426f3563` | #2598, já na master |
 | BM | 31, de #2593 a #2597 e de #2599 a #2624 | `claude/pacote-bm`, sobre a master com o BL | `5f8df706c` | #2637, já na master |
-| BN | 14 até agora: #2625 a #2636, #2638 e #2646 | `claude/pacote-bn`, sobre a master com o BM | a ponta do ramo | ainda sem PR: a lista não fechou |
+| BN | 27, de #2625 a #2636 e de #2638 a #2652 | `claude/pacote-bn`, sobre a master com o BM | a ponta do ramo | em PR, à espera da CI e do merge |
 
-- **O que chegar agora:** a lista do BM está fechada. Ainda vêm para o BN: visita atrasada da equipe inativa, horas da Não concluída e Permissões.
+- **O que chegar agora:** a lista do BN está fechada. O que vier depois do #2652 vai para o BO.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -475,22 +475,39 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 ### BN
 
-- **PRs até agora:** #2625 a #2636, #2638 e #2646 (boleto da fatura da OS sem esperar a nota, decisão do Edione; a emissão no banco não muda). O #2628 contém o #2621, que já está no BM. Nenhum traz SQL.
+- **PRs:** #2625 a #2636 e #2638 a #2652. O #2628 contém o #2621, e o #2640 contém o #2595, os dois já no BM. Só o #2651 traz SQL.
+- **Decisões do Edione nos PRs:** boleto da fatura da OS sem esperar a nota (#2646), desconto de 10% no perfil Vendas da empresa nova (#2648), horas da Não concluída (#2651) e plantão (#2652, D-75).
+- **Inter:** nenhuma linha da emissão mudou. O #2646 só libera o pedido do boleto antes da nota.
 - **Conflitos, resolvidos como está escrito em cada PR:**
   - cartão da Frivo IA (#2636 com o BM): a caixa de avisar o cliente e a rota do botão;
-  - falhas da Frivo IA (#2638 com o BM): a entrada do orçamento e o aviso de atraso.
+  - falhas da Frivo IA (#2638 com o BM): a entrada do orçamento e o aviso de atraso;
+  - sino e Pendências (#2650 com o #2590): a visita da equipe inativa e os descontos a aprovar. São 57 avisos;
+  - margem (#2651 com o #2599): as horas da Não concluída e a compra direta para a OS.
 - **Consertado no pacote:**
   - dinheiro e tempo falados ("gastei 45 reais", "gastei 45 no posto", "gastei duas horas") nunca viram material, nem quando a resposta vem da IA. A peça dita na mesma frase continua valendo, sem o preço no nome;
-  - a tela da compra não pede conversão quando a unidade é a mesma com outro nome: pç e un, metro e m. A conversão já cadastrada, como 1 pç = 10 un, continua valendo. "lt" é lata, e não litro.
+  - a tela da compra não pede conversão quando a unidade é a mesma com outro nome: pç e un, metro e m. A conversão já cadastrada, como 1 pç = 10 un, continua valendo. "lt" é lata, e não litro;
+  - o "Urgente" que o cliente marca no portal vira prioridade Alta: contava como urgente no Início (#2620) e não chamava o plantão (#2652). Agora chama. A Alta escolhida pelo escritório segue sem chamar;
+  - o cartão que tira a visita de uma equipe inativa (#2636 e #2650) não oferece mais um Desfazer que seria recusado;
+  - a trava do mês fechado ganhou o boleto sem nota (#2646) na lista dos que não mudam a foto do mês, com o motivo.
 - **Cruzamentos com teste:**
   - comprada em rolo e usada no app em metro: o histórico do equipamento e a garantia dizem a peça uma vez, e o estorno a tira dos dois (#2604, #2606, #2617, #2630 e #2631);
   - troca com a etiqueta QR e visita marcada: a etiqueta abre o novo, o antigo não anuncia a visita e a OS avisa que ele está inativo (#2633 e #2634);
-  - visita atrasada remarcada ou passada a outro técnico pela conversa: o atraso sai do Início e de Equipe hoje, e o Desfazer o devolve (#2621, #2628 e #2636).
+  - visita atrasada remarcada ou passada a outro técnico pela conversa: o atraso sai do Início e de Equipe hoje, e o Desfazer o devolve (#2621, #2628 e #2636);
+  - peça do estoque, compra direta e horas da OS reaberta que termina como Não concluída: cada custo uma vez, na margem e na obra (#2599, #2606 e #2651);
+  - visita de hoje que passou da hora troca de equipe: o atraso passa para quem assume em Equipe hoje. A visita presa na equipe inativa sai das Pendências pelo cartão da conversa (#2628, #2636 e #2650);
+  - chamado urgente do portal com a empresa fechada: conta no sino, sugere o plantão e sai da conta ao ser aceito (#2620 e #2652);
+  - contrato renovado com reajuste e com o plano terminando antes: o aviso aparece, some com o plano renovado, e os valores não mudam (#2644 e #2649);
+  - orçamento com entrada vale o total uma vez; virou proposta, a entrada sai e vale o valor combinado (#2611 e #2645);
+  - orçamento aberto pelo portal: a página antiga não aprova, e o nome do contato continua na versão nova (#2595 e #2640);
+  - reclamação pelo serviço da peça trocada: fica naquela OS, e não na preventiva feita depois. A peça segue em garantia (#2630 e #2641).
 - **Para decidir à parte:** no Inter, boleto pago a menor quita a conta com desconto. É a regra de sempre, anotada no #2629, e não mudou.
+- **Esperam o Edione:**
+  - D-76 (#2651): a visita nunca reaberta que termina como Não concluída conta as horas? Hoje fica com zero. A recomendação é contar;
+  - D-77 (#2652): cadastro de plantão com revezamento. Hoje vale a jornada da semana.
 
 ## Arquivos de SQL
 
-Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB, o BC e o BH não têm SQL. Os do BI ao BM já estão em produção.
+Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB, o BC e o BH não têm SQL. Os do BI ao BN já estão em produção.
 
 | Pacote | Arquivo em `prisma/sql/` |
 |---|---|
@@ -529,6 +546,7 @@ Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, 
 | BK | `2027-07-26_relatorio_modelos.sql`, já aplicado em produção |
 | BM | `2027-07-27_compra_item_medida.sql`, já aplicado em produção |
 | BM | `2027-07-28_whatsapp_comandos_dados.sql`, já aplicado em produção |
+| BN | `2027-07-28_horas_nao_concluidas.sql`, já aplicado em produção |
 
 ## Decisões de 24/12
 
@@ -538,7 +556,7 @@ Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, 
 
 ## Como retomar
 
-1. **BN:** juntar os PRs que faltam, repetir tipos e testes ligados e abrir o PR só com a lista fechada.
+1. **BN:** esperar a CI e o merge. O BO começa depois, com o que chegar após o #2652.
 2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
 3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
