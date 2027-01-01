@@ -40,7 +40,7 @@ import { conferirCatalogoDoCliente } from "@/lib/precos/catalogo-cliente-server"
 import { configDoEnvio, destinatariosDoRelatorio } from "@/lib/relatorio-envio/server";
 import { citados } from "@/lib/ia/achar-conta-server";
 import { quemVe } from "@/lib/ia/achar-orcamento-server";
-import { acharOs, executores, linhaDaOs, nomesDe, quandoVisita, registroDaOs, semOs, type OsAchada } from "@/lib/ia/achar-visita-server";
+import { acharOs, executores, linhaDaOs, nomesDe, numeroDito, quandoVisita, registroDaOs, semOs, type OsAchada } from "@/lib/ia/achar-visita-server";
 import { diaBR, escopoOs, podeCtx, t, type ContextoIA } from "@/lib/ia/base";
 import { acertarMarcas, PASSOS_FECHAR, TITULO_PASSO, type DadosDaCobranca, type FormularioFechar, type PassoDoFechamento, type PassoFechar } from "@/lib/ia/fechar-os";
 import type { EntradaFechar } from "@/lib/ia/fechar-os-entrada";
@@ -110,9 +110,6 @@ const rotuloOpcao = (o: Opcao) => {
   const quem = v ? [v.tecnico, ...v.tecnicosEquipe.map((x) => x.tecnico)].find(Boolean)?.nome : null;
   return [o.numero, t(v?.tipoOs?.nome || v?.titulo || o.descricao, 50), v ? quandoVisita(v) : null, quem].filter(Boolean).join(", ");
 };
-
-/** "os205", "OS nº 205" → "205", que a busca acha nos dois formatos de número */
-const numeroDito = (s: string) => /^o\.?\s?s\.?\s*(?:n(?:[º°o.]|[uú]mero)?\s*)?(\d{1,9})$/i.exec(s.trim())?.[1] ?? s;
 
 async function acharOsDoFechamento(i: EntradaFechar, ctx: ContextoIA): Promise<{ os: OsAchada } | Pendencia> {
   if (i.os) {

@@ -23,6 +23,8 @@ const TIPOS = [
 ] as const;
 export type TipoAcaoTela = (typeof TIPOS)[number];
 
+export interface CaixaDoCartao { rotulo: string; detalhe?: string; motivo?: string }
+
 export interface PropostaIA {
   tipo: TipoAcaoTela;
   /** "Nova OS", "Agendar visita", "Nova cobrança" */
@@ -45,6 +47,8 @@ export interface PropostaIA {
   fechamento?: FormularioFechar;
   /** Novo orçamento: os itens com o preço e de onde ele veio, o prazo, a garantia e o texto */
   orcar?: FormularioOrcar;
+  /** Uma escolha a mais, desmarcada: avisar o cliente. `detalhe` = quem recebe; `motivo` = por que não dá para marcar */
+  caixa?: CaixaDoCartao;
   /** O selo do servidor: só com ele o Confirmar grava */
   token: string;
 }
@@ -91,6 +95,13 @@ const MAX_PROPOSTAS = 2;
 const textos = (v: unknown, max: number) =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x.trim()).slice(0, max).map((x) => x.slice(0, 300)) : null;
 
+function caixaValida(v: unknown): CaixaDoCartao | null {
+  const x = v as Record<string, unknown> | null;
+  const texto = (y: unknown) => (typeof y === "string" && y.trim() ? y.slice(0, 300) : undefined);
+  const rotulo = texto(x?.rotulo), detalhe = texto(x?.detalhe), motivo = texto(x?.motivo);
+  return rotulo && (detalhe || motivo) ? { rotulo, ...(motivo ? { motivo } : { detalhe }) } : null;
+}
+
 export function propostaValida(v: unknown): PropostaIA | null {
   if (!v || typeof v !== "object") return null;
   const p = v as Record<string, unknown>;
@@ -104,9 +115,10 @@ export function propostaValida(v: unknown): PropostaIA | null {
   const fechamento = p.tipo === "fechar_os" ? fechamentoValido(p.fechamento) : null;
   if (p.tipo === "fechar_os" && !fechamento) return null; // sem os passos não há o que conferir
   const aprendidos = textos(p.aprendidos, 6);
+  const caixa = caixaValida(p.caixa);
   const orcar = p.tipo === "novo_orcamento" ? orcarValido(p.orcar) : null;
   const comprovante = p.comprovante === "opcional" || p.comprovante === "obrigatorio" ? p.comprovante : null;
-  return { tipo: p.tipo as TipoAcaoTela, titulo: p.titulo.slice(0, 80), linhas, avisos, token: p.token, ...(formulario && { formulario }), ...(fechamento && { fechamento }), ...(orcar && { orcar }), ...(aprendidos?.length && { aprendidos }), ...(registros.length && { registros }), ...(comprovante && { comprovante }), ...(comprovante && (p.arquivo === "documento" || p.arquivo === "ofx") && { arquivo: p.arquivo }) };
+  return { tipo: p.tipo as TipoAcaoTela, titulo: p.titulo.slice(0, 80), linhas, avisos, token: p.token, ...(formulario && { formulario }), ...(fechamento && { fechamento }), ...(orcar && { orcar }), ...(caixa && { caixa }), ...(aprendidos?.length && { aprendidos }), ...(registros.length && { registros }), ...(comprovante && { comprovante }), ...(comprovante && (p.arquivo === "documento" || p.arquivo === "ofx") && { arquivo: p.arquivo }) };
 }
 
 /** As propostas dos resultados das ferramentas (a última de cada tipo; no máximo 2 por resposta). Aceita a proposta no
@@ -128,7 +140,7 @@ export function propostasDosResultados(resultados: unknown[]): PropostaIA[] {
 
 const tirarSelo = (proposta: unknown) => {
   if (!proposta || typeof proposta !== "object") return proposta;
-  const { token: _token, formulario: _formulario, fechamento: _fechamento, orcar: _orcar, ...semToken } = proposta as Record<string, unknown>;
+  const { token: _token, formulario: _formulario, fechamento: _fechamento, orcar: _orcar, caixa: _caixa, ...semToken } = proposta as Record<string, unknown>;
   return { ...semToken, situacao: "aguardando confirmação na tela" };
 };
 

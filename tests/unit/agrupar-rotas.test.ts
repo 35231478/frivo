@@ -232,7 +232,7 @@ describe("no disco (numa cópia de app/api)", () => {
     expect(r.grupos).toBe(grupos.length);
     const depois = listar(copia);
     expect(depois.filter((a) => /\/route\.ts$/.test(a) && a.includes("[") && !a.includes("[...rota]")).length).toBe(r.soltas);
-    const acoes = readFileSync(path.join(copia, "app/api/ia/acoes/route.ts"), "utf8");
+    const acoes = ["route.ts", "mudar-visita.ts"].map((a) => readFileSync(path.join(copia, "app/api/ia/acoes", a), "utf8")).join("\n");
     // nenhuma importação aponta para arquivo que não existe mais
     for (const [, alvo] of acoes.matchAll(/from "@\/(app\/api\/[^"]+)"/g)) expect(existsSync(path.join(copia, `${alvo}.ts`)), alvo).toBe(true);
     expect(acoes).toContain(`"@/app/api/ordens/[id]/atividades/[atividadeId]/rota"`);

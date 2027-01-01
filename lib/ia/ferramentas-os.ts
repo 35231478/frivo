@@ -10,12 +10,12 @@
  */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
-import { diaBR, ehTecnico, nomeCli, t, textoCurto, type ContextoIA, type Ferramenta } from "@/lib/ia/base";
-import { citados, type Pendencia } from "@/lib/ia/achar-conta-server";
+import { diaBR, ehTecnico, t, textoCurto, type ContextoIA, type Ferramenta } from "@/lib/ia/base";
+import type { Pendencia } from "@/lib/ia/achar-conta-server";
 import { acharOs, escolherVisita, executores, linhaDaOs, nomesDe, quandoVisita, registroDaOs, semOs, type OsAchada } from "@/lib/ia/achar-visita-server";
 import { acharTecnico, agendaDoDia, instanteDe, nivelBloqueia, passou, quando, selar, type ResultadoAcao } from "@/lib/ia/ferramentas-acoes";
-import { ErroTecnicos, resolverTecnicos, type DefinicaoTecnicos, type VinculosAtuais } from "@/lib/atividade-tecnicos";
+import { DESCRICAO_TROCA, entradaTroca, SCHEMA_TROCA } from "@/lib/ia/mudar-visita-entrada";
+import { prepararMudanca, recusaDosTecnicos } from "@/lib/ia/mudar-visita-server";
 import { estagioAutomatico } from "@/lib/os/status";
 import { travaDasLinhasDaOs } from "@/lib/os/trava-edicao-server";
 import { prazoEfetivo } from "@/lib/os/prazo-execucao";
@@ -39,67 +39,6 @@ async function osAberta(numero: string, ctx: ContextoIA, concluida: string): Pro
   if (os.status === "CANCELADA") return { erro: `A ${os.numero} está cancelada.` };
   if (os.status === "CONCLUIDA") return { erro: `A ${os.numero} está concluída. ${concluida}` };
   return { os };
-}
-
-/** A regra da tela para quem executa (ativo, com competência no tipo da OS): o que a rota recusaria não vira cartão */
-async function recusaDosTecnicos(ctx: ContextoIA, def: DefinicaoTecnicos, tipoOsId: string | null, vinculosAtuais?: VinculosAtuais): Promise<string | null> {
-  try {
-    await resolverTecnicos(ctx.empresaId, def, tipoOsId, { exigir: true, vinculosAtuais });
-    return null;
-  } catch (e) {
-    if (e instanceof ErroTecnicos) return e.message;
-    throw e;
-  }
-}
-
-/* ───────── trocar quem vai ───────── */
-
-const entradaTroca = z.object({ os: textoCurto(30), tecnico: textoCurto(120), sai: textoCurto(120).optional(), dia: dia.optional() }).strict();
-
-async function prepararTroca(i: z.infer<typeof entradaTroca>, ctx: ContextoIA): Promise<Resultado> {
-  const r = await osAberta(i.os, ctx, "Reabra pela tela da OS para alterar a visita.");
-  if ("erro" in r) return r;
-  const { os } = r;
-  const v = escolherVisita(os, { dia: i.dia, tecnico: i.sai });
-  if (!("visita" in v)) return v;
-  const { visita } = v;
-  const tc = await acharTecnico(i.tecnico, ctx);
-  if (!("tecnico" in tc)) return tc as Pendencia;
-  const novo = tc.tecnico!;
-  const atuais = executores(visita);
-  if (atuais.some((x) => x.id === novo.id)) return { erro: `${novo.nome} já está na visita de ${quandoVisita(visita)}.` };
-
-  let sai = atuais.length === 1 ? atuais[0] : null;
-  if (atuais.length > 1) {
-    const ditos = i.sai ? citados(i.sai, atuais, (x) => [x.nome]) : [];
-    if (ditos.length !== 1) return { faltando: `quem sai da visita (${atuais.map((x) => x.nome).join(" ou ")})` };
-    sai = ditos[0];
-  }
-  const equipes = [visita.equipe, ...visita.equipes.map((x) => x.equipe)].filter((x, n, l): x is { id: string; nome: string } => !!x && l.findIndex((y) => y?.id === x.id) === n);
-  const ficam = atuais.filter((x) => x.id !== sai?.id);
-  // Uma pessoa só: a composição vira o novo. Mais de uma: os outros e as equipes continuam
-  const def: DefinicaoTecnicos = ficam.length
-    ? {
-      tecnicoIds: atuais.map((x) => (x.id === sai!.id ? novo.id : x.id)), responsavelId: visita.tecnico && visita.tecnico.id !== sai!.id ? visita.tecnico.id : novo.id,
-      equipeId: visita.equipeId, equipeIds: equipes.map((x) => x.id),
-    }
-    : { tecnicoIds: [novo.id], responsavelId: novo.id };
-  const recusa = await recusaDosTecnicos(ctx, def, visita.tipoOsId, { tecnicoIds: atuais.map((x) => x.id), equipeId: visita.equipeId, equipeIds: equipes.map((x) => x.id) });
-  if (recusa) return { erro: recusa };
-
-  const avisos = visita.dataAgendada ? await agendaDoDia(novo, visita.dataAgendada, ctx, visita.id) : [];
-  if (!ficam.length && equipes.length) avisos.push(`A equipe ${equipes.map((x) => x.nome).join(", ")} sai da visita.`);
-  if (visita.veiculo) avisos.push(`O veículo da visita continua o ${visita.veiculo.placa}.`);
-  return selar(ctx, "trocar_tecnico", {
-    ordemServicoId: os.id, atividadeId: visita.id, nome: novo.nome,
-    corpo: ficam.length ? def : { tecnicoId: novo.id },
-  }, "Trocar técnico da visita", [
-    linhaDaOs(os),
-    `Visita: ${t(visita.titulo, 80)}, ${quandoVisita(visita)}`,
-    ...(ficam.length
-      ? [`Entra: ${novo.nome}`, `Sai: ${sai!.nome}`, `Continua: ${ficam.map((x) => x.nome).join(", ")}`]
-      : [`Quem executa: ${novo.nome} (antes: ${sai?.nome ?? "sem técnico"})`]),
-  ], avisos, registroDaOs(os));
 }
 
 /* ───────── mais uma visita ───────── */
@@ -228,13 +167,11 @@ const objeto = (properties: Record<string, unknown>, required: string[]) => ({ t
 export const FERRAMENTAS_OS: Ferramenta[] = [
   {
     nome: "preparar_troca_tecnico",
-    descricao: `Prepara a troca de quem vai numa visita marcada, sem mudar o dia ("quem vai é o Bruno"). ${PROPOSTA}`,
+    descricao: DESCRICAO_TROCA,
     entrada: entradaTroca,
-    schema: objeto({
-      os: OS, tecnico: { type: "string", description: "Quem passa a ir" }, sai: { type: "string", description: "Quem sai, se a pessoa disse" }, dia: DIA_DA_VISITA,
-    }, ["os", "tecnico"]),
+    schema: SCHEMA_TROCA,
     exige: [["ordens", "editar"]],
-    executar: async (i, ctx) => (await nivelBloqueia(ctx, "trocar_tecnico")) ?? prepararTroca(i, ctx),
+    executar: async (i, ctx) => (await nivelBloqueia(ctx, "trocar_tecnico")) ?? (ehTecnico(ctx) ? { erro: SO_PELO_APP } : prepararMudanca({ ...i, visita: i.visita ?? i.dia }, ctx)),
   },
   {
     nome: "preparar_visita",

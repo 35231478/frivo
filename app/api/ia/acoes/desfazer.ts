@@ -162,7 +162,7 @@ function grupos<T extends { id: string }>(l: T[], chave: (x: T) => string | null
   return [...m];
 }
 
-async function planejar(c: ConteudoProposta, antes: Antes, registro: string, ids: string[], ctx: ContextoIA): Promise<Plano> {
+async function planejar(c: ConteudoProposta, antes: Antes, registro: string, ids: string[], ctx: ContextoIA, avisado = false): Promise<Plano> {
   const d = c.dados as Record<string, any>;
   const { empresaId } = ctx;
   const lado = ladoDe(c.tipo);
@@ -184,7 +184,7 @@ async function planejar(c: ConteudoProposta, antes: Antes, registro: string, ids
       if (!Object.keys(corpo).length) return null;
       const quem = trocouGente && `com ${v.tecnico?.nome ?? "a equipe de antes"}`, dia = mudouDia && (v.dataAgendada ? `para ${quandoVisita(v)}` : "a ficar sem data");
       const como = [dia, quem].filter(Boolean).join(", ");
-      return { passos: [{ op: "visita", osId: String(d.ordemServicoId), id: v.id, corpo }], texto: `A visita da ${v.ordemServico.numero} volta ${como}.`, feito: `A visita da ${v.ordemServico.numero} voltou ${como}.` };
+      return { passos: [{ op: "visita", osId: String(d.ordemServicoId), id: v.id, corpo }], texto: `A visita da ${v.ordemServico.numero} volta ${como}.${avisado ? " O e-mail enviado ao cliente não volta." : ""}`, feito: `A visita da ${v.ordemServico.numero} voltou ${como}.` };
     }
     case "cancelar_visita": {
       const v = antes.visita, agora = await visitaDe(String(d.atividadeId), empresaId);
@@ -272,9 +272,9 @@ async function planejar(c: ConteudoProposta, antes: Antes, registro: string, ids
 }
 
 /** A volta da ação que acabou de ser gravada (null: não tem, ou o perfil não pode fazê-la na tela) */
-export async function montarVolta(c: ConteudoProposta, antes: Antes, r: { registro: string; ids?: string[]; href?: string }, ctx: ContextoIA): Promise<{ volta: Volta; texto: string } | null> {
+export async function montarVolta(c: ConteudoProposta, antes: Antes, r: { registro: string; ids?: string[]; href?: string; avisado?: boolean }, ctx: ContextoIA): Promise<{ volta: Volta; texto: string } | null> {
   if (SEM_DESFAZER[c.tipo]) return null;
-  const p = await planejar(c, antes, r.registro, r.ids ?? [r.registro], ctx);
+  const p = await planejar(c, antes, r.registro, r.ids ?? [r.registro], ctx, r.avisado);
   if (!p || (p.precisa && !pode(ctx.permissoes, p.precisa[0], p.precisa[1], ctx.role))) return null;
   if (c.tipo === "despesa_os" && ehTecnico(ctx)) return null;
   return { volta: { passos: p.passos, marca: await marcar(p.passos, ctx.empresaId), feito: p.feito, ...(r.href && { href: r.href }) }, texto: p.texto };
