@@ -67,7 +67,7 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
       pmocExecucoes: { select: { equipamentoId: true } },
       tipoProblema: { select: { nome: true } },
       unidade: { select: { nome: true } },
-      equipamento: { select: { id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, localizacao: true, tipoEquipamento: { select: { nome: true } } } },
+      equipamento: { select: { id: true, ativo: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, localizacao: true, tipoEquipamento: { select: { nome: true } } } },
       relatorios: { where: { escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, take: 1, select: { tokenPublico: true } },
       aceite: { select: { token: true, situacao: true, nome: true, confirmadoEm: true, ressalva: true, avaliacao: true } },
     },
@@ -265,7 +265,8 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
             {os.tipoProblema && servico !== os.tipoProblema.nome && <div><dt className="text-xs text-ink-muted">Tipo do problema</dt><dd className="text-ink mt-0.5" data-tipo-problema-chamado>{os.tipoProblema.nome}</dd></div>}
             {os.equipamento && (
               <div><dt className="text-xs text-ink-muted">Equipamento</dt><dd className="mt-0.5" data-chamado-equipamento>
-                {verEquipamentos
+                {/* O inativo não tem página no portal */}
+                {verEquipamentos && os.equipamento.ativo
                   ? <Link href={`/portal/equipamentos/${os.equipamento.id}`} className="text-acento hover:underline">{nomeNoPortal(os.equipamento)}</Link>
                   : <span className="text-ink">{nomeNoPortal(os.equipamento)}</span>}
               </dd></div>
