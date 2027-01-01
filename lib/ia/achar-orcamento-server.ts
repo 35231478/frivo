@@ -2,6 +2,7 @@
  * Frivo IA: achar o orçamento de que a pessoa fala, pelo número ("ORC-201", "201") ou pelo cliente ("o do Bom Preço").
  * Sempre na empresa da sessão e no escopo "Ver só os próprios". Entre vários do cliente, a pessoa escolhe.
  */
+import { valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
 import type { StatusOrcamento } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { comEscopo, filtroOrcamentos } from "@/lib/escopo/proprios";
@@ -11,7 +12,7 @@ import { acharClientesIA } from "@/lib/ia/nomes-server";
 import { diaBR, lista, nomeCli, t, type ContextoIA, type ItemListaIA } from "@/lib/ia/base";
 
 const SELECT = {
-  id: true, codigo: true, nome: true, tipo: true, status: true, validadeEm: true, visualizadoEm: true, enviadoEm: true, totalGeral: true, clienteId: true,
+  id: true, codigo: true, nome: true, tipo: true, status: true, validadeEm: true, visualizadoEm: true, enviadoEm: true, totalGeral: true, valorMensal: true, clienteId: true,
   cliente: { select: { nome: true, nomeFantasia: true } },
 } as const;
 
@@ -28,7 +29,7 @@ export const registroDoOrcamento = (o: Pick<OrcamentoAchado, "id" | "codigo">) =
 export const itemDoOrcamento = (o: OrcamentoAchado, agora: Date): ItemListaIA => ({
   rotulo: `${o.codigo} · ${nomeCli(o.cliente) ?? "Cliente"}`,
   detalhe: [t(o.nome, 80), LABELS_ETAPA[etapaCiclo(o, agora)], o.enviadoEm ? `enviado em ${diaBR(o.enviadoEm)}` : null, o.validadeEm ? `válido até ${diaBR(o.validadeEm)}` : null].filter(Boolean).join(" · "),
-  href: `/orcamentos/${o.id}`, valor: Number(o.totalGeral),
+  href: `/orcamentos/${o.id}`, valor: valorDaNegociacao(o),
 });
 
 /** `status`: os que servem para o que a pessoa pediu, quando ela só diz o cliente */

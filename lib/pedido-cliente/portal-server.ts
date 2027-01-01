@@ -5,6 +5,7 @@
  *  - os pedidos em conferência (o sino e a etiqueta do escritório).
  * Isolamento: tudo filtra pela empresa E pelo cliente da sessão do portal; um id de outro cliente é recusado.
  */
+import { valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
 import type { QuemVe } from "@/lib/escopo/proprios";
 import { pedidoVisivel } from "@/lib/escopo/proprios-server";
 import { inicioDaJanela } from "@/lib/portal/reenvio-server";
@@ -136,7 +137,7 @@ export async function pendentesDoCliente(empresaId: string, clienteId: string, a
     prisma.orcamento.findMany({
       where: { empresaId, clienteId, ...whereOrcamentoAguardando() },
       select: {
-        id: true, codigo: true, assinadoEm: true, atualizadoEm: true, totalGeral: true, tokenPublico: true,
+        id: true, codigo: true, assinadoEm: true, atualizadoEm: true, tipo: true, totalGeral: true, valorMensal: true, tokenPublico: true,
         cliente: { select: { exigePcAntesNf: true, exigePedidoExecutar: true } }, unidade: { select: { nome: true, exigePedido: true } },
         osGerada: { select: { id: true } },
       },
@@ -162,7 +163,7 @@ export async function pendentesDoCliente(empresaId: string, clienteId: string, a
     ...orcsSoltos.map((o) => {
       const aprovado = o.assinadoEm ?? o.atualizadoEm;
       return {
-        tipo: "orcamento" as const, id: o.id, numero: o.codigo, concluidoEm: aprovado, valor: num(o.totalGeral),
+        tipo: "orcamento" as const, id: o.id, numero: o.codigo, concluidoEm: aprovado, valor: valorDaNegociacao(o),
         diasEsperando: diasEsperando(aprovado, agora), unidade: o.unidade?.nome ?? null,
         documento: `/orcamento/${o.tokenPublico}`,
         emConferencia: conf.orc.get(o.id) ?? null, ultimoLembrete: lembretes.orc.get(o.id) ?? null,

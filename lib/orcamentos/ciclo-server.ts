@@ -2,6 +2,7 @@
  * Ciclo do orçamento — servidor: linha do tempo (eventos), visualização pelo link público e o
  * aviso ao responsável quando o cliente responde. A empresa vem sempre do orçamento/sessão.
  */
+import { valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { montarEmailHtml } from "@/lib/email-templates";
@@ -104,7 +105,7 @@ export async function avisarResponsavel(orcamentoId: string, resposta: "APROVADO
     const o = await prisma.orcamento.findUnique({
       where: { id: orcamentoId },
       select: {
-        id: true, empresaId: true, codigo: true, nome: true, totalGeral: true, assinadoPor: true, recusadoPor: true, recusaMotivo: true,
+        id: true, empresaId: true, codigo: true, nome: true, tipo: true, totalGeral: true, valorMensal: true, assinadoPor: true, recusadoPor: true, recusaMotivo: true,
         criadoPor: { select: { id: true, email: true, nome: true, ativo: true, role: true, perfilAcesso: { select: { ativo: true, tipo: true, permissoes: true } } } },
         cliente: { select: { nome: true, nomeFantasia: true } },
         empresa: { select: SELECT_EMPRESA_EMAIL },
@@ -125,7 +126,7 @@ export async function avisarResponsavel(orcamentoId: string, resposta: "APROVADO
     }
     const quem = aprovou ? o.assinadoPor : o.recusadoPor;
     const corpo = aprovou
-      ? `<p>Olá, <strong>${esc(o.criadoPor.nome)}</strong>.</p><p><strong>${esc(cliente)}</strong> aprovou o orçamento <strong>Nº ${esc(numero)}</strong> (${esc(o.nome)}) no valor de <strong>${formatarMoeda(Number(o.totalGeral))}</strong>${quem ? `, por ${esc(quem)}` : ""}, em ${formatarData(new Date(), "dd/MM/yyyy 'às' HH:mm")}.</p>`
+      ? `<p>Olá, <strong>${esc(o.criadoPor.nome)}</strong>.</p><p><strong>${esc(cliente)}</strong> aprovou o orçamento <strong>Nº ${esc(numero)}</strong> (${esc(o.nome)}) no valor de <strong>${formatarMoeda(valorDaNegociacao(o))}</strong>${quem ? `, por ${esc(quem)}` : ""}, em ${formatarData(new Date(), "dd/MM/yyyy 'às' HH:mm")}.</p>`
       : `<p>Olá, <strong>${esc(o.criadoPor.nome)}</strong>.</p><p><strong>${esc(cliente)}</strong> recusou o orçamento <strong>Nº ${esc(numero)}</strong> (${esc(o.nome)})${quem ? `, por ${esc(quem)}` : ""}.</p>${o.recusaMotivo ? `<p>Motivo: “${esc(o.recusaMotivo)}”</p>` : ""}`;
     const html = montarEmailHtml({ empresa, corpoHtml: corpo, ...botao });
     return await enviarEmailAoUsuario(o.empresaId, { id: o.criadoPor.id, email: o.criadoPor.email }, "ORCAMENTO_RESPOSTA", `Orçamento Nº ${numero} ${aprovou ? "aprovado" : "recusado"} · ${cliente}`, html);
