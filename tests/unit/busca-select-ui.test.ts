@@ -68,6 +68,31 @@ describe("o seletor com busca da casa", () => {
     expect($("[data-campo-busca]"), "o campo de busca já vem junto").toBeTruthy();
   });
 
+  it("no celular, a lista de até 6 opções abre sem o teclado; a longa e o computador, com a pesquisa em foco", async () => {
+    const antes = window.matchMedia;
+    const aparelho = (toque: boolean) => { window.matchMedia = ((q: string) => ({ matches: toque && q.includes("coarse"), addEventListener() {}, removeEventListener() {} })) as never; };
+    const LONGA = Array.from({ length: 7 }, (_, i) => ({ value: `l${i}`, label: `Local ${i}` }));
+    const comFoco = async (toque: boolean, opcoes = PESSOAS) => {
+      aparelho(toque);
+      await montar({}, opcoes);
+      await clicar($("[data-busca-select]"));
+      const foco = document.activeElement === $("[data-campo-busca]");
+      await clicar($("[data-busca-select]"));
+      return foco;
+    };
+    try {
+      expect(await comFoco(true)).toBe(false);
+      expect(await comFoco(true, LONGA)).toBe(true);
+      expect(await comFoco(false)).toBe(true);
+      // A pesquisa continua lá, a um toque
+      aparelho(true);
+      await montar();
+      await clicar($("[data-busca-select]"));
+      await digitar("jose");
+      expect(rotulos()).toEqual(["José da Silva"]);
+    } finally { window.matchMedia = antes; }
+  });
+
   it("digitar filtra sem acento e sem caixa: 'jose' acha 'José', 'ANTONIA' acha 'Antônia'", async () => {
     await montar();
     await clicar($("[data-busca-select]"));
