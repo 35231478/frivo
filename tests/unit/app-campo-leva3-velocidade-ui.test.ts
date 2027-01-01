@@ -526,3 +526,30 @@ describe("'Cheguei' leva ao equipamento", () => {
     expect($("[data-vista=equipamento]")).toBeNull();
   });
 });
+
+describe("N/A em todas as medições de uma vez (limpeza simples)", () => {
+  const nasMedicoes = async () => (await fila()).filter((o) => o.tipo === "resposta").map((o) => [o.itemId, o.dados.status ?? null]);
+  const abrirMedicoes = async () => {
+    await abrirEquipamento();
+    if (!$("[data-lista-checklist='medicoes']")) await clicar($("[data-secao-checklist='medicoes'] button"));
+  };
+  it("um toque marca as que estão em branco; o botão vira 'Medir' e as devolve em branco", async () => {
+    await abrirMedicoes();
+    expect(texto($("[data-todas-medicoes]"))).toBe("Marcar todas como N/A");
+    await clicar($("[data-todas-medicoes]"));
+    expect(await nasMedicoes()).toEqual([["iSuc", "NAO_SE_APLICA"], ["iDes", "NAO_SE_APLICA"], ["iCor", "NAO_SE_APLICA"]]);
+    if (!$("[data-lista-checklist='medicoes']")) await clicar($("[data-secao-checklist='medicoes'] button"));
+    expect(texto($("[data-todas-medicoes]"))).toBe("Medir");
+    await clicar($("[data-todas-medicoes]"));
+    await esperarAte(() => texto($("[data-todas-medicoes]")) === "Marcar todas como N/A", "voltou em branco");
+  });
+  it("o número digitado agora, ainda no campo, é gravado e não vira N/A", async () => {
+    await abrirMedicoes();
+    await focar(campo("iSuc"));
+    await valor(campo("iSuc"), "118");
+    await clicar($("[data-todas-medicoes]"));
+    const r = (await fila()).filter((o) => o.tipo === "resposta");
+    expect(r.find((o) => o.itemId === "iSuc").dados.valor).toBe(118);
+    expect(r.filter((o) => o.dados.status === "NAO_SE_APLICA").map((o) => o.itemId)).toEqual(["iDes", "iCor"]);
+  });
+});
