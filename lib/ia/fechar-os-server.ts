@@ -218,6 +218,9 @@ async function acharMateriais(i: EntradaFechar, os: { id: string; clienteId: str
       if (m.selados.some((s) => s.osMaterialId === x.id)) { m.falta.push(`${x.descricao}: dito mais de uma vez.`); continue; }
       if (x.estadoSeparacao === "CONSUMIDO" || x.estadoSeparacao === "DEVOLVIDO") {
         if (x.estadoSeparacao === "CONSUMIDO" && (quantidade === null || quantidade === consumida)) m.feitos.push(`${x.descricao}: ${formatarQtd(consumida)} ${un}`);
+        // O uso no app também consome a prevista: diz que foi pelo app e onde corrigir
+        else if (x.estadoSeparacao === "CONSUMIDO" && await prisma.atividadeMaterial.count({ where: { empresaId: ctx.empresaId, osMaterialId: x.id, removidoEm: null } }))
+          m.falta.push(`${x.descricao}: já lançado pelo app (${formatarQtd(consumida)} ${un}). Corrija na tela da OS.`);
         else m.falta.push(`${x.descricao}: o consumo já foi informado (${formatarQtd(consumida)} ${un}).`);
         continue;
       }
