@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CARTAO_VAZIO, type CartaoJaFeita } from "@/lib/os/ja-feita/cartao";
-import { faltas, foiQuemEscreve, juntar, lerFoto, lerJaFeito, linhasDoJaFeito, pedeJaFeito, perguntar, opcaoDita, textoDoJaFeito, textoDoRegistro, type DadosJaFeito } from "@/lib/whatsapp/comando/ja-feito";
+import { faltas, foiQuemEscreve, juntar, lerFoto, lerJaFeito, linhasDoJaFeito, pedeJaFeito, perguntar, opcaoDita, pareceServico, textoDoJaFeito, textoDoRegistro, type DadosJaFeito } from "@/lib/whatsapp/comando/ja-feito";
 import { CORPO_MAX, pedidosDaFala } from "@/lib/whatsapp/comando/regras";
 import { escolhaTexto } from "@/lib/whatsapp/comando/opcoes";
 
@@ -26,6 +26,9 @@ describe("a mensagem conta um serviço feito", () => {
   });
   it("os pedidos de abrir, fechar e orçar seguem com quem já cuidava deles", () => {
     for (const t of ["abre uma OS de corretiva pra padaria", "fecha a OS 120, troquei o capacitor", "faz um orçamento de limpeza para a padaria"]) { expect(pedidosDaFala([t]).length).toBeGreaterThan(0); expect(pedeJaFeito(t)).toBe(false); }
+  });
+  it("a resposta solta só vira a descrição do serviço quando parece uma", () => {
+    expect(["limpeza dos filtros", "ok", "muito obrigado", "bom dia", "não sei dizer"].map(pareceServico)).toEqual([true, false, false, false, false]);
   });
   it("fiz é de quem escreve; fizemos não diz quem", () => {
     expect([foiQuemEscreve("Fiz ontem"), foiQuemEscreve("eu limpei"), foiQuemEscreve("fizemos ontem"), foiQuemEscreve("serviço feito ontem")]).toEqual([true, true, false, false]);

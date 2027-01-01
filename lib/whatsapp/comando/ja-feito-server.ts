@@ -10,7 +10,7 @@ import { baseUrl } from "@/lib/email";
 import { notaNoHistorico } from "@/lib/ia/nota-historico-server";
 import type { responderPergunta } from "@/lib/ia/assistente";
 import type { FeitoIA } from "@/lib/ia/proposta";
-import { operacoesDoCartao } from "@/lib/os/ja-feita/cartao";
+import { operacoesDoCartao, type OperacaoPronta } from "@/lib/os/ja-feita/cartao";
 import { enviar } from "@/lib/os/ja-feita/envio";
 import { anotarUso, portaDaLeitura } from "@/lib/os/ja-feita/guarda";
 import type { JaFeitaGuardada } from "@/lib/os/ja-feita/guardadas";
@@ -23,7 +23,7 @@ import { baixarMidia } from "@/lib/whatsapp/meta";
 import { FIM_DO_LINK } from "./cartao";
 import { assumirCartao, motivoDoCartao, type Resultado } from "./confirmar-server";
 import {
-  faltas, foiQuemEscreve, juntar, lerFoto, lerJaFeito, linhasDoJaFeito, MAX_FOTOS_NA_CONVERSA, opcaoDita, pedeJaFeito, pedeOutraCoisa, perguntar, textoDasFaltas, textoDoJaFeito,
+  faltas, foiQuemEscreve, juntar, lerFoto, lerJaFeito, linhasDoJaFeito, MAX_FOTOS_NA_CONVERSA, opcaoDita, pedeJaFeito, pedeOutraCoisa, pareceServico, perguntar, textoDasFaltas, textoDoJaFeito,
   textoDoRegistro, type DadosFoto, type DadosJaFeito,
 } from "./ja-feito";
 import { CONVERSA_MS, MSG } from "./regras";
@@ -39,12 +39,12 @@ const LIMITE_FOTO_BYTES = 16 * 1024 * 1024;
 
 /* ───────── as fotos ───────── */
 
-/** As fotos desta pessoa, deste celular, que ainda não entraram em nenhuma OS */
+/** As fotos desta pessoa, deste celular, que ainda não entraram em nenhuma OS (ou que este cartão já tinha separado) */
 async function fotosLivres(c: WhatsappComando, desde: Date) {
   const linhas = await prisma.whatsappComando.findMany({
     where: { ...daMesmaPessoa(c), empresaId: c.empresaId, tipo: "imagem", enviadaEm: { gte: desde } }, orderBy: [{ enviadaEm: "asc" }, { id: "asc" }], take: 100, select: { id: true, dados: true },
   });
-  return linhas.flatMap((l) => { const f = lerFoto(l.dados); return f && !f.usadaPor ? [{ id: l.id, midiaId: f.midiaId }] : []; }).slice(0, MAX_FOTOS_NA_CONVERSA);
+  return linhas.flatMap((l) => { const f = lerFoto(l.dados); return f && (!f.usadaPor || f.usadaPor === c.id) ? [{ id: l.id, midiaId: f.midiaId }] : []; }).slice(0, MAX_FOTOS_NA_CONVERSA);
 }
 const antesDe = (c: WhatsappComando) => new Date(c.enviadaEm.getTime() - CONVERSA_MS);
 
@@ -97,7 +97,7 @@ export async function prepararJaFeito(c: Linha, mensagem: string, cliente?: Clie
     else {
       const j = juntar(continua, lida), leitura = await completarPeloCadastro(j.leitura, mensagem, ctx);
       // Só faltava dizer o que foi feito: a resposta é o serviço
-      if (!leitura.servico && !Object.keys(lida).length && leitura.cliente && mensagem.trim().length >= 5 && JSON.stringify(leitura) === JSON.stringify(j.leitura)) leitura.servico = { valor: mensagem.trim(), trecho: mensagem.trim() };
+      if (!leitura.servico && !Object.keys(lida).length && leitura.cliente && pareceServico(mensagem) && JSON.stringify(leitura) === JSON.stringify(j.leitura)) leitura.servico = { valor: mensagem.trim(), trecho: mensagem.trim() };
       base = { ...continua, leitura, escolhas: j.escolhas, fala: `${continua.fala}\n${mensagem}`.slice(0, FALA_MAX) };
     }
   }
@@ -174,7 +174,7 @@ export async function confirmarJaFeito(c: Linha, pelaPagina = false): Promise<Re
       await guardarDados(c, d);
     }
     const cred = credenciaisDa(c.conta), respondidas = new Set(d.envio?.respondidas ?? []);
-    const clientIdDe = (o: { dados?: unknown }) => (o.dados as { clientId?: string } | undefined)?.clientId;
+    const clientIdDe = (o: OperacaoPronta) => (o as { dados?: { clientId?: string } }).dados?.clientId;
     const imagens = new Map<string, string | null>();
     const porSubir = d.operacoes!.filter((o) => o.tipo === "fotoOs" && !respondidas.has(o.id));
     for (let i = 0; i < porSubir.length; i += 4) await Promise.all(porSubir.slice(i, i + 4).map(async (o) => {

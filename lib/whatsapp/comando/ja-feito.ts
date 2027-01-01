@@ -46,6 +46,8 @@ export function pedeJaFeito(texto: string, temFotos = false): boolean {
   if (OUTRO_PEDIDO.test(n)) return false;
   return DITO_FEITO.test(n) || (VERBO_FEITO.test(n) && (temFotos || !!horasDitas(texto).inicio));
 }
+/** A resposta solta serve de descrição do serviço? Agradecimento e saudação, não */
+export const pareceServico = (texto: string) => { const n = normalizarFala(texto); return n.split(" ").length > 1 && n.length >= 5 && !/\b(obrigad[oa]|valeu|bom dia|boa (tarde|noite)|ta bom|tudo bem|nao sei)\b/.test(n); };
 /** "Fiz" é de quem escreve; "fizemos" não diz quem foi junto */
 export const foiQuemEscreve = (fala: string) => /\b(eu|fiz)\b/.test(normalizarFala(fala));
 

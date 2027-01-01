@@ -336,6 +336,16 @@ describe.skipIf(!URL_PG)("Serviço já feito pelo WhatsApp, com fotos (PostgreSQ
       expect(await prisma.osHistorico.count({ where: { ordemServicoId: os.id, acao: "Frivo IA" } })).toBe(1);
     });
 
+    it("o servidor cai logo depois de separar as fotos: elas não se perdem", async () => {
+      const tinha = await ids();
+      await avisar(foto("P1"));
+      const cartao = await contar1(), id = botoes(cartao).Confirmar.split(":").pop();
+      await prisma.whatsappComando.updateMany({ where: { tipo: "imagem" }, data: { dados: { tipo: "foto", midiaId: "P1", usadaPor: id } } });
+      await avisar(toque(botoes(cartao).Confirmar));
+      const [os] = await novaOs(tinha);
+      expect(await fotosDa(os.id)).toHaveLength(1);
+    });
+
     it("vencido em 30 minutos: não grava", async () => {
       const cartao = await contar1(), antes = await gravado();
       vi.setSystemTime(new Date(Date.now() + 31 * 60_000));
