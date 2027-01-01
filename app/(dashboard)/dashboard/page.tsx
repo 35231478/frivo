@@ -152,8 +152,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       {vendas && <SecaoMinhasVendas d={vendas} mes={nomeMes(partesBR().mes + 1).toLowerCase()} mesAnterior={nomeMes(partesBR(inicioMesBR(new Date(), -1)).mes + 1).toLowerCase()} />}
 
-      {!primeiroODia && suaSemana}
-
       {visiveis.length === 0 ? (
         <p className="bg-white rounded-card border border-surface-border p-10 text-center text-sm text-ink-muted">
           {todos.length === 0
@@ -170,7 +168,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </div>
       )}
 
-      {primeiroODia && suaSemana}
+      {/* O que pede ação vem antes: Sua semana entra depois dos blocos, em todos os perfis */}
+      {suaSemana}
 
       {recentes.length > 0 && (
         <section aria-labelledby="secao-recentes" data-secao-recentes>

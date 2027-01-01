@@ -47,6 +47,11 @@ export function SuaSemana({ className, compacto }: { className?: string; compact
 
   if (estado.fase === "pronto" && estado.cartoes.length === 0) return null;
 
+  // No Início, o cartão sem nada a fazer vira um nome na linha de baixo; na página do Frivo IA, continua cartão
+  const todos = estado.fase === "pronto" ? estado.cartoes : [];
+  const semPendencia = compacto ? [] : todos.filter(cartaoSemPendencia);
+  const cartoes = todos.filter((c) => !semPendencia.includes(c));
+
   return (
     <section className={cn("space-y-2 min-w-0 w-full", className)} aria-label="Sua semana" data-sua-semana>
       <div className="flex items-center gap-1.5">
@@ -60,13 +65,23 @@ export function SuaSemana({ className, compacto }: { className?: string; compact
       ) : estado.fase === "erro" ? (
         <div className="rounded-card border border-surface-border bg-white"><ErroAoCarregar compacto oque="os cartões da semana" motivo={estado.msg} onTentar={() => void carregar()} data-semana-erro /></div>
       ) : (
-        <div className={cn("grid grid-cols-1 gap-3 items-start", compacto ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3")}>
-          {estado.cartoes.map((c) => <CartaoDaSemana key={c.id} c={c} />)}
-        </div>
+        <>
+          {cartoes.length > 0 && (
+            <div className={cn("grid grid-cols-1 gap-3 items-start", compacto ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3")}>
+              {cartoes.map((c) => <CartaoDaSemana key={c.id} c={c} />)}
+            </div>
+          )}
+          {semPendencia.length > 0 && (
+            <p className="text-sm text-ink-muted" data-semana-sem-pendencia>Sem pendência: {semPendencia.map((c) => c.titulo).join(", ")}.</p>
+          )}
+        </>
       )}
     </section>
   );
 }
+
+/** Nada a mostrar além do zero: sem item, sem ação pronta, sem aviso da rotina e sem erro */
+const cartaoSemPendencia = (c: CartaoSemana) => !c.erro && c.numero === 0 && c.itens.length === 0 && !c.acao && !c.feito;
 
 export function CartaoDaSemana({ c }: { c: CartaoSemana }) {
   const [desfecho, setDesfecho] = useState<DesfechoProposta | undefined>();
