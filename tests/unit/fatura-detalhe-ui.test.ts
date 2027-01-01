@@ -15,19 +15,21 @@ import { permissoesTotais } from "@/lib/permissoes";
 import { conteudoDaFatura, linhaDoTempo } from "@/lib/faturamento/fatura-detalhe";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }) }));
+const perguntas = vi.hoisted(() => [] as { titulo?: string; mensagem: string }[]);
 vi.mock("@/components/ui/avisos", async (orig) => ({
   ...(await orig<typeof import("@/components/ui/avisos")>()),
-  toast: () => {}, confirmar: async () => true,
+  toast: () => {}, confirmar: async (o: { titulo?: string; mensagem: string }) => { perguntas.push(o); return true; },
 }));
 
 let root: Root;
 let caixa: HTMLDivElement;
 const chamadas: string[] = [];
+const corpos: unknown[] = [];
 
 beforeEach(() => {
-  chamadas.length = 0;
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-    chamadas.push(url);
+  chamadas.length = 0; corpos.length = 0; perguntas.length = 0;
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    chamadas.push(url); corpos.push(init?.body ? JSON.parse(String(init.body)) : null);
     // O quadro da NFS-e: pode emitir, nenhuma nota ainda; a prévia da emissão responde vazia
     const corpo = url.startsWith("/api/fiscal/notas") ? { medicaoId: "m1", podeEmitir: true, medicaoCancelada: false, notas: [], previa: null } : { ok: true };
     return new Response(JSON.stringify(corpo), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -69,6 +71,23 @@ describe("próximo passo: um botão só; o resto no Mais opções", () => {
     act(() => root.unmount()); caixa.remove();
     await montar(await acoes({ status: "NF_EMITIDA", bancoAtivo: true, proximo: "BOLETO" }));
     expect(txt(principal())).toBe("Emitir boleto");
+  });
+
+  it("fatura da OS sem nota: o boleto fica no menu, pergunta com o aviso e manda a confirmação; a nota segue como o passo", async () => {
+    const aviso = "A nota ainda não foi emitida. O boleto sai pelo líquido: R$ 905,00.";
+    await montar(await acoes({ bancoAtivo: true, proximo: "NOTA", emiteNota: true, boletoSemNota: { aviso, valor: 905 } }));
+    expect(txt(principal())).toBe("Emitir nota");
+    expect(await itensDoMenu()).toContain("Emitir boleto");
+    await act(async () => { $("[data-emitir-boleto-fatura=sem-nota]")!.click(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(perguntas).toEqual([expect.objectContaining({ titulo: "Emitir o boleto sem a nota?", mensagem: `${aviso} O cliente recebe por e-mail.` })]);
+    expect([chamadas.at(-1), corpos.at(-1)]).toEqual(["/api/medicoes/m1/boleto", { semNota: { valor: 905 } }]);
+    // Contrato (sem o aviso da página) e banco desligado: nada muda
+    for (const props of [{ bancoAtivo: true }, { bancoAtivo: false, boletoSemNota: { aviso, valor: 905 } }]) {
+      act(() => root.unmount()); caixa.remove();
+      await montar(await acoes({ proximo: "NOTA", emiteNota: true, ...props }));
+      expect(await itensDoMenu()).not.toContain("Emitir boleto");
+    }
   });
 
   it("nota a emitir: 'Emitir nota' é o botão e abre a emissão da NFS-e; o resto fica no Mais opções", async () => {

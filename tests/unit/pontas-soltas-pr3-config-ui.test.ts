@@ -75,8 +75,8 @@ async function comPermissoes(filho: ReactNode, permissoes: Permissoes = permisso
 }
 
 describe("N9: Dashboard financeiro", () => {
-  // 18/12: o Painel financeiro virou a Visão geral do Conta Azul (o card "Saldo previsto" saiu); cada número abre a
-  // lista que ele conta e nada aponta para o próprio painel
+  // 18/12: o Painel financeiro virou a Visão geral do Conta Azul ; cada número abre a lista que ele conta e nada
+  // aponta para o próprio painel. 01/01: o saldo previsto do fim do mês voltou ao topo e abre o Fluxo de caixa
   it("os números levam à lista; nenhum link volta para /financeiro", async () => {
     vi.doMock("@/lib/modulos/pagina", () => ({ exigirModuloNaPagina: async () => ({ user: { id: "u1", permissoes: permissoesTotais(), role: "ADMIN", empresaId: "e1" } }) }));
     vi.doMock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
@@ -84,6 +84,7 @@ describe("N9: Dashboard financeiro", () => {
     const parte = { valor: 100, quantidade: 1 };
     const lado = { vencidos: parte, hoje: parte, amanha: parte, restante: parte };
     vi.doMock("@/lib/dashboard/visao-geral-server", () => ({
+      dadosSaldoPrevisto: async () => ({ valor: 100, mes: "2026-12", ate: "2026-12-31" }),
       carregarBlocos: async () => ({
         "receber-pagar": { amanha: "2026-12-19", receber: lado, pagar: lado },
         saldo: { total: 0, emBranco: 0, hrefSemConta: "/financeiro/extrato", contas: [] },
@@ -95,6 +96,7 @@ describe("N9: Dashboard financeiro", () => {
     expect($("[data-painel-titulo]")?.textContent).toBe("Painel financeiro");
     expect($("[data-numero-painel='receber-vencidos']")?.getAttribute("href")).toMatch(/^\/financeiro\/contas-receber\?/);
     expect($("[data-numero-painel='pagar-hoje']")?.getAttribute("href")).toMatch(/^\/financeiro\/contas-pagar\?/);
+    expect($("[data-numero-painel='saldo-previsto']")?.getAttribute("href")).toMatch(/^\/financeiro\/fluxo-caixa\?mes=2026-12/);
     expect([...document.querySelectorAll("a")].some((a) => a.getAttribute("href") === "/financeiro")).toBe(false);
     expect(document.querySelector("[data-card-financeiro]")).toBeNull();
   }, 60_000);

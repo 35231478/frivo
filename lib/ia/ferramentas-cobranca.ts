@@ -21,6 +21,8 @@ import { entradaLembrete, prepararLembrete } from "@/lib/ia/lembrete-server";
 import { bancoDeEmissao } from "@/lib/bancos";
 import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 import { motivoSemBoleto } from "@/lib/financeiro/boleto-motivo";
+import { avisoBoletoSemNota } from "@/lib/faturamento/boleto-sem-nota";
+import { faturaDaOsSemNota } from "@/lib/faturamento/boleto-sem-nota-server";
 import { faltasDoPagador, textoFaltasDoPagador } from "@/lib/financeiro/boleto-situacao";
 import { emailConfigAtiva, getEmailsCobranca, montarDestinatarios } from "@/lib/email";
 import { ErroEmissao, previaEmissao } from "@/lib/nfse/emissao-server";
@@ -102,7 +104,9 @@ export async function prepararBoleto(i: z.infer<typeof entradaBoleto>, ctx: Cont
   }
   if (i.reenviar) return { erro: `A ${c.numero} não tem boleto emitido.`, listas: citada };
 
-  const semBoleto = motivoSemBoleto(conta);
+  // A conta da fatura da OS não espera a nota: sai com o aviso, e o Confirmar libera a cobrança antes de emitir
+  const semNota = conta.status === "PREVISTO" ? await faturaDaOsSemNota(ctx.empresaId, { contaId: c.id }) : null;
+  const semBoleto = motivoSemBoleto(semNota ? { ...conta, status: "A_RECEBER" } : conta);
   if (semBoleto) return { erro: `${c.numero}: ${semBoleto}`, listas: citada };
   const faltas = faltasDoPagador({ nome: nomeExibido(cli), cpfCnpj: conta.clienteCnpj ?? cli.cpfCnpj ?? "", cep: cli.cep, endereco: cli.endereco, cidade: cli.cidade, uf: cli.estado });
   if (faltas.length) return { erro: textoFaltasDoPagador(faltas), listas: citada };
@@ -114,7 +118,8 @@ export async function prepararBoleto(i: z.infer<typeof entradaBoleto>, ctx: Cont
   if (vencimento < hojeDe(ctx)) return { faltando: `o novo vencimento do boleto: a ${c.numero} venceu em ${diaBR(c.vencimento)}` };
   const vai = !!para && (automatico || !!i.enviar);
   if (i.enviar && motivo) avisos.push(`O e-mail não sai. ${motivo}`);
-  return selar(ctx, "gerar_boleto", { contaId: c.id, numero: c.numero, saldo: c.saldo, vencimento, enviar: vai, automatico, para }, vai ? "Emitir boleto e enviar" : "Emitir boleto", [
+  if (semNota) avisos.unshift(avisoBoletoSemNota({ valor: c.saldo, retido: semNota.retido, comNota: semNota.comNota }));
+  return selar(ctx, "gerar_boleto", { contaId: c.id, numero: c.numero, saldo: c.saldo, ...(semNota && { semNota: semNota.medicaoId }), vencimento, enviar: vai, automatico, para }, vai ? "Emitir boleto e enviar" : "Emitir boleto", [
     `Conta: ${c.numero}, ${t(c.quem, 80)}`,
     `Valor: ${formatarMoeda(c.saldo)}`,
     `Vencimento: ${diaBR(vencimento)}`,

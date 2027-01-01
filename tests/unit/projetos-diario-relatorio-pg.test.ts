@@ -158,7 +158,10 @@ describe.skipIf(!URL_PG)("Projetos O-5, PR A — o diário e o relatório geral 
 
     it("o período: o padrão são os últimos 30 dias; o inválido é recusado no campo", async () => {
       await cenario();
+      // Os dados são de janeiro: em 15/02/2027, já fora dos últimos 30 dias
+      vi.useFakeTimers({ toFake: ["Date"], now: br("2027-02-15", "12:00") });
       expect((await chamar(DIARIO, "GET", { id: obra })).json.dias).toEqual([]);
+      vi.useRealTimers();
       const r = await chamar(DIARIO, "GET", { id: obra }, undefined, "de=2027-01-10&ate=2027-01-01");
       expect([r.status, r.json.campos]).toEqual([400, { ate: "Período inválido. Confira a data." }]);
     });

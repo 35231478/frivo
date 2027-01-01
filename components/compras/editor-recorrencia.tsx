@@ -17,7 +17,7 @@ import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { PLANILHA } from "@/lib/planilha";
 import { lerNumeroCampo, numeroParaCampo } from "@/lib/compras/pedido";
 import { FREQUENCIAS, LABEL_FREQUENCIA, somarPeriodo, textoFrequencia, type Frequencia } from "@/lib/compras/recorrencia";
-import { MSG_CASAS, comoComprou, fatorDigitadoVale, pedeConversao, quantidadeCabe } from "@/lib/compras/item-medida";
+import { MSG_CASAS, comoComprou, fatorDigitadoVale, aceitaConversao, quantidadeCabe } from "@/lib/compras/item-medida";
 import { ConversaoDoItem } from "@/components/compras/conversao-item";
 import { formatarFator } from "@/lib/estoque/preco";
 import type { RecorrenciaTela } from "@/lib/compras/recorrencia-server";
@@ -71,7 +71,7 @@ export function EditorRecorrencia({ regra: edita, modelo, hoje, onSalvo, onCance
     patch(k, { produtoId, descricao: prod ? String(prod.nome) : "", unidade: typeof prod?.unidade === "string" ? prod.unidade : "un", fator: "" });
   }
   const unidadeProduto = (it: ItemForm) => produtos.find((p) => p.id === it.produtoId)?.unidade ?? it.unidadeProduto;
-  const fatorDe = (it: ItemForm) => { const f = lerNumeroCampo(it.fator); return pedeConversao(it.produtoId, it.unidade, unidadeProduto(it)) && fatorDigitadoVale(f) ? f : null; };
+  const fatorDe = (it: ItemForm) => { const f = lerNumeroCampo(it.fator); return aceitaConversao(it.produtoId, it.unidade, unidadeProduto(it)) && fatorDigitadoVale(f) ? f : null; };
   const comFator = (it: ItemForm) => { const f = fatorDe(it); return f != null && { fatorConversao: f }; };
 
   const n = Math.min(12, Math.max(1, Math.floor(Number(intervalo) || 1)));
@@ -149,10 +149,8 @@ export function EditorRecorrencia({ regra: edita, modelo, hoje, onSalvo, onCance
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
             </div>
-            {pedeConversao(it.produtoId, it.unidade, unidadeProduto(it)) && (
-              <div className="col-span-12"><ConversaoDoItem produtoId={it.produtoId} unidade={it.unidade} unidadeProduto={unidadeProduto(it)} fator={it.fator} quantidade={lerNumeroCampo(it.quantidade) ?? 0}
-                fornecedorId={fornecedorId} onFator={(fator) => patch(it._k, { fator })} /></div>
-            )}
+            <ConversaoDoItem className="col-span-12" produtoId={it.produtoId} unidade={it.unidade} unidadeProduto={unidadeProduto(it)} fator={it.fator} quantidade={lerNumeroCampo(it.quantidade) ?? 0}
+                fornecedorId={fornecedorId} onFator={(fator) => patch(it._k, { fator })} />
           </div>
         ))}
         <button type="button" data-nova-linha onClick={() => setItens((l) => [...l, novoItem()])} className="inline-flex items-center gap-1.5 text-sm font-medium text-acento hover:underline px-2 py-1" data-adicionar-item-recorrencia>

@@ -26,6 +26,7 @@ import { valoresDasVendas } from "@/lib/financeiro/vendas-relatorios-server";
 import { resumoConciliacaoDasContas } from "@/lib/financeiro/conciliacao-server";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
 import { ehCompraPrevista, totaisDoFiltro } from "@/lib/financeiro/extrato";
+import { fluxoDiarioDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
 import { montarFluxoDiario, type DiaFluxo } from "@/lib/financeiro/fluxo-diario";
 import { bancoDaConta, bancoDoCodigo } from "@/lib/financeiro/bancos";
 import { SOLICITACAO_PENDENTE, SOLICITACAO_URGENTE } from "@/lib/solicitacoes";
@@ -213,6 +214,15 @@ export async function dadosFluxo(empresaId: string, agora = new Date()): Promise
   return { dias: montarFluxoDiario(e, { de, ate }, hoje).dias, semana: { ...semana, receitas: total("RECEITA"), despesas: 0 - total("DESPESA") } };
 }
 
+/**
+ * O saldo previsto para o fim do mês: o "Saldo final" do Fluxo de caixa do mês de hoje, com todas as contas. Sai da
+ * mesma função da tela, que o número abre: os dois nunca divergem.
+ */
+export async function dadosSaldoPrevisto(empresaId: string, agora = new Date()): Promise<{ valor: number; mes: string; ate: string }> {
+  const f = await fluxoDiarioDaEmpresa(empresaId, {}, agora);
+  return { valor: f.saldoFinal, mes: f.mes, ate: f.periodo.dias!.ate! };
+}
+
 /* ───────── Gráfico de vendas ───────── */
 
 /**
@@ -246,6 +256,7 @@ const inicioCurto = (inicio: Date, agora: Date) =>
 /**
  * Os técnicos com atividade hoje (a regra do dia da Agenda, lib/dashboard/dados › dadosOsDoDia) e, de cada um, a
  * atividade ATUAL: a que está em andamento; sem ela, a próxima ainda não concluída (null = o dia dele acabou).
+ * `seguinteAtrasada`: com o técnico em outra visita, a próxima que já devia ter começado.
  * `presenca` (quem vê Conversas): há quanto tempo o app dele está calado, com visita em andamento ou com a hora já passada.
  */
 export async function dadosEquipe(empresaId: string, agora = new Date(), eo: EscopoOs = {}, presenca = false) {
@@ -271,14 +282,21 @@ export async function dadosEquipe(empresaId: string, agora = new Date(), eo: Esc
     const ja = atual.get(chave);
     if (!ja || (a.status === "EM_ANDAMENTO" && ja.status !== "EM_ANDAMENTO")) atual.set(chave, a);
   }
+  /** A hora já passou, ninguém começou e ninguém avisou que está a caminho */
+  const atrasoDe = (a: (typeof pendentes)[number]) =>
+    a.status === "AGENDADA" && !a.semHorario && a.dataAgendada && !a.avisosCliente.length ? textoNaoIniciada(a.dataAgendada, agora) : null;
   const todas = dia.linhas.map((l) => {
     const a = atual.get(l.chave);
+    const atraso = a ? atrasoDe(a) : null;
+    // Ocupado em uma visita (ou a caminho dela), o técnico ainda pode ter a seguinte atrasada: a primeira delas, em data
+    const seguinte = a && !atraso ? pendentes.find((p) => p !== a && (p.tecnicoId ?? "sem-tecnico") === l.chave && atrasoDe(p)) : undefined;
     return {
       chave: l.chave, nome: l.nome, equipe: l.equipe ? rotuloEquipe(l.equipe) : null,
       concluidas: l.concluidas, total: l.total, aoVivoDesde: l.aoVivoDesde,
       semSinal: a && (a.status === "EM_ANDAMENTO" || (!a.semHorario && a.dataAgendada && a.dataAgendada < agora)) ? semSinalHa(contatos.get(l.chave), agora) : null,
       // a visita com a hora marcada já passada e que ninguém começou (a mesma frase de "Operação do dia")
-      atraso: a && a.status === "AGENDADA" && !a.semHorario && a.dataAgendada && !(a.avisosCliente.length) ? textoNaoIniciada(a.dataAgendada, agora) : null,
+      atraso,
+      seguinteAtrasada: seguinte ? { osId: seguinte.ordemServico.id, numero: seguinte.ordemServico.numero, cliente: nomeCliente(seguinte.ordemServico.cliente), atraso: atrasoDe(seguinte)! } : null,
       atual: a ? {
         osId: a.ordemServico.id, numero: a.ordemServico.numero, cliente: nomeCliente(a.ordemServico.cliente),
         emAndamento: a.status === "EM_ANDAMENTO",

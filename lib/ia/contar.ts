@@ -321,11 +321,25 @@ const VERBO_PECA = /\b(troquei|substitui|coloquei|instalei|usei|gastei|botei)\s+
 const UNIDADE_PECA: [RegExp, string][] = [[/^metros?\b|^m\b/, "m"], [/^(?:quilos?|kg)\b/, "kg"], [/^(?:litros?|l)\b/, "L"], [/^rolos?\b/, "rolo"], [/^(?:unidades?|un|pecas?)\b/, "un"], [/^(?:latas?|tubos?)\b/, "un"]];
 const NAO_PECA = /^(?:o |a |os |as )?(?:filtro de ar|limpeza|a limpeza|tempo|o tempo)$/;
 
+/** Dinheiro e tempo ditos: o número deles não é quantidade de material ("gastei 45 reais", "R$ 45", "gastei 2 horas") */
+const CERCA_DE = String.raw`(?:(?:uns|umas|quase|cerca de|mais de|menos de|mais ou menos|por volta de|o total de)\s+)?`;
+const DINHEIRO = String.raw`(?:r\$\s*\d+(?:,\d+)?|\d+(?:,\d+)?\s*(?:reais|real|contos?|pilas?|centavos?)\b)(?:\s+e\s+\d+\s*centavos?\b)?`;
+const DINHEIRO_OU_TEMPO = String.raw`(?:${DINHEIRO}|\d+(?:,\d+)?\s*(?:horas?|h|minutos?|min|dias?)\b)`;
+const COMECA_NO_GASTO = new RegExp(`^${CERCA_DE}${DINHEIRO_OU_TEMPO}`);
+/** "gastei 45 no posto": dinheiro, sem dizer "reais" */
+const GASTO_EM = /^\d+(?:,\d+)?\s+(?:no|na|nos|nas|em|com|para|por)\s/;
+const PRECO_DITO = new RegExp(String.raw`\s+(?:(?:que\s+)?(?:custou|custaram|saiu|sairam|deu|paguei)\s+)?(?:(?:no valor de|ao preco de|de|por|a|em)\s+)?${CERCA_DE}${DINHEIRO}(?:\s+cada)?`, "g");
+const VERBO_DO_GASTO = new RegExp(`${VERBO_PECA.source}${CERCA_DE}${DINHEIRO_OU_TEMPO}`, "g");
+
 /** "troquei o capacitor de 35", "usei 3 metros de tubo" → { descricao, quantidade, unidade } */
 export function pecaDoFragmento(f: string, trecho: string): PecaContar | null {
   const m = VERBO_PECA.exec(f);
   if (!m) return null;
   let resto = f.slice(m.index + m[0].length).trim();
+  // O gasto não é peça; a peça dita depois dele continua valendo ("gastei 45 reais e usei 2 filtros")
+  const gasto = COMECA_NO_GASTO.exec(resto) ?? (m[1] === "gastei" ? GASTO_EM.exec(resto) : null);
+  if (gasto) return pecaDoFragmento(resto.slice(gasto[0].length), trecho);
+  resto = resto.replace(PRECO_DITO, "");
   let quantidade = 1; let unidade = "un";
   const q = /^(\d+(?:,\d+)?)\s*/.exec(resto);
   if (q) {
@@ -815,10 +829,16 @@ export function validarDoModelo(saida: SaidaModelo | null, fala: string, c: Cont
     const eid = typeof p.equipamentoId === "string" && porId.has(p.equipamentoId) ? p.equipamentoId : null;
     const trecho = typeof p.trecho === "string" ? p.trecho.trim().slice(0, 500) : "";
     const descricao = typeof p.descricao === "string" ? p.descricao.trim().slice(0, 160) : "";
-    if (!eid || descricao.length < 3 || !falaNormal.includes(normalizarFala(trecho)) || !VERBO_PECA.test(normalizarFala(trecho))) continue;
+    // O trecho sem o gasto ainda tem de dizer que usou a peça, e o nome dela não pode ser o gasto
+    const semGasto = normalizarFala(trecho).replace(VERBO_DO_GASTO, " "), nome = normalizarFala(descricao);
+    if (!eid || descricao.length < 3 || !falaNormal.includes(normalizarFala(trecho)) || !VERBO_PECA.test(semGasto)) continue;
+    if (COMECA_NO_GASTO.test(nome) || /^(?:reais|real|contos?|pilas?|centavos?|dinheiro|horas?|minutos?|dias?)$/.test(nome)) continue;
     const s = doEquip(eid);
     if (s.pecas.some((x) => semAcento(x.descricao) === semAcento(descricao))) continue;
-    const quantidade = typeof p.quantidade === "number" && p.quantidade > 0 && p.quantidade <= 9999 ? p.quantidade : 1;
+    const dita = typeof p.quantidade === "number" && p.quantidade > 0 && p.quantidade <= 9999 ? p.quantidade : 1;
+    // O preço dito não vira quantidade ("troquei o capacitor de 45 reais")
+    const noTrecho = (x: string) => new RegExp(`(?<![\\d,])${numBR(dita)}(?![\\d,])`).test(x);
+    const quantidade = noTrecho(normalizarFala(trecho)) && !noTrecho(semGasto.replace(PRECO_DITO, "")) ? 1 : dita;
     s.pecas.push({ descricao, quantidade, unidade: typeof p.unidade === "string" && p.unidade.trim() ? p.unidade.trim().slice(0, 12) : "un", trecho });
     entrou = true;
   }

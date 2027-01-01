@@ -7,6 +7,7 @@ import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { LISTA_PAGAR, LISTA_RECEBER } from "@/lib/financeiro/painel-links";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { mesPorExtenso } from "@/lib/ia/ferramentas-cobranca";
+import { comCobrancaSemNota, faturaDaOsSemNota } from "@/lib/faturamento/boleto-sem-nota-server";
 import { previaEmissao } from "@/lib/nfse/emissao-server";
 import { formatarMoeda } from "@/lib/utils";
 import { POST as emitirBoleto } from "@/app/api/contas-receber/[id]/boleto/route";
@@ -39,7 +40,10 @@ export async function executarCobranca(c: ConteudoProposta, ctx: ContextoIA, a: 
     if (!conta) return { ok: false, erro: "Conta não encontrada. Atualize a página.", status: 404 };
     if (cent(saldoDaConta(conta)) !== cent(Number(d.saldo))) return mudou(`O valor da ${d.numero}`);
     const inicio = new Date();
-    const r = await emitirBoleto(a.pedido(`/api/contas-receber/${id}/boleto`, { vencimento: d.vencimento }), comId(id));
+    const emitir = () => emitirBoleto(a.pedido(`/api/contas-receber/${id}/boleto`, { vencimento: d.vencimento }), comId(id));
+    // Fatura da OS ainda sem nota: a pessoa confirmou com o aviso no cartão
+    const semNota = d.semNota && await faturaDaOsSemNota(empresaId, { contaId: id });
+    const r = semNota ? await comCobrancaSemNota({ empresaId, medicaoId: semNota.medicaoId, contaId: id, usuarioId: ctx.usuarioId }, emitir) : await emitir();
     if (!r.ok) return falhou(r);
     const feito = `Boleto da ${d.numero} emitido, ${formatarMoeda(Number(d.saldo))}, vencimento ${String(d.vencimento).split("-").reverse().join("/")}.`;
     if (!d.enviar) return { ok: true, feito: { texto: feito, href }, registro: id };

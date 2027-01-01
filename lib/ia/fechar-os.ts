@@ -74,6 +74,8 @@ export interface FormularioFechar {
   materiais: MaterialDoFechamento[];
   /** A fatura sem os materiais que entram agora; null: sem fatura no cartão, ou perfil sem acesso a valores */
   valorBase: number | null;
+  /** O imposto que o cliente retém nesta fatura: o boleto sai pelo valor sem ele. Ausente: não há, ou o perfil não vê valor */
+  retido?: number;
   /** AAAA-MM-DD, da fatura e do boleto ("" = sem fatura no cartão); com parcelas, o da primeira */
   vencimento: string;
   /** 1 = à vista */
@@ -172,6 +174,12 @@ export function valorDaFatura(f: FormularioFechar): number | null {
   return round2(f.valorBase + (passoDe(f, "materiais")?.marcado ? f.materiais.reduce((s, m) => s + valorDoMaterial(m), 0) : 0));
 }
 
+/** O que o boleto da fatura deste cartão cobra, com a retenção prevista (null: sem retenção, ou sem fatura no cartão) */
+export function liquidoDoBoleto(f: FormularioFechar): number | null {
+  const total = valorDaFatura(f);
+  return total === null || !f.retido ? null : round2(total - f.retido);
+}
+
 /** As escolhas do cartão, ou null quando nada está marcado ou falta algo num passo marcado */
 export function montarEdicao(f: FormularioFechar, hoje?: string): EdicaoFechar | null {
   const passos = f.passos.filter((p) => p.marcado);
@@ -241,7 +249,7 @@ export function fechamentoValido(v: unknown): FormularioFechar | null {
       const chave = texto(m.chave, 60), nome = texto(m.nome), valor = dinheiro(m.valorUnitario);
       return chave && nome ? [{ chave, nome, unidade: texto(m.unidade, 20), quantidade: dinheiro(m.quantidade), detalhe: texto(m.detalhe, 300), ...(valor !== null && { valorUnitario: valor }) }] : [];
     }),
-    valorBase: dinheiro(f.valorBase),
+    valorBase: dinheiro(f.valorBase), ...(dinheiro(f.retido) && { retido: f.retido }),
     vencimento: dataValida(texto(f.vencimento, 10)) ? f.vencimento : "",
     parcelas: Number.isInteger(f.parcelas) && f.parcelas > 1 && f.parcelas <= MAX_PARCELAS ? f.parcelas : 1,
     cobranca: cobrancaValida(f.cobranca),

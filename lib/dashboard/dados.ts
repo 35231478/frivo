@@ -4,6 +4,7 @@
  * Desde 18/12 o Painel é a Visão geral (lib/dashboard/visao-geral-server): daqui ele usa só `dadosOsDoDia` (Equipe
  * hoje). Os outros continuam servindo à Frivo IA (`dadosFinanceiro`) e às regras que os testes de banco conferem.
  */
+import { somaDasNegociacoes } from "@/lib/orcamentos/valor-da-negociacao-server";
 import { filtroStatusPmoc } from "@/lib/pmoc";
 import { avisosAtivos } from "@/lib/pmoc-avisos-server";
 import { configPmoc } from "@/lib/pmoc-documento-server";
@@ -177,7 +178,7 @@ export async function dadosComercial(empresaId: string, ver: { contratos: boolea
     ver.contratos ? prisma.contrato.count({ where: { empresaId, ...condContratoVencendo(dias, agora) } }) : null,
     ver.contratos ? prisma.contrato.count({ where: { empresaId, ...condContratoVencido(agora) } }) : null,
     ver.orcamentos ? prisma.orcamento.count({ where: comEscopo({ empresaId, status: { in: ["RASCUNHO", "ENVIADO"] } } as EscopoOrc, ec) }) : null,
-    ver.orcamentos ? prisma.orcamento.aggregate({ where: comEscopo({ empresaId, status: "ENVIADO" } as EscopoOrc, ec), _sum: { totalGeral: true }, _count: { _all: true } }) : null,
+    ver.orcamentos ? somaDasNegociacoes(empresaId, comEscopo({ status: "ENVIADO" } as EscopoOrc, ec)) : null,
   ]);
   return {
     contratosAtivos: ativos,
@@ -185,7 +186,7 @@ export async function dadosComercial(empresaId: string, ver: { contratos: boolea
     contratoAvisoDias: dias,
     contratosVencidos: vencidos,
     orcamentosAbertos: orcAbertos,
-    orcamentosEnviados: orcEnviadosValor ? { quantidade: orcEnviadosValor._count._all, valor: num(orcEnviadosValor._sum.totalGeral) } : null,
+    orcamentosEnviados: orcEnviadosValor,
   };
 }
 

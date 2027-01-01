@@ -1,5 +1,6 @@
 "use client";
 
+import { rotuloValorDaProposta } from "@/lib/orcamentos/valor-da-negociacao";
 import { Input } from "@/components/ui/input";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { Select } from "@/components/ui/select";
@@ -16,7 +17,7 @@ import { EquipamentosCobertos, type EquipamentoDaProposta, type LocalDaProposta 
 import { useState } from "react";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { rotuloRt } from "@/lib/rt/registro";
-import { passoCobranca, repeticaoDoPasso } from "@/lib/financeiro/contrato-previsao";
+import { passoCobranca, repeticaoDoPasso, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import { MSG_COBRANCA_JA_VENCIDA, primeiraCobrancaJaVencida } from "@/lib/contratos/vencimentos-tela";
 import { chaveHojeBR } from "@/lib/fuso";
 import { OPCOES_DIA_DO_MES } from "@/lib/orcamentos/recorrencia";
@@ -86,6 +87,8 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
     inicio: proposta.dataInicioContrato, periodicidade: proposta.frequenciaContrato, intervaloMeses: proposta.intervaloContrato, diaFaturamento: proposta.diaFaturamento,
     tipoVencimento: "DIA_FIXO_MES", diaFixoMes: proposta.diaVencimentoContrato,
   }, { hoje: chaveHojeBR() });
+  const repeticao = { periodicidade: proposta.frequenciaContrato, intervaloMeses: proposta.intervaloContrato };
+  const passo = passoCobranca(repeticao);
   function aplicarTemplate(id: string) {
     const t = termoTemplates.find((x) => x.id === id);
     if (t) onChange({ termoReferencia: t.conteudo });
@@ -100,7 +103,7 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
       {/* Configurações de recorrência (22/12, como no Conta Azul): a venda recorrente é o contrato; estes campos vão para ele */}
       <div className="card-padded" data-recorrencia>
         <RecorrenciaCampos
-          valor={{ passo: passoCobranca({ periodicidade: proposta.frequenciaContrato, intervaloMeses: proposta.intervaloContrato }), inicio: proposta.dataInicioContrato, diaGeracao: proposta.diaFaturamento, meses: proposta.vigenciaMeses }}
+          valor={{ passo, inicio: proposta.dataInicioContrato, diaGeracao: proposta.diaFaturamento, meses: proposta.vigenciaMeses }}
           onChange={(p) => onChange({
             ...(p.passo !== undefined && repeticaoDaProposta(p.passo)), ...(p.inicio !== undefined && { dataInicioContrato: p.inicio }),
             ...(p.diaGeracao !== undefined && { diaFaturamento: p.diaGeracao }), ...(p.meses !== undefined && { vigenciaMeses: p.meses }),
@@ -122,7 +125,7 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
       <div className="card-padded">
         <FormSection title="Dados do contrato proposto">
           <FormGrid cols={3}>
-            <FormField label="Valor mensal (R$)" required name="valorMensal">
+            <FormField label={`${rotuloValorDaProposta(repeticao)} (R$)`} hint={passo > 1 ? `Cobrado ${textoFrequencia(passo)}` : undefined} required name="valorMensal">
               <InputDinheiro semPrefixo className="text-left" valor={proposta.valorMensal === "" ? null : Number(proposta.valorMensal)}
                 onChange={(v) => onChange({ valorMensal: v == null ? "" : String(v) })} />
               {totalItens > 0 && Number(proposta.valorMensal || 0) !== totalItens && (

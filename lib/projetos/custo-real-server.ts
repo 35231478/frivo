@@ -15,6 +15,7 @@ import { comprasDaOsForaDoEstoque, comprasSemNotaNaObra, custosNaObra, passouPel
 import { custoReal, horasDaAtividade, type ContaObra, type CustoReal, type FontesCustoReal, type HorasPessoa } from "@/lib/projetos/custo-real";
 import { movimentosDasOs } from "@/lib/estoque/custo-os-server";
 import { horasSemDobra } from "@/lib/projetos/horas-simultaneas-server";
+import { trechosNaoConcluidos } from "@/lib/projetos/horas-nao-concluidas-server";
 import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
 import { contasDeFolha } from "@/lib/financeiro/sigilo-folha-server";
 import { juntarFolha, PREFIXO_FOLHA, ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
@@ -45,6 +46,19 @@ export async function custosPorHora(db: Db, empresaId: string, ids: string[]): P
     const c = calcularCusto(dados, modeloAplicado(modelos, dados.regime as Regime, t.folha?.modeloEncargosId)?.itens ?? []);
     return [t.id, { nome: t.nome, custoHora: c.total > 0 ? c.custoHora : 0 }];
   }));
+}
+
+/** As atividades com horas no custo: as encerradas e os trechos das reabertas que terminaram como "Não concluída" */
+export async function atividadesComHoras(db: Db, empresaId: string, { osIds, fim }: { osIds?: readonly string[]; fim?: { gte: Date; lt: Date } }): Promise<AtividadeCusto[]> {
+  const daOs = osIds ? { ordemServicoId: { in: [...osIds] } } : {};
+  const [encerradas, trechos] = await Promise.all([
+    db.atividadeOs.findMany({
+      where: { empresaId, ...daOs, status: { not: "CANCELADA" }, iniciadaEm: { not: null }, concluidaEm: { ...fim, not: null } },
+      select: SELECT_ATIVIDADE_CUSTO,
+    }),
+    trechosNaoConcluidos(db, empresaId, { ...(osIds && { atividade: daOs }), ...(fim && { inicio: fim }) }),
+  ]);
+  return [...encerradas, ...trechos];
 }
 
 /** A atividade concluída como o custo real lê: as pessoas, as pausas e o custo por hora congelado na conclusão */
@@ -102,10 +116,7 @@ export async function fontesDasObras(empresaId: string, ids: readonly string[], 
         ${passouPeloEstoque(empresaId, { ref: Prisma.sql`n.id`, produto: Prisma.sql`i.produto_id`, obra: Prisma.sql`i.projeto_id` })} AS passou
       FROM notas_compra_itens i JOIN notas_compra n ON n.id = i.nota_id
       WHERE n.empresa_id = ${empresaId} AND n.status = 'LANCADA' AND i.projeto_id IN (${Prisma.join([...ids])})`,
-    osIds.length ? db.atividadeOs.findMany({
-      where: { empresaId, ordemServicoId: { in: osIds }, status: { not: "CANCELADA" }, iniciadaEm: { not: null }, concluidaEm: { not: null } },
-      select: SELECT_ATIVIDADE_CUSTO,
-    }) : Promise.resolve([]),
+    osIds.length ? atividadesComHoras(db, empresaId, { osIds }) : Promise.resolve([]),
     osIds.length ? db.despesaCampo.findMany({ where: { empresaId, ordemServicoId: { in: osIds }, status: "APROVADA" }, select: { ordemServicoId: true, valor: true, categoria: true } }) : Promise.resolve([]),
     db.contaPagar.findMany({
       where: { empresaId, projetoId: { in: [...ids] }, status: { not: "CANCELADO" } },

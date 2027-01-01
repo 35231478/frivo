@@ -93,6 +93,7 @@ describe.skipIf(!URL_PG)("Projetos O-3 — o custo por hora congelado na conclus
   afterAll(async () => { await prisma?.$disconnect(); execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" }); });
 
   beforeEach(async () => {
+    vi.useRealTimers();
     await prisma.projeto.deleteMany({});
     await prisma.ordemServico.deleteMany({});
     await prisma.numeracao.deleteMany({});
@@ -179,6 +180,8 @@ describe.skipIf(!URL_PG)("Projetos O-3 — o custo por hora congelado na conclus
   });
 
   it("reabrir e concluir de novo sobrescreve com o custo da nova conclusão; quem saiu da equipe sai do apontamento", async () => {
+    // O relógio parado: reabrir grava a pausa desde a conclusão, e a demora da máquina sairia das horas
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date() });
     const a = await atividade(os1, { status: "EM_ANDAMENTO", iniciadaEm: new Date(Date.now() - 2 * H) }, ["bruno"]);
     expect((await chamar(ATIVIDADE, "PUT", { id: os1, atividadeId: a }, { status: "CONCLUIDA" })).status).toBe(200);
     expect(await apontamentos(a)).toEqual([["bruno", 10, "CONCLUSAO"], ["rita", 20, "CONCLUSAO"]]);
@@ -191,6 +194,7 @@ describe.skipIf(!URL_PG)("Projetos O-3 — o custo por hora congelado na conclus
     expect(await apontamentos(a)).toEqual([["rita", 40, "CONCLUSAO"]]);
     // 1 h × 40 = R$ 40,00
     expect(await custo()).toMatchObject({ horas: 1, valor: 40, horasCustoDeHoje: 0 });
+    vi.useRealTimers();
   });
 
   it("a OS fora de obra, a atividade não concluída e a outra empresa não ganham apontamento", async () => {

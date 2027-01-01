@@ -61,6 +61,7 @@ export const ACAO_EVENTO_RECEITA: Record<string, string> = {
   COBRANCA_ENVIADA: "Enviou a cobrança da receita",
   CONFIRMACAO_ENVIADA: "Enviou a confirmação de pagamento da receita",
   FATURADA: "Faturou a receita",
+  LIBERADA_SEM_NOTA: "Liberou sem a nota fiscal a receita",
   REABERTA: "Voltou para previsão a receita",
   RETENCOES: "Alterou as retenções da receita",
   TARIFA_LANCADA: "Lançou a tarifa do banco na receita",

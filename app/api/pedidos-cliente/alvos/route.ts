@@ -1,3 +1,4 @@
+import { valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
 import { NextRequest, NextResponse } from "next/server";
 import { idsNoEscopo } from "@/lib/escopo/proprios-server";
 import { auth } from "@/lib/auth";
@@ -45,12 +46,12 @@ export async function GET(req: NextRequest) {
   const cliente = { select: { id: true, nome: true, nomeFantasia: true, comprasNome: true, comprasEmail: true, comprasTelefone: true } };
   const [oss, orcs, valores] = await Promise.all([
     osIds.length ? prisma.ordemServico.findMany({ where: { id: { in: osIds }, empresaId }, select: { ...SELECT_PEDIDO_OS, numero: true, chamadoNumero: true, clienteId: true, pedidoCliente: pedido, cliente: { select: { ...cliente.select, exigePcAntesNf: true, exigePedidoExecutar: true } } } }) : [],
-    orcIds.length ? prisma.orcamento.findMany({ where: { id: { in: orcIds }, empresaId }, select: { ...SELECT_PEDIDO_ORCAMENTO, codigo: true, clienteId: true, totalGeral: true, pedidoCliente: pedido, cliente: { select: { ...cliente.select, exigePcAntesNf: true, exigePedidoExecutar: true } } } }) : [],
+    orcIds.length ? prisma.orcamento.findMany({ where: { id: { in: orcIds }, empresaId }, select: { ...SELECT_PEDIDO_ORCAMENTO, codigo: true, clienteId: true, tipo: true, totalGeral: true, valorMensal: true, pedidoCliente: pedido, cliente: { select: { ...cliente.select, exigePcAntesNf: true, exigePedidoExecutar: true } } } }) : [],
     valoresDasOs(osIds),
   ]);
   const itens = [
     ...oss.map((o) => ({ tipo: "os" as const, id: o.id, numero: o.chamadoNumero ?? o.numero, clienteId: o.clienteId, valor: valores.get(o.id) ?? 0, aguardando: aguardandoPedido(situacaoDaOs(o)), pedido: o.pedidoCliente, liberado: !!o.pedidoLiberadoEm })),
-    ...orcs.map((o) => ({ tipo: "orcamento" as const, id: o.id, numero: o.codigo, clienteId: o.clienteId, valor: Number(o.totalGeral) || 0, aguardando: aguardandoPedido(situacaoDoOrcamento(o)), pedido: o.pedidoCliente, liberado: !!o.pedidoLiberadoEm })),
+    ...orcs.map((o) => ({ tipo: "orcamento" as const, id: o.id, numero: o.codigo, clienteId: o.clienteId, valor: valorDaNegociacao(o), aguardando: aguardandoPedido(situacaoDoOrcamento(o)), pedido: o.pedidoCliente, liberado: !!o.pedidoLiberadoEm })),
   ];
   // A fatura de contrato não tem OS nem orçamento: a gaveta mostra a própria fatura, o total dela e o último pedido usado
   const fatura = medicaoId && pode(session.user.permissoes, "financeiro", "medicoes", session.user.role) ? await faturaSemOrigem(empresaId, medicaoId) : null;

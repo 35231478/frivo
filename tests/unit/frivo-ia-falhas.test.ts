@@ -97,6 +97,15 @@ describe("texto com cara de instrução nos dados", () => {
 
 describe("ação que ninguém pediu", () => {
   const COBRANCA = { cliente: "Restaurante", descricao: "Instalação", valor: 980, vencimento: "2026-12-30" };
+  it("remarcar e trocar quem vai: qualquer verbo serve, desde que a pessoa diga a OS ou o cliente e o novo dia ou o nome", () => {
+    const visita = { cliente: "santa clara", data: "2026-12-18" }, troca = { cliente: "santa clara", tecnico: "bruno" };
+    for (const f of ["a santa clara desce pra sexta 9h", "santa clara só na sexta", "pode jogar a santa clara pra sexta?"]) expect(acaoSemPedido("preparar_agendamento", visita, [f]), f).toBeNull();
+    for (const f of ["santa clara fica com o bruno", "dá pra botar o bruno na santa clara?"]) expect(acaoSemPedido("preparar_troca_tecnico", troca, [f]), f).toBeNull();
+    // Pergunta, lista e o que só o registro dizia continuam barrados
+    for (const f of ["quem vai na santa clara na sexta", "a santa clara é na sexta?", "visitas da santa clara na sexta", "pode ver a santa clara de sexta?", "padaria na sexta", "santa clara"]) expect(acaoSemPedido("preparar_agendamento", visita, [f]), f).toMatch(/não pediu/);
+    for (const f of ["o bruno vai na santa clara?", "onde está o bruno", "santa clara na sexta"]) expect(acaoSemPedido("preparar_troca_tecnico", troca, [f]), f).toMatch(/não pediu/);
+  });
+
   it("preparar_* só com o pedido nas palavras da pessoa", () => {
     expect(acaoSemPedido("preparar_cobranca", COBRANCA, ["Resumo da OS-108"])).toMatch(/não pediu/);
     expect(acaoSemPedido("preparar_os", {}, ["Como está a OS-103?"])).toMatch(/não pediu/);

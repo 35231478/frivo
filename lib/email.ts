@@ -121,6 +121,22 @@ const cabecalhoParar = (token: string, pessoas: number) => (pessoas === 1
   ? { "List-Unsubscribe": `<${apiDeAvisos(baseUrl(), token)}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }
   : { "List-Unsubscribe": `<${paginaDeAvisos(baseUrl(), token)}>` });
 
+/**
+ * A mensagem que `enviarEmail` mandaria com o modelo de hoje (o da empresa ou o padrão), em texto, para quem confirma ler
+ * antes: o assunto e cada parágrafo. Sem botão, logo nem rodapé. null: o modelo está desligado.
+ */
+export async function textoDoEmail(empresaId: string, p: { tipo: string; variaveis: Record<string, string>; dados?: { rotulo: string; valor: string | null | undefined }[] }): Promise<{ assunto: string; paragrafos: string[] } | null> {
+  const [visual, salvo] = await Promise.all([visualDaEmpresa(empresaId), prisma.emailTemplate.findUnique({ where: { empresaId_tipo: { empresaId, tipo: p.tipo } } })]);
+  const def = TEMPLATES_PADRAO.find((t) => t.tipo === p.tipo), tpl = salvo && modeloAtual(salvo);
+  if (!visual || (tpl && !tpl.ativo)) return null;
+  const vars = { empresa_nome: visual.dados.nome, empresa_telefone: visual.dados.telefone ?? "", empresa_email: visual.empresa.email ?? "", empresa_site: visual.empresa.site ?? "", ...p.variaveis };
+  const corpo = substituirVariaveis(tpl?.corpo ?? def?.corpo ?? "", vars).replace(/<(?:br\s*\/?|\/(?:p|div|li|h\d|tr))>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
+  return {
+    assunto: substituirVariaveis(tpl?.assunto ?? def?.assunto ?? "{{empresa_nome}}", vars),
+    paragrafos: [...corpo.split("\n"), ...(p.dados ?? []).filter((d) => d.valor?.trim()).map((d) => `${d.rotulo}: ${d.valor}`)].map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean),
+  };
+}
+
 /** Envia um e-mail usando um template (tipo) e registra no email_log. */
 export async function enviarEmail(empresaId: string, p: {
   tipo: string;
