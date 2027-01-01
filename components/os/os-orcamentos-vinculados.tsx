@@ -9,6 +9,7 @@ import { Calculator, ExternalLink, Link2, Unlink, X } from "lucide-react";
 import { formatarData, formatarMoeda, cn, LABELS_STATUS_ORCAMENTO, CLASSE_STATUS_ORCAMENTO } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
+import { valeOValorMensal, valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
 import { OsNovoOrcamento } from "@/components/os/os-novo-orcamento";
 import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
@@ -21,7 +22,9 @@ interface OrcamentoVinculado {
     status: string;
     /** Sem Orçamentos › Visualizar (ou de outro vendedor), o servidor não manda o valor nem o link: só o código e a situação */
     semAcesso?: boolean;
+    tipo?: string;
     totalGeral?: unknown;
+    valorMensal?: unknown;
     criadoEm: Date | string;
     validadeEm?: Date | string | null;
     tokenPublico?: string;
@@ -33,7 +36,15 @@ interface OrcamentoDisponivel {
   codigo: string;
   nome: string;
   status: string;
+  tipo?: string;
   totalGeral: unknown;
+  valorMensal?: unknown;
+}
+
+/** Na venda recorrente, o valor de cada cobrança */
+function ValorDoOrcamento({ o }: { o: { tipo?: string; totalGeral?: unknown; valorMensal?: unknown } }) {
+  const c = { tipo: o.tipo ?? "COMUM", totalGeral: o.totalGeral, valorMensal: o.valorMensal };
+  return <>{formatarMoeda(valorDaNegociacao(c))}{valeOValorMensal(c) && <span className="block text-right text-xs font-normal text-ink-muted" data-por-cobranca>por cobrança</span>}</>;
 }
 
 interface OsOrcamentosVinculadosProps {
@@ -172,7 +183,7 @@ export function OsOrcamentosVinculados({ osId, clienteId, numeroOs, vinculados: 
                     <p className="text-sm text-ink truncate">{o.nome}</p>
                   </div>
                   <span className="text-sm font-semibold text-ink shrink-0">
-                    {formatarMoeda(Number(o.totalGeral))}
+                    <ValorDoOrcamento o={o} />
                   </span>
                   <Button
                     variant="primary"
@@ -211,7 +222,7 @@ export function OsOrcamentosVinculados({ osId, clienteId, numeroOs, vinculados: 
                 {!v.orcamento.semAcesso && <ExternalLink className="w-3.5 h-3.5 text-ink-muted shrink-0" />}
               </LinhaOrcamento>
               {!v.orcamento.semAcesso && <span className="text-sm font-semibold text-ink shrink-0">
-                {formatarMoeda(Number(v.orcamento.totalGeral))}
+                <ValorDoOrcamento o={v.orcamento} />
               </span>}
               {podeVincular && !v.orcamento.semAcesso && <button
                 type="button"

@@ -13,6 +13,7 @@
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { valeOValorMensal, valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
 import { enquantoDerTempo } from "@/lib/rotinas/tempo";
 import { temModulo, empresasComModulo } from "@/lib/modulos/servidor";
 import { pode, permissoesDoUsuario } from "@/lib/permissoes";
@@ -204,7 +205,7 @@ export async function pendenciaDaOs(empresaId: string, osId: string, agora = new
     prisma.orcamento.findMany({
       where: { empresaId, osOrigemId: osId },
       orderBy: { criadoEm: "asc" },
-      select: { id: true, codigo: true, nome: true, status: true, totalGeral: true, enviadoEm: true, criadoEm: true, osGerada: { select: { id: true, numero: true } } },
+      select: { id: true, codigo: true, nome: true, status: true, tipo: true, totalGeral: true, valorMensal: true, enviadoEm: true, criadoEm: true, osGerada: { select: { id: true, numero: true } } },
     }),
     prisma.atividadeOs.findMany({
       where: { ordemServicoId: osId, empresaId, status: { not: "CANCELADA" } },
@@ -222,7 +223,7 @@ export async function pendenciaDaOs(empresaId: string, osId: string, agora = new
       origemTexto: textoDaOrigem({ origem: p.origem, tecnico, tipos: tiposQuePedem }),
       pedidoTecnico: textoDoPedido(p.atividade?.precisaOrcamentoObs, p.atividade?.medidasOrcamento),
     } : null,
-    orcamentos: nascidos.map((o) => ({ ...o, totalGeral: Number(o.totalGeral), enviadoEm: o.enviadoEm?.toISOString() ?? null, criadoEm: o.criadoEm.toISOString() })),
+    orcamentos: nascidos.map(({ tipo, valorMensal, ...o }) => ({ ...o, totalGeral: valorDaNegociacao({ tipo, valorMensal, totalGeral: o.totalGeral }), porCobranca: valeOValorMensal({ tipo, valorMensal, totalGeral: o.totalGeral }), enviadoEm: o.enviadoEm?.toISOString() ?? null, criadoEm: o.criadoEm.toISOString() })),
   };
 }
 

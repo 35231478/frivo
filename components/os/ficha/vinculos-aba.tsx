@@ -1,5 +1,6 @@
 "use client";
 
+import { valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { semAcento } from "@/lib/listagem";
 import { useEffect, useMemo, useState } from "react";
@@ -28,7 +29,7 @@ import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-d
 const ICONE: Record<TipoVinculo, LucideIcon> = { contrato: FileSignature, pmoc: ClipboardList, obra: HardHat, orcamento: FileText, os: Link2 };
 
 type OsAchada = Omit<OsLigada, "vinculoId">;
-interface OrcamentoLivre { id: string; codigo: string; nome: string; status: string; totalGeral: unknown }
+interface OrcamentoLivre { id: string; codigo: string; nome: string; status: string; tipo: string; totalGeral: unknown; valorMensal: unknown }
 
 export function VinculosAba({ osId, os, ligadasIniciais = null, podeEditar, onContagem }: {
   osId: string;
@@ -192,7 +193,7 @@ function EscolherOrcamento({ osId, onEscolher }: { osId: string; onEscolher: (o:
                     <span className="block text-sm font-medium text-ink">{o.codigo}</span>
                     <span className="block text-xs text-ink-muted truncate">{[o.nome, LABELS_STATUS_ORCAMENTO[o.status]].filter(Boolean).join(" · ")}</span>
                   </span>
-                  <span className="shrink-0 text-sm font-semibold text-ink tabular-nums">{formatarMoeda(Number(o.totalGeral))}</span>
+                  <span className="shrink-0 text-sm font-semibold text-ink tabular-nums">{formatarMoeda(valorDaNegociacao(o))}</span>
                 </button>
               </li>
             ))}

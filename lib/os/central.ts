@@ -51,7 +51,7 @@ export interface OsCentralEntrada {
   comissaoExecutor?: boolean;
   /** OS de contrato fatura pela medição do contrato; a avulsa, pelo "Faturar" da própria OS */
   contratoId?: string | null;
-  orcamentos: { orcamentoId?: string; orcamento: { status: string; totalGeral: unknown } }[];
+  orcamentos: { orcamentoId?: string; orcamento: { status: string; tipo?: string; totalGeral: unknown } }[];
   /** Orçamento que GEROU a OS: os itens dele já estão em itensOrcamento (não somar o total de novo) */
   orcamentoOrigemId?: string | null;
   servicosAdicionais?: { statusCobranca: string }[];
@@ -133,9 +133,9 @@ export function centralDaOs(os: OsCentralEntrada, agora: Date = new Date()) {
     : null;
 
   // Valor: orçado = itens da OS + orçamentos vinculados APROVADOS (menos o de origem, cujos itens
-  // já vieram para a OS); medido = medições válidas
+  // já vieram para a OS, e a venda recorrente, que se cobra pelo contrato); medido = medições válidas
   const orcado = os.itensOrcamento.reduce((s, i) => s + num(i.valorTotal), 0)
-    + os.orcamentos.filter((o) => o.orcamento.status === "APROVADO" && !(os.orcamentoOrigemId && o.orcamentoId === os.orcamentoOrigemId))
+    + os.orcamentos.filter((o) => o.orcamento.status === "APROVADO" && o.orcamento.tipo !== "PROPOSTA_CONTRATO" && !(os.orcamentoOrigemId && o.orcamentoId === os.orcamentoOrigemId))
       .reduce((s, o) => s + num(o.orcamento.totalGeral), 0);
   const medido = os.medicoes.filter(medicaoValida).reduce((s, m) => s + num(m.valorTotal), 0);
   const pagamento = situacaoPagamento(os, orcado);

@@ -426,7 +426,7 @@ function Formulario({
 
   // Tipo de venda (22/12, como no Conta Azul): venda avulsa (o orçamento comum: cobra uma vez, à vista ou parcelado) ou
   // venda recorrente (a proposta de contrato: aprovada, vira contrato e cobra todo mês). Só o rascunho é editável, então
-  // dá para trocar enquanto não sai; dentro da OS (gaveta) é sempre avulsa.
+  // dá para trocar enquanto não sai. Dentro da OS (gaveta): Orçamento ou Venda recorrente, sempre como proposta ao cliente.
   const { pode } = usePermissoes();
   const podeAprovarVenda = pode("orcamentos", "aprovar");
   const podeCriarContrato = pode("contratos", "criar");
@@ -440,7 +440,7 @@ function Formulario({
   // orçamento que já existe nunca aprova nada sozinho: abre como Orçamento ou como proposta aguardando o cliente.
   const [modoVenda, setModoVenda] = useState<ModoVenda>(r ? r.modoVenda : criarVenda || aprovada ? "AVULSA" : vendaPedida ?? (tipo === "PROPOSTA_CONTRATO" ? "RECORRENTE" : inicial?.dataVenda && !embutido ? "AVULSA" : "ORCAMENTO"));
   const ehAvulsa = modoVenda === "AVULSA" && !embutido;
-  const ehRecorrente = modoVenda === "RECORRENTE" && !embutido;
+  const ehRecorrente = modoVenda === "RECORRENTE";
   const mudarModo = (m: ModoVenda) => { setModoVenda(m); setTipo(m === "RECORRENTE" ? "PROPOSTA_CONTRATO" : "COMUM"); };
   // Contrato direto: o formulário dele, criado em Contratos (só Contratos › Criar)
   const contratoDireto = !!contrato && mode === "novo" && !embutido;
@@ -1337,6 +1337,7 @@ function Formulario({
         <FormSection title="Informações">
           {embutido ? (
             <FormGrid cols={2}>
+              <TipoDaVenda semAvulsa valor={modoVenda} onChange={mudarModo} podeAprovar={podeAprovarVenda} />
               {campoNome}
               {campoCliente}
               {campoValidade}

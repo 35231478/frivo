@@ -105,7 +105,8 @@ describe("central da OS (números-chave, pagamento, o que falta)", () => {
         at("CANCELADA", { equipamentos: [{ feito: true }] }),
       ],
       itensOrcamento: [{ valorTotal: "150.50" }, { valorTotal: 49.5 }],
-      orcamentos: [{ orcamento: { status: "APROVADO", totalGeral: "1000" } }, { orcamento: { status: "ENVIADO", totalGeral: "999" } }],
+      // A venda recorrente aprovada se cobra pelo contrato: não entra no valor da OS
+      orcamentos: [{ orcamento: { status: "APROVADO", totalGeral: "1000" } }, { orcamento: { status: "ENVIADO", totalGeral: "999" } }, { orcamento: { status: "APROVADO", tipo: "PROPOSTA_CONTRATO", totalGeral: "450" } }],
       medicoes: [{ status: "GERADA", valorTotal: "800" }, { status: "CANCELADA", valorTotal: "5000" }],
     }), AGORA);
     expect(c.atividades).toEqual({ total: 2, concluidas: 1 });
