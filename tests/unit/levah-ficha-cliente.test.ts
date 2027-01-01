@@ -141,9 +141,10 @@ describe("cabeçalho: só o que importa", () => {
 
 describe("cabeçalho: o botão único \"Novo ▾\"", () => {
   const so = (...p: string[]) => (m: string, a: string) => p.includes(`${m}.${a}`);
-  it("com tudo: OS, orçamento, contrato e envio de documentação, já com o cliente", () => {
+  it("com tudo: OS, equipamento, orçamento, contrato e envio de documentação, já com o cliente", () => {
     expect(itensDoNovo("c 1", true, () => true)).toEqual([
       { id: "os", rotulo: "Ordem de serviço", href: "/ordens/nova?clienteId=c%201" },
+      { id: "equipamento", rotulo: "Equipamento", href: "/equipamentos/novo?clienteId=c%201&de=%2Fclientes%2Fc%201" },
       { id: "orcamento", rotulo: "Orçamento", href: "/orcamentos/novo?clienteId=c%201" },
       { id: "contrato", rotulo: "Contrato", href: "/contratos/novo?clienteId=c%201" },
       { id: "documentacao", rotulo: "Envio de documentação da equipe", href: "/documentacao-equipe/novo?clienteId=c%201" },
@@ -151,6 +152,7 @@ describe("cabeçalho: o botão único \"Novo ▾\"", () => {
   });
   it("cada item pela sua permissão de criar (documentação: enviar)", () => {
     expect(itensDoNovo("c1", true, so("ordens.criar")).map((i) => i.id)).toEqual(["os"]);
+    expect(itensDoNovo("c1", true, so("equipamentos.criar")).map((i) => i.id)).toEqual(["equipamento"]);
     expect(itensDoNovo("c1", true, so("orcamentos.criar")).map((i) => i.id)).toEqual(["orcamento"]);
     expect(itensDoNovo("c1", true, so("contratos.criar")).map((i) => i.id)).toEqual(["contrato"]);
     expect(itensDoNovo("c1", true, so("documentos.enviar")).map((i) => i.id)).toEqual(["documentacao"]);

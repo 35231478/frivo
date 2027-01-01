@@ -1,4 +1,5 @@
 import { temModulo } from "@/lib/modulos/servidor";
+import { marcaDaOs } from "@/lib/os/ja-feita/registro-server";
 import { equipamentosForaDoPlano } from "@/lib/pmoc-fora-do-plano-server";
 import { equipamentosDesinstalados } from "@/lib/equipamento/desinstalados-server";
 import type { Metadata } from "next";
@@ -46,7 +47,7 @@ import { whereToquesDaVisita } from "@/lib/os/comecou";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
 
-type PropsOs = { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; conferir?: string }> };
+type PropsOs = { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; conferir?: string; agendar?: string }> };
 
 export default async function OsDetalhePage(props: PropsOs) {
   try { return await paginaDaOs(props); } finally { osPronta(); }
@@ -60,7 +61,7 @@ async function mudouDesde(lida: { id: string; empresaId: string; atualizadoEm: D
 
 async function paginaDaOs({ params, searchParams }: PropsOs) {
   const { id } = await params;
-  const { aba, conferir } = await searchParams;
+  const { aba, conferir, agendar } = await searchParams;
   const session = await exigirSessao();
   // COM-1: "Ver só os próprios" — o registro de outro vendedor não existe para esta pessoa
   if (!(await noEscopo(session.user, "ordem", id))) notFound();
@@ -191,7 +192,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
   const [
     [galeria, pedidos], contasReceber, despesasQtd, formulariosQtd, cobranca, cfg, comissaoExecutor, conferencia, pmoc,
     foraDoPlano, obra, vinculosQtd, mesesFechadosDoAtraso, materiaisAFaturar, conversasWhatsapp, avisosChegada, podeFaturarMateriais, garantia,
-    fotosTecnicos, fotosUsuarios, desinstalados,
+    fotosTecnicos, fotosUsuarios, desinstalados, registroDepois,
   ] = await Promise.all([
     // Fotos & anexos do serviço (só metadados; as imagens são servidas à parte)
     Promise.all([carregarGaleria(empresaId, os.id), pedidoDasOs(empresaId, [os.id])]),
@@ -271,13 +272,15 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
     fotosDosUsuarios(empresaId, os.historico.map((h) => h.usuarioId)).catch(() => new Map<string, string>()),
     // 24/12: o equipamento desinstalado nesta OS que segue ativo (o escritório inativa num toque); tolerante
     pode(u.permissoes, "equipamentos", "excluir", u.role) ? equipamentosDesinstalados(empresaId, os.id).catch(() => []) : [],
+    // OS do que já foi feito: quem registrou depois do serviço, e quando
+    marcaDaOs(empresaId, os.id),
   ]);
   const { fatura, notaEmitida, faturamento, nadaACobrar } = cobranca;
   for (const a of os.atividades) for (const t of [a.tecnico, ...a.tecnicosEquipe.map((x) => x.tecnico)]) if (t) Object.assign(t, { avatar: fotosTecnicos.get(t.id) ?? null });
   for (const h of os.historico) if (h.usuario) Object.assign(h.usuario, { avatar: fotosUsuarios.get(h.usuario.id) ?? null });
   // A19: o "Em andamento" ao vivo no cabeçalho (a atividade correndo sem pausa; chave da empresa, padrão ligada)
   const aoVivoDesde = (cfg?.osAndamentoAoVivo ?? true)
-    ? inicioAoVivo(os.atividades.map((a) => ({ status: a.status, iniciadaEm: a.iniciadaEm, dataAgendada: a.dataAgendada, pausada: a.pausas.some((p) => !p.fim), retomadaEm: retomadaDaReabertura(a.iniciadaEm, a.pausas) })))
+    ? inicioAoVivo(os.atividades.map((a) => ({ status: a.status, iniciadaEm: a.iniciadaEm, dataAgendada: a.dataAgendada, concluidaEm: a.concluidaEm, pausada: a.pausas.some((p) => !p.fim), retomadaEm: retomadaDaReabertura(a.iniciadaEm, a.pausas) })))
     : null;
 
   // Custo na OS: sem permissão de ver custo (lib/estoque/custo-acesso), o custo dos materiais NÃO vai ao navegador
@@ -285,7 +288,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
   const itensOrcamento = verCusto ? os.itensOrcamento : semCustoNosItensOs(os.itensOrcamento);
   // Decimal não atravessa para a tela (lib/decimal): o item de orçamento e os materiais, o valor do serviço adicional,
   // o total do orçamento ligado e o da medição/conta vão como número. O corte do custo (verCusto) já foi feito acima
-  return <OsDetalhe versao={versao} verCusto={verCusto} os={semDecimal({ ...os, medicaoItens: undefined, orcamentos: orcamentosVisiveis(os.orcamentos, u), conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento: veCobranca ? faturamento : null, nadaACobrar, precosAprovados: cobranca.precosAprovados, garantia, conferencia, notaEmitida, pmoc, desinstalados,
+  return <OsDetalhe versao={versao} verCusto={verCusto} os={semDecimal({ ...os, medicaoItens: undefined, orcamentos: orcamentosVisiveis(os.orcamentos, u), conversasWhatsapp, registroDepois, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento: veCobranca ? faturamento : null, nadaACobrar, precosAprovados: cobranca.precosAprovados, garantia, conferencia, notaEmitida, pmoc, desinstalados,
     // O equipamento retirado não se oferece para o plano
     foraDoPlano: foraDoPlano.filter((f) => !desinstalados.some((d) => d.equipamentoId === f.equipamentoId)), obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
     // A26: a conversa da OS entre as equipes (Equipes › App do colaborador; padrão ligada)
@@ -296,5 +299,5 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
     regraMateriais: regraDeCobranca(os.cobrancaMateriais ?? regraDoContrato(os.contrato?.materiaisCampo) ?? cfg?.orcamentoCobrancaMateriais),
     modoMateriaisCampo: os.emGarantia ? null : os.contrato?.materiaisCampo ?? null, podeFaturarMateriais, materiaisAFaturar,
     // Previsto x executado: a quantidade dos serviços do orçamento vai como número (Decimal não atravessa para a tela)
-    orcamentoOrigem: os.orcamentoOrigem ? { ...origemVisivel(os.orcamentoOrigem, u), servicos: os.orcamentoOrigem.servicos.map((s) => ({ quantidade: Number(s.quantidade) })) } : null })} abaInicial={aba} conferirInicial={conferir === "1"} />;
+    orcamentoOrigem: os.orcamentoOrigem ? { ...origemVisivel(os.orcamentoOrigem, u), servicos: os.orcamentoOrigem.servicos.map((s) => ({ quantidade: Number(s.quantidade) })) } : null })} abaInicial={aba} conferirInicial={conferir === "1"} agendarInicial={agendar === "1"} />;
 }

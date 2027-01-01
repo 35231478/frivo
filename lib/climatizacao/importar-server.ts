@@ -84,7 +84,7 @@ export async function importarDaBiblioteca(quem: { empresaId: string; usuarioId:
       const novos = await tx.servico.createManyAndReturn({
         data: servicos.map((s, i) => ({
           empresaId, codigo: codigosS[i], nome: s.nome, descricao: s.descricao, unidade: s.unidade, categoria: CATEGORIAS_SERVICO.find((c) => c.id === s.categoria)!.nome,
-          horasPrevistas: s.horas, equipePessoas: s.pessoas, origemBiblioteca: origemDoItem(s.id),
+          horasPrevistas: s.horas, equipePessoas: s.pessoas, visitasPrevistas: s.unidade === "m" ? 0 : null, origemBiblioteca: origemDoItem(s.id),
         })),
         select: { id: true, codigo: true },
       });

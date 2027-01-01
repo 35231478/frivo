@@ -201,6 +201,21 @@ describe("materiais e peças no construtor", () => {
     expect(corpo.produtos).toEqual([]);
   });
 
+  it("mudar a quantidade do serviço multiplica os materiais e a peça à parte; o envio leva quanto usa cada unidade", async () => {
+    respostas["GET /api/orcamentos/materiais-padrao?servicoId=s1"] = { status: 200, corpo: { materiais: MATERIAIS.map((m) => ({ ...m, quantidadePorUnidade: m.quantidade })) } };
+    await montarForm();
+    await adicionar("Pesquisar serviço ou produto por nome ou código...", "Instalação split");
+    await digitar($("input[data-campo='quantidade']"), "5");
+    await abrirMateriais();
+    expect($$<HTMLInputElement>("[data-qtd-material]").map((i) => i.value)).toEqual(["15", "5", "5", "5"]);
+    expect(txt($("[data-materiais-linha]"))).toMatch(/Ajuste no serviço: R\$\s?0,00.*Peças à parte: R\$\s?400,00/);
+    await digitar($("[data-material='tubo'] [data-qtd-material]"), "14");
+    await salvar();
+    const s = chamadas.find((c) => c.metodo === "POST" && c.url === "/api/orcamentos")!.corpo.servicos[0];
+    expect([s.quantidade, s.valorTotal]).toEqual([5, 3980]); // 5 × 800,00 − 1 × 20,00
+    expect(s.materiais.map((m: any) => [m.quantidade, m.quantidadePadrao, m.quantidadePorUnidade])).toEqual([[14, 15, 3], [5, 5, 1], [5, 5, 1], [5, 5, 1]]);
+  });
+
   it("valor manual na linha (badge + Recalcular); 'tirar' material da composição = não usado (abate 60); avulso entra integral; serviço sem composição ganha o painel sob demanda", async () => {
     await montarForm();
     await adicionar("Pesquisar serviço ou produto por nome ou código...", "Instalação split");

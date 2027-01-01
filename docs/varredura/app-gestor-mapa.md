@@ -501,3 +501,22 @@ Medição em 390 e 360: `docs/app-gestor/um-dia-do-dono-pequena.md`.
 | Baixa com os campos no fim e a conta vazia | Informar recebimento, Informar pagamento | dinheiro primeiro, conta única escolhida | corrigido, em PR próprio |
 | Caixa de marcar de 17 px, rodapé quebrado | Folha do mês | 44 px, total em cima dos botões | corrigido, em PR próprio |
 | Vencem hoje, aprovar despesa, DRE e Painel | Financeiro | nada | ok |
+
+## OS do que já foi feito (31/12)
+
+| Problema | Tela | O que mudou | Resultado |
+|---|---|---|---|
+| Serviço feito e ninguém abriu a OS | Ordens de serviço, seta do Novo | Serviço já feito: fala, QR, etiqueta e fotos montam o cartão | pronto |
+| O que não foi dito | Cartão de conferência | fica em branco, com "Não informado" | pronto |
+| Nomes e ordem diferentes da OS | Cartão de conferência | Dados do cliente, Dados da OS, Atividade e Atribuição de equipe, na ordem da OS | pronto |
+| Uma data só para início e fim | Cartão de conferência | Data e Hora de início, Data e Hora de conclusão, Descrição da conclusão | pronto |
+| Foto sem legenda | Cartão de conferência | legenda ao lado de cada foto, e Adicionar fotos sem voltar ao relato | pronto |
+| Checklist preenchido pela fala | Cartão de conferência | só entra depois de conferido | pronto |
+| Medição que não foi dita | Resultado | a OS fica em andamento, com o que falta | pronto |
+| Tempo da OS que falta concluir | Ficha, lista, painel, custo e app do técnico | vale o término informado: a duração não corre, e concluir depois mantém a hora | pronto |
+| Dois toques, rede caindo | Registrar OS | uma OS só | pronto |
+| Sem sinal | Relato e Registrar OS | guarda no aparelho e envia depois | pronto |
+| Quem registrou e quando | Topo da OS | Registrada depois do serviço, com nome, dia e hora | pronto |
+| Técnico que fez e não tinha OS | App, Nova OS | Serviço já feito, com a OS em nome de quem está no aparelho | pronto |
+
+Prints: `docs/prints/os-ja-feita/`.

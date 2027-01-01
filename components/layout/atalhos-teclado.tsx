@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Modal } from "@/components/ui/modal";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
-import { ATALHOS_NOVO, ESPERA_ATALHO_MS, itensNovoPermitidos, lerTecla, TECLA_NOVO, teclaDaTela } from "@/lib/atalhos/novo";
+import { ATALHOS_NOVO, ESPERA_ATALHO_MS, itensNovoPermitidos, lerTecla, podeTransferir, TECLA_NOVO, TECLA_TRANSFERENCIA, teclaDaTela } from "@/lib/atalhos/novo";
 
 const Tecla = ({ children }: { children: React.ReactNode }) => (
   <kbd className="inline-flex items-center justify-center min-w-6 h-6 px-1.5 text-xs font-semibold text-ink bg-surface-alt border border-surface-border rounded">{children}</kbd>
@@ -48,9 +48,9 @@ export function AtalhosTeclado() {
     <>
       {aguardando && (
         <div role="status" aria-live="polite" data-atalho-aguardando
-          className="hidden md:flex fixed bottom-4 left-1/2 -translate-x-1/2 z-50 items-center gap-3 rounded-lg border border-surface-border bg-surface px-3 py-2 shadow-lg text-sm text-ink">
+          className="hidden md:flex fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-max max-w-[min(60rem,calc(100vw-2rem))] flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-surface-border bg-surface px-3 py-2 shadow-lg text-sm text-ink">
           <span className="font-medium">Novo:</span>
-          {meus.map((a) => <span key={a.item} className="inline-flex items-center gap-1.5"><Tecla>{a.tecla.toUpperCase()}</Tecla> {a.rotulo}</span>)}
+          {meus.map((a) => <span key={a.item} className="inline-flex items-center gap-1.5 whitespace-nowrap"><Tecla>{a.tecla.toUpperCase()}</Tecla> {a.rotulo}</span>)}
         </div>
       )}
       <Modal aberto={ajuda} onFechar={() => setAjuda(false)} titulo="Atalhos de teclado" tamanho="md">
@@ -68,6 +68,12 @@ export function AtalhosTeclado() {
                     </span>
                   </li>
                 ))}
+                {podeTransferir(pode, tem) && (
+                  <li className="flex items-center justify-between py-2" data-atalho="transferencia">
+                    <span className="text-ink">Transferência</span>
+                    <span className="inline-flex items-center gap-1 text-ink-muted"><Tecla>Alt</Tecla>+<Tecla>{TECLA_TRANSFERENCIA.toUpperCase()}</Tecla></span>
+                  </li>
+                )}
               </ul>
             </section>
           )}

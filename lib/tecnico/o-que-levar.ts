@@ -109,8 +109,9 @@ export function materiaisPrevistosDaOs(linhas: readonly LinhaDaOs[]): MaterialPr
       }
       continue;
     }
-    // Serviço do catálogo sem material lançado: a composição padrão de hoje (kit aberto)
-    for (const m of expandirComposicao(l.composicao)) por(m.produtoId, m.nome, m.unidade, m.quantidade);
+    // Serviço do catálogo sem material lançado: a composição padrão de hoje (kit aberto) × a quantidade da linha
+    const vezes = qtd(l.quantidade) > 0 ? qtd(l.quantidade) : 1;
+    for (const m of expandirComposicao(l.composicao)) por(m.produtoId, m.nome, m.unidade, m.quantidade * vezes);
   }
   return somarMateriais([previstos]);
 }

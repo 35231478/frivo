@@ -19,7 +19,7 @@ export interface MaterialRetrato {
   produtoId: string | null; descricao: string; unidade: string; comportamento: "VENDA_A_PARTE" | "INCLUSO_NO_SERVICO";
   quantidade: number; quantidadePadrao: number; valorVendaUnit: number; custoUnit: number | null;
   origem: "SOLTO" | "KIT" | "AVULSO"; kitNome: string | null; ordem: number;
-  escalaComprimento?: boolean; arredondaCima?: boolean; quantidadePorMetro?: number | null; alteradoMao?: boolean;
+  escalaComprimento?: boolean; arredondaCima?: boolean; quantidadePorMetro?: number | null; alteradoMao?: boolean; quantidadePorUnidade?: number | null;
 }
 export interface LinhaRetrato {
   catalogoId: string | null; descricao: string; quantidade: number; valorUnitario: number;

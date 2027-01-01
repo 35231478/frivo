@@ -127,7 +127,7 @@ const PEDIDO: Record<string, RegExp> = {
   preparar_cancelamento_visita: /\b(can[cs]el\w*|desmarc\w*|suspend\w*|tir[ae]r?)\b/,
   preparar_ajuste_os: /\b(poe|coloc\w*|bot[ae]r?|mud[ae]r?|alter[ae]r?|deix[ae]r?|pass?[ae]r?|sub[ei]r?|baix[ae]r?|tro[ckq]\w*|aument\w*|estend\w*|prorrog\w*|adi[ae]r?)\b.{0,60}\b(ur[gj]\w*|priori\w*|prazo\w*|critic\w*|emergenc\w*|alta|baixa|normal)\b|\bprioriz\w*|\be urgente\b/,
   // "fecha a OS da padaria", "conclui a 107", "terminei no Sabor da Terra, usei 2 m de tubo", "dá baixa na OS". "Já foi concluída?" não é pedido
-  preparar_fechamento_os: /\b(fe[iy]?(ch|x)(a|ar|e|ei)|conclu(i|ir|a)|encerr(a|ar|e|ei)|finali[sz](a|ar|e|ei)|termin(a|ar|e|ei)|acab(a|ar|e|ei))\b|\bd(a|ar|e)\b.{0,20}\b(baixa|por (concluid|encerrad|terminad|fechad)[ao])\b/,
+  preparar_fechamento_os: /\b(fe[iy]?(ch|x)(a|ar|e|ei)|conclu(i|ir|a|e)|encerr?(a|ar|e|ei)|finali[sz](a|ar|e|ei)|termin(a|ar|e|ei)|acab(a|ar|e|ei))\b|\bd(a|ar|e)\b.{0,20}\b(bai?xa|por (concluid|encerrad|terminad|fechad)[ao])\b/,
   preparar_comentario: /\b(anot\w*|coment\w*|registr\w*|avis[ae]r?|escrev\w*|poe|coloc\w*|bot[ae]r?|deix[ae]r?|recado|observacao)\b/,
   preparar_os_pmoc: /\b([gj]er\w*|cri[ae]r?|abr[aei]\w*|fa[czs]\w*|lanc\w*|prepar\w*|solt\w*)\b.{0,60}\bpmo\w*/,
   // Orçamento, faturamento e cadastro (grupo 3): "orsamento", "jera", "fas"
@@ -172,6 +172,9 @@ export function valoresDoTexto(texto: string): Set<number> {
   }
   return out;
 }
+
+/** A fala pede esta ação (a mesma regra do bloqueio) */
+export const falaPede = (ferramenta: string, fala: string) => !!PEDIDO[ferramenta]?.test(normalizarFala(fala));
 
 /** Alguma ação foi pedida nas palavras da pessoa? Sem isso, nenhum preparar_* passaria (acaoSemPedido): nem vai ao modelo */
 export const pedeAlgumaAcao = (falas: readonly string[]) => falas.map((f) => normalizarFala(f)).some((t) => Object.values(PEDIDO).some((p) => p.test(t)));

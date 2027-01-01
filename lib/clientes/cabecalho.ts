@@ -90,7 +90,7 @@ export function perdasParaTela<P extends { valor?: number }>(perdas: P, veFinanc
   return resto as P;
 }
 
-export interface ItemNovo { id: "os" | "reclamacao" | "orcamento" | "contrato" | "documentacao"; rotulo: string; href: string }
+export interface ItemNovo { id: "os" | "equipamento" | "reclamacao" | "orcamento" | "contrato" | "documentacao"; rotulo: string; href: string }
 
 /**
  * O "Novo ▾" da ficha: o que se cria a partir do cliente, já com o cliente escolhido. Vazio = sem botão.
@@ -101,6 +101,7 @@ export function itensDoNovo(clienteId: string, ativo: boolean, pode: (modulo: st
   const q = `clienteId=${encodeURIComponent(clienteId)}`;
   const itens: (ItemNovo & { ok: boolean })[] = [
     { id: "os", rotulo: "Ordem de serviço", href: `/ordens/nova?${q}`, ok: pode("ordens", "criar") },
+    { id: "equipamento", rotulo: "Equipamento", href: `/equipamentos/novo?${q}&de=${encodeURIComponent(`/clientes/${clienteId}`)}`, ok: pode("equipamentos", "criar") },
     { id: "reclamacao", rotulo: "Reclamação do cliente", href: `/ocorrencias?registrar=reclamacao&${q}`, ok: ocorrencias && pode("ocorrencias", "tratarReclamacao") },
     { id: "orcamento", rotulo: "Orçamento", href: `/orcamentos/novo?${q}`, ok: pode("orcamentos", "criar") },
     { id: "contrato", rotulo: "Contrato", href: `/contratos/novo?${q}`, ok: pode("contratos", "criar") },

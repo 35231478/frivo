@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { AlertTriangle, Check, X } from "lucide-react";
-import { InputData } from "@/components/ui/input-data";
+import { CobrancaFecharOs } from "@/components/ia/cobranca-fechar-os";
+import { FormulariosFecharOs } from "@/components/ia/formularios-fechar-os";
 import { InputNumero } from "@/components/ui/input-numero";
 import { chaveHojeBR } from "@/lib/fuso";
 import {
   alternarPasso, faltaNoPasso, podeMarcar, TITULO_PASSO, travadoPor, valorDaFatura, valorDoMaterial,
-  type FormularioFechar, type PassoDoFechamento, type ResultadoPasso,
+  type FormularioFechar, type OsDoFechamento, type PassoDoFechamento, type ResultadoPasso,
 } from "@/lib/ia/fechar-os";
+import { formatarDiaCivil } from "@/lib/os/prazos";
 import { cn, formatarMoeda } from "@/lib/utils";
 
 /**
@@ -25,11 +27,29 @@ export function FormularioFecharOs({ valor, onChange, travado, aoAbrir }: {
   const hoje = chaveHojeBR();
   return (
     <fieldset disabled={travado} className="mt-2 min-w-0" data-formulario-fechar>
-      {valor.os.cliente && <p className="break-words text-ink">{valor.os.cliente}</p>}
+      <DadosDaOs os={valor.os} />
+      {valor.os.id && <FormulariosFecharOs osId={valor.os.id} aoAbrir={aoAbrir} />}
       <ol className="mt-2 divide-y divide-surface-linha rounded-lg border border-surface-border bg-white">
         {valor.passos.map((p) => <Passo key={p.passo} p={p} f={valor} hoje={hoje} onChange={onChange} travado={travado} aoAbrir={aoAbrir} />)}
       </ol>
     </fieldset>
+  );
+}
+
+/** Os dados da OS na ordem da ficha: o cliente e o local, o prazo, o tipo e a descrição */
+function DadosDaOs({ os }: { os: OsDoFechamento }) {
+  const campos: [string, string | undefined][] = [
+    ["Cliente", os.cliente], ["Local", os.local], ["Prazo", os.prazo && formatarDiaCivil(os.prazo)], ["Tipo de OS", os.tipo], ["Descrição", os.descricao],
+  ];
+  return (
+    <dl className="space-y-0.5" data-dados-os-fechar>
+      {campos.map(([rotulo, valor]) => valor && (
+        <div key={rotulo} className="flex gap-2">
+          <dt className="w-20 shrink-0 text-ink-muted">{rotulo}</dt>
+          <dd className="min-w-0 flex-1 whitespace-pre-line break-words text-ink">{valor}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -42,7 +62,9 @@ function Passo({ p, f, hoje, onChange, travado, aoAbrir }: {
   const marcavel = podeMarcar(p) && !antes;
   // O campo em branco só pede resposta no passo marcado; o que o servidor achou aparece sempre
   const falta = p.marcado ? faltaNoPasso(f, p, hoje) : p.falta;
-  const total = p.passo === "faturar" && !feito ? valorDaFatura(f) : null;
+  const cobra = p.passo === "faturar" && p.situacao === "pronto" && p.marcado;
+  // Marcado, o valor aparece no campo Valor
+  const total = p.passo === "faturar" && !feito && !cobra ? valorDaFatura(f) : null;
   return (
     <li className="px-3 py-1" data-passo-fechar={p.passo} data-situacao={p.situacao}>
       <div className="flex min-h-10 items-center gap-2.5">
@@ -55,13 +77,14 @@ function Passo({ p, f, hoje, onChange, travado, aoAbrir }: {
       </div>
       <div className="-mt-1 space-y-1 pb-1.5 pl-[1.625rem] empty:hidden">
         {p.linhas.map((l) => <p key={l} className="break-words text-ink-muted">{l}</p>)}
+        {p.avisos?.map((x) => (
+          <p key={x} className="flex items-start gap-1.5 text-atencao-texto" data-aviso-passo>
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            <span className="min-w-0 break-words">{x}</span>
+          </p>
+        ))}
         {p.passo === "materiais" && !feito && f.materiais.length > 0 && <Materiais f={f} onChange={onChange} travado={travado || !p.marcado} />}
-        {p.passo === "faturar" && p.situacao === "pronto" && p.marcado && (
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-ink" aria-hidden>Vencimento</span>
-            <span className="w-48 shrink-0"><InputData aria-label="Vencimento" value={f.vencimento} onChange={(vencimento) => onChange({ ...f, vencimento })} disabled={travado} /></span>
-          </div>
-        )}
+        {cobra && <CobrancaFecharOs f={f} onChange={onChange} travado={travado} />}
         {p.passo === "relatorio" && !feito && f.contatos.map((c) => (
           <label key={c.id} className="flex min-h-9 items-center gap-2 text-ink">
             <input type="checkbox" className="h-4 w-4 shrink-0 accent-frivo-600" checked={c.marcado} disabled={!p.marcado} data-contato-fechar={c.id}

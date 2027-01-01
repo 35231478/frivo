@@ -9,15 +9,16 @@ import { CadastroPadrao, GrupoDuasColunas } from "@/components/cadastros/cadastr
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { SecaoFiscalServico } from "@/components/servicos/secao-fiscal-servico";
 import { SecaoMateriaisServico } from "@/components/servicos/secao-materiais-servico";
+import { MateriaisDoServico, SecaoFormacaoPreco } from "@/components/servicos/formacao-preco";
 import { SecaoMaterialEquipamento } from "@/components/servicos/secao-material-equipamento";
 import { HistoricoPreco } from "@/components/historico/historico-preco";
 import { podeVerCustoDeCompra } from "@/lib/estoque/custo-acesso";
-import { GRUPO_MATERIAIS, GRUPO_MATERIAL_EQUIPAMENTO, GRUPO_NFSE, SECAO_SERVICO } from "@/lib/cadastros/registro";
+import { GRUPO_MATERIAIS, GRUPO_MATERIAL_EQUIPAMENTO, GRUPO_NFSE, GRUPO_PRECO, SECAO_SERVICO } from "@/lib/cadastros/registro";
 
 const GRUPOS = {
   [SECAO_SERVICO]: GrupoDuasColunas,
   [GRUPO_MATERIAIS]: SecaoMateriaisServico, [GRUPO_MATERIAL_EQUIPAMENTO]: SecaoMaterialEquipamento,
-  [GRUPO_NFSE]: SecaoFiscalServico, "Outros tributos": GrupoDuasColunas,
+  [GRUPO_PRECO]: SecaoFormacaoPreco, [GRUPO_NFSE]: SecaoFiscalServico, "Outros tributos": GrupoDuasColunas,
 };
 
 /**
@@ -33,6 +34,7 @@ export function TelaServicos() {
   const biblioteca = useBibliotecaClimatizacao("servicos", () => setVersao((v) => v + 1));
   return (
     <div data-tela-cadastro-lista>
+      <MateriaisDoServico>
       <CadastroPadrao
         entidade="servicos" titulo="Serviços" grupos={GRUPOS} recarregarQuando={versao}
         opcoesDoNovo={() => [biblioteca.noNovo]} acaoNoVazio={biblioteca.noVazio}
@@ -45,6 +47,7 @@ export function TelaServicos() {
           depois: replica && <ItemMenu id="replicar-impostos" icone={ReceiptText} onClick={() => { fechar(); setReplicando({ id: s.id, nome: s.nome }); }}>Replicar impostos</ItemMenu>,
         })}
       />
+      </MateriaisDoServico>
       {biblioteca.gaveta}
       {replicando && <ReplicarImpostos servico={replicando} onFechar={() => setReplicando(null)} aoReplicar={() => setVersao((v) => v + 1)} />}
     </div>

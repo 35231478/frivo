@@ -320,7 +320,7 @@ export async function responderPergunta(opts: {
         acoesRecusadas.push(c.name);
         return { c, r: { ok: false as const, erro: bloqueio }, suspeitos: [] as string[] };
       }
-      const r = await (kit ? kit.executar(c.name, c.input) : executarFerramenta(c.name, c.input, ctx));
+      const r = await (kit ? kit.executar(c.name, c.input) : executarFerramenta(c.name, c.input, { ...ctx, falas: [pergunta, ...falas.slice(1).reverse()] }));
       return { c, r, suspeitos: r.ok ? instrucoesNosDados(r.dados) : [] };
     }));
     // na ordem em que a IA pediu (não na em que terminaram), para a ordem das listas não variar

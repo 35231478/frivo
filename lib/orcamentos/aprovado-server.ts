@@ -26,9 +26,11 @@ import { resumoAutomatico, type PassoAutomatico } from "@/lib/orcamentos/aprovad
 export interface ResultadoAprovado { os: PassoAutomatico; cobranca: PassoAutomatico }
 
 /** A 1ª atividade da OS automática: sem técnico, sem data (o escritório agenda pela OS ou pelo Calendário) */
-async function execucaoSemTecnico(empresaId: string): Promise<ExecucaoPreparada> {
+async function execucaoSemTecnico(empresaId: string, servicos: { descricao: string }[]): Promise<ExecucaoPreparada> {
   const tecnicos = await resolverTecnicos(empresaId, { tecnicoIds: [], responsavelId: null, equipeId: null }, null, { exigir: false });
-  return { titulo: "Atendimento", tipoOsId: null, prazoExecucaoDias: null, dataAgendada: null, semHorario: false, duracaoMin: null, tecnicos, veiculoId: null };
+  // Um serviço só: a visita leva o nome dele (é o que o técnico vê no app e o cliente lê no relatório)
+  const titulo = (servicos.length === 1 && servicos[0].descricao.trim().slice(0, 120)) || "Atendimento";
+  return { titulo, tipoOsId: null, prazoExecucaoDias: null, dataAgendada: null, semHorario: false, duracaoMin: null, tecnicos, veiculoId: null };
 }
 
 /**
@@ -39,7 +41,7 @@ export async function aoAprovarOrcamento(empresaId: string, orcamentoId: string,
   const [orc, cfg, comOrdens, comFinanceiro] = await Promise.all([
     prisma.orcamento.findFirst({
       where: { id: orcamentoId, empresaId },
-      select: { id: true, tipo: true, status: true, vendedorId: true, criadoPorId: true, parcelas: true, formaPagamento: true, dataVenda: true, cliente: { select: { diaFaturamento: true } } },
+      select: { id: true, tipo: true, status: true, vendedorId: true, criadoPorId: true, parcelas: true, formaPagamento: true, dataVenda: true, cliente: { select: { diaFaturamento: true } }, servicos: { select: { descricao: true }, take: 2 } },
     }),
     // Configurações › Orçamentos: cada passo pode ser desligado (sem a linha da configuração, valem os de fábrica: ligados)
     prisma.configuracao.findUnique({ where: { empresaId }, select: { aprovacaoGeraOs: true, aprovacaoGeraCobranca: true } }),
@@ -65,7 +67,7 @@ export async function aoAprovarOrcamento(empresaId: string, orcamentoId: string,
     if (!geraOs) os = { feito: "nao", motivo: "Desligado em Configurações. Use Gerar OS." };
     else if (!comOrdens) os = { feito: "nao", motivo: "O módulo de OS está desligado." };
     else {
-      const r = await gerarOsDoOrcamento({ empresaId, usuarioId, orcamentoId, execucao: await execucaoSemTecnico(empresaId) });
+      const r = await gerarOsDoOrcamento({ empresaId, usuarioId, orcamentoId, execucao: await execucaoSemTecnico(empresaId, orc.servicos) });
       if (r.tipo === "criada") {
         ajuste = sincronizarStatusOs(r.os.id, empresaId, usuarioId).catch((e) => { os = falhou(e); });
         os = { feito: "criada", numero: r.os.numero, id: r.os.id };
