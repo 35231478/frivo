@@ -39,7 +39,7 @@ import { DETALHE_GAVETA, ICONE_GAVETA, ITEM_GAVETA, ROTULO_GAVETA } from "@/comp
 import { rotuloSync } from "@/components/tecnico/indicador-sync";
 import { areaDeRolagem } from "@/components/tecnico/rolagem";
 import { duracaoTexto } from "@/lib/tecnico/andamento";
-import { situacaoDoCartao, type Guardado } from "@/lib/tecnico/chegada";
+import { listaAindaNaoSabe, situacaoDoCartao, type Guardado } from "@/lib/tecnico/chegada";
 import { pausaDoCartao } from "@/lib/pausas/regras";
 import { identidadeDaOs } from "@/lib/tecnico/linha-os";
 import { dataLongaBR, linhaParado, listaVelha, localDoInicio, proximoEquipamento, textoNaoIniciadas, type SituacaoInicio } from "@/lib/tecnico/inicio-dia";
@@ -82,7 +82,7 @@ export function situacaoNoInicio(c: CartaoTela, fila: OperacaoFila[], op: { guar
   if (status === "CONCLUIDA" || status === "CANCELADA") return "encerrada";
   if (status !== "EM_ANDAMENTO") return "a-fazer";
   // Encerrada como "não concluída" (ainda na fila) volta a Agendada (a regra das OS simultâneas)
-  if (fila.some((o) => o.atividadeId === c.atividadeId && o.estado !== "enviada" && o.tipo === "naoConcluida")) return "a-fazer";
+  if (fila.some((o) => o.atividadeId === c.atividadeId && listaAindaNaoSabe(o, op.listaEm) && o.tipo === "naoConcluida")) return "a-fazer";
   return pausaDoCartao(c.atividadeId, c.pausa, fila) ? "pausada" : "andamento";
 }
 
