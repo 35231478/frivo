@@ -70,7 +70,8 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
     if (!r?.ok || !d) { setErro(d?.erro ?? "Não foi possível carregar a entrega. Tente de novo."); return; }
     setDados(d);
   }, [base]);
-  useEffect(() => { void carregar(); }, [carregar]);
+  // "Marcar como entregue" fica no cabeçalho: a situação muda por fora e a aba acompanha (entrega, garantia, termo)
+  useEffect(() => { void carregar(); }, [carregar, projeto.situacao]);
   const atualizar = () => { void carregar(); router.refresh(); };
 
   async function acao(p: Pendencia, a: "RESOLVER" | "REABRIR") {
@@ -732,9 +733,13 @@ const OPCOES_ENTREGA = [
  */
 export function EntregaModal({ projetoId, situacao, onFechar }: { projetoId: string; situacao: Situacao; onFechar: () => void }) {
   const router = useRouter();
+  const { pode } = usePermissoes();
   const [meses, setMeses] = useState("");
   const [opcao, setOpcao] = useState<(typeof OPCOES_ENTREGA)[number]["id"] | null>(null);
   const [temLink, setTemLink] = useState(false);
+  // Os aparelhos cadastrados em campo que ainda não são da obra: fora dela, ficam sem a garantia e fora do termo
+  const [doCampo, setDoCampo] = useState<string[]>([]);
+  const [ligando, setLigando] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const erros = useErrosDoFormulario();
   const carregou = useRef(false);
@@ -745,6 +750,7 @@ export function EntregaModal({ projetoId, situacao, onFechar }: { projetoId: str
       if (!d) return;
       if (d.projeto.garantiaMeses) setMeses(String(d.projeto.garantiaMeses));
       setTemLink(!!d.termo);
+      setDoCampo(d.doCampo.map((e) => e.id));
     }).catch(() => {});
   }, [projetoId]);
   const garantia = () => {
@@ -753,6 +759,17 @@ export function EntregaModal({ projetoId, situacao, onFechar }: { projetoId: str
     return { ok: true, meses: n };
   };
   const feito = () => { onFechar(); router.refresh(); };
+  async function ligar() {
+    setLigando(true);
+    try {
+      const r = await fetch(`/api/projetos/${projetoId}/entrega/equipamentos`, { method: "POST", ...json({ vincular: doCampo, linhas: [] }) });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) { toast(d?.erro ?? "Não foi possível ligar. Tente de novo.", "erro"); return; }
+      toast(doCampo.length === 1 ? "1 equipamento ligado à obra." : `${doCampo.length} equipamentos ligados à obra.`);
+      setDoCampo([]);
+      router.refresh();
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setLigando(false); }
+  }
   // D-22: entregar pergunta, com a caixa marcada, se as OS futuras não iniciadas saem da agenda (não vale para
   // "Enviar o termo": a obra só fica entregue quando o cliente assina)
   const nFuturas = useContagemFuturas(urlFuturasDaObra(projetoId));
@@ -785,6 +802,12 @@ export function EntregaModal({ projetoId, situacao, onFechar }: { projetoId: str
       <ErrosDoFormulario valor={erros}>
         <div ref={erros.ref} className="space-y-4" data-modal-entrega={situacao}>
           {erros.temErros && <ResumoDeErros />}
+          {doCampo.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-atencao/30 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" role="status" data-aviso-do-campo={doCampo.length}>
+              <p className="min-w-0">{doCampo.length === 1 ? "1 equipamento cadastrado em campo fora da obra: fica sem a garantia." : `${doCampo.length} equipamentos cadastrados em campo fora da obra: ficam sem a garantia.`}</p>
+              {pode("equipamentos", "criar") && <Button size="sm" variant="secondary" onClick={ligar} loading={ligando} data-ligar-do-campo>Ligar à obra</Button>}
+            </div>
+          )}
           <FormField label="Garantia da obra (meses)" name="garantiaMeses">
             <Input inputMode="numeric" value={meses} onChange={(e) => { setMeses(e.target.value.replace(/\D/g, "")); erros.limpar("garantiaMeses"); }} className="max-w-[8rem]" data-campo-garantia-entrega />
           </FormField>
