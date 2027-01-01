@@ -29,7 +29,7 @@ describe("garantia do serviço e da peça", () => {
     expect(textoServicoAnterior({ rotulo: "OS-100", fim, situacao: "vigente" })).toBe("Serviço da OS-100 em garantia até 10/04/2027.");
     expect(textoServicoAnterior({ rotulo: "OS-100", fim, situacao: "vencida" })).toBe("Garantia do serviço da OS-100 venceu em 10/04/2027. A OS é cobrada.");
     expect(textoDepoisDaOsOriginal({ fim, situacao: "vigente" })).toBe("serviço em garantia até 10/04/2027.");
-    expect(textoPeca({ nome: "Compressor", fim, situacao: "vigente" })).toBe("Compressor em garantia do fabricante até 10/04/2027");
+    expect(textoPeca({ nome: "Compressor", fim, situacao: "vigente", osId: "o", osRotulo: "OS-1" })).toBe("Compressor em garantia do fabricante até 10/04/2027");
     expect(nomesDosTecnicos([{ nome: "Carlos Souza" }])).toBe("Carlos");
     expect(nomesDosTecnicos([{ nome: "Carlos Souza" }, { nome: "Ana Lima" }, { nome: "Bia" }])).toBe("Carlos, Ana e Bia");
   });
