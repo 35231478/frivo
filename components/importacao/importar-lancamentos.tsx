@@ -9,6 +9,7 @@ import { cn, formatarMoeda } from "@/lib/utils";
 import { formatarDocumento } from "@/lib/documento";
 import { plural } from "@/lib/texto/plural";
 import { Button } from "@/components/ui/button";
+import { CompetenciaDaPlanilha } from "@/components/importacao/competencia-da-planilha";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { Modal, RodapeJanela } from "@/components/ui/modal";
 import { DesfazerImportacao } from "@/components/implantacao/importacoes-lotes";
@@ -17,7 +18,7 @@ import { LigarColunas, textoErros } from "@/components/importacao/importar-plani
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import type { LigacaoColunas, Ligacoes } from "@/lib/importacao/motor";
 import {
-  COLUNAS_LIDAS_LANCAMENTOS, erroDaPessoa, LEITURAS, ROTULO_LEITURA, type Criar, type Leitura, type LinhaPreviaLancamento, type NovaPessoa, type PreviaLancamentos, type TipoLancamento,
+  COLUNAS_LANCAMENTOS, COLUNAS_LIDAS_LANCAMENTOS, erroDaPessoa, LEITURAS, ROTULO_LEITURA, type Criar, type Leitura, type LinhaPreviaLancamento, type NovaPessoa, type PreviaLancamentos, type TipoLancamento,
 } from "@/lib/importacao/lancamentos";
 import { LOTE_LANCAMENTOS } from "@/lib/importacao/lotes-regras";
 import { AvisoLancarMesFechado } from "@/components/financeiro/lancamento/aviso-lancar-mes-fechado";
@@ -254,6 +255,7 @@ export function Assistente({ voltar, onFechar, inicial, onImportado }: { voltar:
           <p className="text-xs text-ink-muted">Cada um entra com o nome e o documento. Complete o resto na ficha.</p>
         </div>
       )}
+      {etapa === "conferencia" && previa && <CompetenciaDaPlanilha ligar={previa.colunas} colunas={COLUNAS_LANCAMENTOS} ocupado={!!ocupado} onTrocar={(l) => { setLigacoes(l); void conferir({ ligacoes: l }); }} />}
       {etapa === "conferencia" && previa && (
         <Conferencia p={previa} conta={conta} ocupado={!!ocupado} onConta={(v) => { setConta(v); void conferir({ conta: v }); }}
           onErros={() => baixarErros(previa.linhas)} baixando={ocupado === "baixando"} />

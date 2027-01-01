@@ -80,7 +80,8 @@ Em **Configurações › Importar dados**. Em cada planilha: escolher o arquivo,
 | Cliente sem CPF ou CNPJ | Entra pelo nome | pedir o documento antes da primeira nota ou do primeiro boleto |
 | Equipamento sem marca | Erro | escrever "Não informada" |
 | Código de barras inválido | O produto entra sem o código | nada |
-| Cliente inativo no sistema antigo | Entra **ativo**, com aviso | inativar na tela |
+| Cliente inativo no sistema antigo | Entra **inativo**; a conferência diz quantos. A conta em aberto dele entra normal | nada |
+| Conta sem coluna de competência | A data da coluna Emissão vale como competência | trocar para o vencimento na conferência, se for o caso |
 | Parcela 3 de 12 | Entra com esse número | nada |
 | Conta que se repete todo mês | Entra só o que já está lançado | recriar a repetição no Frivo |
 
