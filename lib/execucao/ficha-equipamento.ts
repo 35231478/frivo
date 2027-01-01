@@ -15,6 +15,7 @@
  *  - o VALOR das peças: só sai daqui com "Esconder valor de produtos e serviços" DESLIGADO (Equipes › App do
  *    colaborador; o padrão de fábrica é esconder).
  */
+import { donoDoMaterial, materialDoEquipamento } from "@/lib/equipamento/material-do-equipamento";
 import { comEtiquetaIlegivel } from "@/lib/equipamento/etiqueta-ilegivel-server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -151,12 +152,12 @@ export async function fichasDeEquipamentos(empresaId: string, equipamentoIds: re
     `,
     // Peças e materiais lançados no equipamento em outras visitas (os tirados não contam)
     prisma.atividadeMaterial.findMany({
-      where: { empresaId, equipamentoId: { in: achados }, atividadeId: { not: atividadeId }, removidoEm: null, atividade: { status: { not: "CANCELADA" } } },
+      where: { empresaId, atividadeId: { not: atividadeId }, removidoEm: null, AND: [{ atividade: { status: { not: "CANCELADA" } } }, materialDoEquipamento(achados)] },
       orderBy: { criadoEm: "desc" },
       take: achados.length * LIMITE_PECAS_FICHA,
       select: {
         id: true, equipamentoId: true, descricao: true, quantidade: true, unidade: true, criadoEm: true,
-        ordemServico: { select: { numero: true } },
+        ordemServico: { select: { numero: true } }, atividade: { select: { equipamentos: { select: { equipamentoId: true }, take: 2 } } },
         // O valor cobrado (modo "Cobrado à parte"): só lido com os valores à mostra
         ...(config.esconderValores ? {} : { itemCobrado: { select: { valorTotal: true } } }),
       },
@@ -176,7 +177,7 @@ export async function fichasDeEquipamentos(empresaId: string, equipamentoIds: re
     fichas[m.equipamento_id]?.medicoes.push({ itemId: m.item_id, texto: m.texto_item, valor: Number(m.valor), unidade: m.unidade, data: m.respondido_em.toISOString() } satisfies MedicaoAnterior);
   }
   for (const p of pecas) {
-    const f = p.equipamentoId ? fichas[p.equipamentoId] : null;
+    const dono = donoDoMaterial(p), f = dono ? fichas[dono] : null;
     if (!f || f.pecas.length >= LIMITE_PECAS_FICHA) continue;
     const cobrado = (p as { itemCobrado?: { valorTotal: Prisma.Decimal } | null }).itemCobrado;
     f.pecas.push({
