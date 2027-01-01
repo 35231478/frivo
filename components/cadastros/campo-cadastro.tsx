@@ -365,7 +365,7 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
           )}
         </button>
       ) : (
-        <div className={cn("flex items-center gap-2 bg-white border rounded-lg px-3 py-2.5 transition-all", invalido ? "border-atrasado" : "border-surface-border focus-within:border-primary-500 focus-within:ring-4 focus-within:ring-primary-500/10", disabled && "bg-surface-linha")}>
+        <div className={cn("flex items-center gap-2 bg-white border rounded-lg px-3 py-2.5 max-lg:min-h-11 max-lg:py-0 max-lg:[&>input]:-my-px transition-all", invalido ? "border-atrasado" : "border-surface-border focus-within:border-primary-500 focus-within:ring-4 focus-within:ring-primary-500/10", disabled && "bg-surface-linha")}>
           <Search className="w-4 h-4 text-ink-subtle shrink-0" />
           <input
             autoFocus={aberto}
