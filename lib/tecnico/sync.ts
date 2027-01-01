@@ -51,6 +51,7 @@ import { gravarMaterial, removerMaterial } from "@/lib/execucao/materiais-campo"
 import { comentarioSchema } from "@/lib/tecnico/comentarios";
 import { comentarDoApp, comentarSemOsDoApp, corrigirEquipamentoDaFoto, ondeTecnicoVe } from "@/lib/execucao/comentarios";
 import { ENTRAM_DEPOIS_DA_TROCA, ENTRAM_DEPOIS_DE_CONCLUIDA, FECHAM_ATIVIDADE, NAO_TRAVAM, STATUS_JA_CONCLUIDA, STATUS_TECNICO_TROCADO, esperaRecusada, seguraOFechamento } from "@/lib/tecnico/offline/trava";
+import { toqueSemSinal } from "@/lib/execucao/sem-sinal";
 import { concluirSemEquipamento } from "@/lib/execucao/concluir-sem-equipamento";
 import { motivoSemEquipamentoSchema } from "@/lib/os/sem-equipamento";
 import { lerAoResponderTecnico } from "@/lib/chat/pessoas-servidor";
@@ -401,7 +402,8 @@ async function aplicar(ator: Ator, op: Operacao, lote: OpcoesLote, visto: { ctx?
   visto.ctx = ctx;
   // OS simultâneas (leva campo, item 18): "A caminho", "Cheguei" e "Retomar" voltam a ocupar o técnico — a regra da
   // empresa é conferida aqui de novo (o aparelho decidiu com o que sabia sem sinal)
-  if (op.tipo === "avisoCliente" || op.tipo === "retomar") {
+  // O que foi feito sem sinal já aconteceu: uma visita que ficou aberta por outro motivo não segura o resto do dia
+  if ((op.tipo === "avisoCliente" || op.tipo === "retomar") && !toqueSemSinal({ em: op.em, agoraAparelho: lote.agoraAparelho })) {
     const recusa = await conferirSimultanea(ctx);
     if (recusa) return { ok: false, status: 409, erro: recusa };
   }
