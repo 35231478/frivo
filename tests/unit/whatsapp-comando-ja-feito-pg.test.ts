@@ -275,6 +275,18 @@ describe.skipIf(!URL_PG)("Serviço já feito pelo WhatsApp, com fotos (PostgreSQ
       expect(os.status).not.toBe("CONCLUIDA");
     });
 
+    it("hora e medida ditas na fala não viram medição nem material: por aqui não há checklist", async () => {
+      const tinha = await ids();
+      const cartao = await contar1(`${RELATO}, corrente 6,2 amperes e pressão 118, usei 2 filtros`);
+      expect(corpoDe(cartao)).toContain("Quando: 14/12, das 14:00 às 15:30");
+      expect(corpoDe(cartao)).toContain("Material: filtros: 2 un\n");
+      expect(corpoDe(cartao)).not.toMatch(/medi[cç]|corrente|press[aã]o|6,2|118/i);
+      await avisar(toque(botoes(cartao).Confirmar));
+      const [os] = await novaOs(tinha);
+      expect(os.status).toBe("CONCLUIDA");
+      expect(await prisma.checklistResposta.count({ where: { empresaId: "e1", atividade: { ordemServicoId: os.id } } })).toBe(0);
+    });
+
     it("hora futura é recusada no texto, e nada é gravado", async () => {
       const antes = await gravado();
       const r = await contar1("Serviço feito hoje na Padaria Pão Quente, preventiva no split salão, limpeza dos filtros e da serpentina, com o Rafael Lima, das 14h às 15h30", { ...LEITURA, dia: dito("hoje") });
