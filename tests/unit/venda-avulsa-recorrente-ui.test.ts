@@ -301,6 +301,15 @@ describe("Enviar ao cliente por e-mail ao salvar", () => {
     expect(aviso.msg).toContain("Orçamento salvo, mas não enviado");
   });
 
+  it("o servidor de e-mail recusou: o aviso não diz que saiu e aponta o Compartilhar", async () => {
+    respostas["POST /api/orcamentos/o1/enviar"] = { status: 200, corpo: { emailEnviado: false, erroEmail: "Domínio não verificado.", mailtoUrl: "mailto:x", confirmarEnvio: true } };
+    await montar({ emailAtivo: true });
+    await clicar($("[data-enviar-ao-salvar]"));
+    await adicionarServico();
+    await salvar();
+    expect(JSON.parse(sessionStorage.getItem("frivo:orcamento-enviado:o1")!)).toEqual({ tipo: "erro", msg: "Orçamento salvo, mas não enviado: Domínio não verificado. Use Compartilhar." });
+  });
+
   it("salvar com erro não envia", async () => {
     respostas["POST /api/orcamentos"] = { status: 400, corpo: { erro: "Algo errado." } };
     await montar({ emailAtivo: true });
