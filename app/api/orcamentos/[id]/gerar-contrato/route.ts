@@ -97,6 +97,7 @@ export async function POST(_req: NextRequest, { params }: Params) {
         status: "ATIVO",
         periodicidade: repeticao.periodicidade,
         intervaloMeses: repeticao.intervaloMeses,
+        intervaloVisitas: orcamento.intervaloVisitas,
         valorMensal: orcamento.valorMensal,
         servicoId: itensDaProposta ? servicoPrincipal(itensDaProposta.itens) : null,
         ...descontoGravavel({ tipo: "VALOR", valor: itensDaProposta?.desconto }),

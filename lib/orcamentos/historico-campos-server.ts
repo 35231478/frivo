@@ -5,6 +5,7 @@
 import type { Prisma } from "@prisma/client";
 import { lerDescontosPorPavimento } from "@/lib/orcamentos/desconto-pavimento";
 import { formatarData, formatarMoeda, LABELS_PERFIL_FATURAMENTO } from "@/lib/utils";
+import { rotuloVisitas } from "@/lib/contratos/frequencia-visitas";
 import { rotuloPeriodicidade } from "@/lib/financeiro/contrato-previsao";
 import { rotuloCondicaoPagamento, rotuloTipoDeVenda } from "@/lib/orcamentos/condicao-pagamento";
 import { ROTULO_MODELO, modeloDoDocumento } from "@/lib/orcamentos/documento-opcoes";
@@ -93,6 +94,7 @@ export async function retratoDoOrcamento(tx: Tx, id: string): Promise<RetratoDoO
       ...(contrato ? ([
         ["Valor mensal", o.valorMensal == null ? null : formatarMoeda(n(o.valorMensal))],
         ["Repetir venda a cada", o.frequenciaContrato ? rotuloPeriodicidade({ periodicidade: o.frequenciaContrato, intervaloMeses: o.intervaloContrato }) : null],
+        ["Repetir visitas a cada", rotuloVisitas(o)],
         ["Data de início", dia(o.dataInicioContrato)],
         ["Data de término", dia(o.dataFimContrato)],
         ["Vigência", numero(o.vigenciaMeses, " meses")],

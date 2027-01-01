@@ -174,6 +174,55 @@ describe.skipIf(!URL_PG)("PMOC do zero: do orçamento ao plano assinado (Postgre
     expect((await locais(k)).map((l) => [l.plano?.status, l.plano?.falta])).toEqual([["PUBLICADO", []], ["PUBLICADO", []]]);
   });
 
+  it("plano renovado: a ART sem término não é reaproveitada sozinha; com término na nova vigência, é", async () => {
+    const { k, ids } = await comRascunhos();
+    expect((await chamar("completar", { corpo: { contratoId: k, artId: "art1", responsavelTecnicoId: "tRT" } })).status).toBe(200);
+    for (const id of ids) expect((await chamar("publicar", { corpo: { pmocId: id } })).status).toBe(200);
+    // A renovação dos dois locais, em rascunho e sem ART (lib/pmoc-renovacao)
+    const novos: string[] = [];
+    for (const id of ids) {
+      const { id: _i, criadoEm: _c, atualizadoEm: _a, linkPublico: _l, ...p } = await prisma.pmoc.findUniqueOrThrow({ where: { id } }) as any;
+      const eq = await prisma.pmocEquipamento.findMany({ where: { pmocId: id } });
+      const mais = (d: Date) => new Date(Date.UTC(d.getUTCFullYear() + 1, d.getUTCMonth(), d.getUTCDate()));
+      const dados = Object.fromEntries(["empresaId", "clienteId", "unidadeId", "contratoId", "responsavelTecnicoId", "rtNome", "rtCrea"].map((c) => [c, p[c]]));
+      const n = await prisma.pmoc.create({ data: { ...dados, nome: `${p.nome} (renovado)`, status: "RASCUNHO", dataInicio: mais(p.dataInicio), dataExpiracao: mais(p.dataExpiracao), equipamentos: { create: eq.map((e: any) => ({ equipamentoId: e.equipamentoId })) } } as any });
+      novos.push(n.id);
+    }
+    const lidos = await locais(k);
+    expect(lidos.map((l) => [l.plano?.falta, l.plano?.artDoContrato?.alcanca, l.plano?.artDoContrato?.numero])).toEqual([[["número da ART"], false, "ART-0000-FICT"], [["número da ART"], false, "ART-0000-FICT"]]);
+    expect((await chamar("completar", { corpo: { contratoId: k } })).status).toBe(200);
+    expect(await prisma.pmoc.count({ where: { id: { in: novos }, artNumero: null } })).toBe(2);
+    expect((await chamar("publicar", { corpo: { pmocId: novos[0] } })).status).toBe(422);
+    // A pessoa confirma a mesma ART: vai para os dois
+    await chamar("completar", { corpo: { contratoId: k, artId: "art1" } });
+    expect(await prisma.pmoc.count({ where: { id: { in: novos }, artId: "art1" } })).toBe(2);
+    // Com término que alcança a nova vigência, o contrato passa a ART como sempre
+    await prisma.pmoc.updateMany({ where: { id: { in: novos } }, data: { artId: null, artNumero: null } });
+    const fim = (await prisma.pmoc.findUniqueOrThrow({ where: { id: novos[0] } })).dataExpiracao;
+    await prisma.art.update({ where: { id: "art1" }, data: { termino: fim } });
+    expect((await locais(k)).map((l) => [l.plano?.falta, l.plano?.artDoContrato?.alcanca])).toEqual([[[], true], [[], true]]);
+    await chamar("completar", { corpo: { contratoId: k } });
+    expect(await prisma.pmoc.count({ where: { id: { in: novos }, artId: "art1" } })).toBe(2);
+    await prisma.art.update({ where: { id: "art1" }, data: { termino: null } });
+  });
+
+  it("visitas separadas da cobrança: o plano renovado mantém a frequência das visitas e continua pedindo a confirmação da ART", async () => {
+    const { k, ids } = await comRascunhos({ frequenciaContrato: "MENSAL", intervaloVisitas: 3 });
+    expect(await prisma.contrato.findUniqueOrThrow({ where: { id: k }, select: { periodicidade: true, intervaloVisitas: true } })).toEqual({ periodicidade: "MENSAL", intervaloVisitas: 3 });
+    const meses = async (pmocId: string) => (await prisma.pmocCronograma.findMany({ where: { pmocId } })).map((i: any) => i.intervaloMeses);
+    expect(await meses(ids[0])).toEqual([3]);
+    await chamar("completar", { corpo: { contratoId: k, artId: "art1", responsavelTecnicoId: "tRT" } });
+    for (const id of ids) expect((await chamar("publicar", { corpo: { pmocId: id } })).status).toBe(200);
+    const { renovarPmoc } = await import("@/lib/pmoc-renovacao-server");
+    const novo = (await renovarPmoc(ids[0], { empresaId: "e1", usuarioId: "uA" }, { nome: "Plano renovado", dataInicio: "2028-01-01", dataExpiracao: "2028-12-31" }))!;
+    expect(await meses(novo.id)).toEqual([3]);
+    const plano = (await locais(k)).find((l) => l.plano?.id === novo.id)?.plano;
+    expect([plano?.falta, plano?.artDoContrato?.numero, plano?.artDoContrato?.alcanca]).toEqual([["número da ART"], "ART-0000-FICT", false]);
+    expect((await chamar("publicar", { corpo: { pmocId: novo.id } })).status).toBe(422);
+    expect((await chamar("completar", { corpo: { contratoId: k, artId: "art1" } })).status).toBe(200);
+    expect((await chamar("publicar", { corpo: { pmocId: novo.id } })).status).toBe(200);
+  });
+
   it("sem permissão ou de outra empresa, nada publica nem pede assinatura", async () => {
     const { k, ids } = await comRascunhos({ responsavelTecnicoId: "tRT", artId: "art1", artNumero: "ART-0000-FICT" });
     expect((await chamar("assinatura", { corpo: { contratoId: k } })).status).toBe(409); // nenhum publicado ainda

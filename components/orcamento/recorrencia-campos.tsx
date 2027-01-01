@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
+import { useModulos } from "@/components/providers/modulos-provider";
 import { Select } from "@/components/ui/select";
 import {
   MAX_REPETICAO, OPCOES_DIA_DO_MES, dataPrimeiraVenda, dataTermino, intervaloDaRepeticao, maxOcorrencias, mesesDasOcorrencias,
@@ -112,11 +113,38 @@ export function RecorrenciaCampos({ valor, onChange, terminoEmData, inicioTravad
 }
 
 /**
+ * "Repetir visitas a cada": a mesma frequência da cobrança (o padrão) ou outra, só das visitas. Vai para o plano de manutenção
+ * criado a partir do contrato; o plano que já existe muda no cronograma dele.
+ */
+export function FrequenciaDasVisitas({ valor, passoCobranca, onChange, nome, planoCriado = false }: {
+  /** Meses entre as visitas; null = igual à cobrança */
+  valor: number | null; passoCobranca: number; onChange: (meses: number | null) => void; nome?: string;
+  /** O contrato já salvo pode ter plano: a ajuda diz onde mudar o dele */
+  planoCriado?: boolean;
+}) {
+  // Sem o módulo PMOC não há plano que use a frequência; o que já está gravado continua à vista
+  if (!useModulos().tem("pmoc") && valor === null) return null;
+  return (
+    <FormField label="Repetir visitas a cada" name={nome} valor={String(valor ?? "")}
+      dica={`De quanto em quanto tempo o plano de manutenção prevê a visita. Não muda a cobrança.${planoCriado ? " O plano já criado muda no cronograma dele." : ""}`}>
+      <div className="space-y-2">
+        <Select value={valor === null ? "IGUAL" : "OUTRA"} aria-label="Frequência das visitas" data-frequencia-visitas
+          onChange={(e) => onChange(e.target.value === "IGUAL" ? null : passoCobranca)}>
+          <option value="IGUAL">Igual à cobrança</option>
+          <option value="OUTRA">Outra frequência</option>
+        </Select>
+        {valor !== null && <RepetirACada passo={valor} onChange={onChange} rotulo="Repetir visitas a cada" dado="visitas" />}
+      </div>
+    </FormField>
+  );
+}
+
+/**
  * "Repetir a cada" [número] [meses ou anos], como no Conta Azul: qualquer intervalo de 1 a 60 meses ou de 1 a 5 anos. O que
  * a pessoa digita fica no campo até valer; ao sair com um número fora do limite, vale o limite (vazio volta ao anterior).
  * Trocar para anos mantém o número (2 meses, 2 anos); o que não cabe em anos se converte (18 meses, 2 anos).
  */
-function RepetirACada({ passo, onChange }: { passo: number; onChange: (passo: number) => void }) {
+function RepetirACada({ passo, onChange, rotulo = "Repetir a cada", dado = "repetir" }: { passo: number; onChange: (passo: number) => void; rotulo?: string; dado?: string }) {
   const [unidade, setUnidade] = useState<UnidadeRepeticao>(() => repeticaoDoIntervalo(passo).unidade);
   const [digitado, setDigitado] = useState<string | null>(null);
   const naUnidade: UnidadeRepeticao = passo % 12 === 0 ? unidade : "MES";
@@ -125,10 +153,10 @@ function RepetirACada({ passo, onChange }: { passo: number; onChange: (passo: nu
   const aplicar = (q: number, u: UnidadeRepeticao) => { const n = intervaloDaRepeticao(q, u); if (n && n !== passo) onChange(n); };
   return (
     <div className="flex gap-2">
-      <Input type="number" inputMode="numeric" min="1" max={max} value={digitado ?? String(quantidade)} className="w-20" aria-label="Repetir a cada: quantidade" data-repetir-quantidade
+      <Input type="number" inputMode="numeric" min="1" max={max} value={digitado ?? String(quantidade)} className="w-20" aria-label={`${rotulo}: quantidade`} {...{ [`data-${dado}-quantidade`]: "" }}
         onChange={(e) => { setDigitado(e.target.value); aplicar(Number(e.target.value), naUnidade); }}
         onBlur={() => { if (digitado) aplicar(Math.min(max, Math.max(1, Math.trunc(Number(digitado)) || quantidade)), naUnidade); setDigitado(null); }} />
-      <Select value={naUnidade} className="flex-1" aria-label="Repetir a cada: unidade" data-repetir-a-cada={passo}
+      <Select value={naUnidade} className="flex-1" aria-label={`${rotulo}: unidade`} {...{ [`data-${dado}-a-cada`]: passo }}
         onChange={(e) => { const u = e.target.value as UnidadeRepeticao; setUnidade(u); setDigitado(null); aplicar(quantidade <= MAX_REPETICAO[u] ? quantidade : Math.round(passo / 12), u); }}>
         <option value="MES">{quantidade > 1 ? "meses" : "mês"}</option>
         <option value="ANO">{quantidade > 1 ? "anos" : "ano"}</option>

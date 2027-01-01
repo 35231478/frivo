@@ -17,16 +17,22 @@ import { FormField, FormGrid } from "@/components/ui/form-field";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { chaveDoAlvo, type AvisoSemUso } from "@/lib/arts/sem-uso";
 import { andamentoDosPlanos, type LocalDoContrato } from "@/lib/pmoc-do-contrato";
+import { numeroArt } from "@/lib/arts/rotulo";
 import { rotuloRt } from "@/lib/rt/registro";
+import { formatarData } from "@/lib/utils";
 
 /**
  * PMOC do zero: publicar todos os rascunhos do contrato (a ART e o RT, se faltarem, informados uma vez só) e pedir a
  * assinatura do cliente por um link que vale para todos os planos. Na proposta convertida e na aba do contrato.
  */
-export function PublicarEAssinar({ contratoId, clienteId, locais }: { contratoId: string; clienteId: string; locais: LocalDoContrato[] }) {
+export function PublicarEAssinar({ contratoId, clienteId, locais, aoEscolher }: {
+  contratoId: string; clienteId: string; locais: LocalDoContrato[];
+  /** O que já foi escolhido aqui e ainda não foi para os planos: a lista para de dizer que falta */
+  aoEscolher?: (e: { art: boolean; rt: boolean }) => void;
+}) {
   const router = useRouter();
   const { pode } = usePermissoes();
-  const { rascunhos, publicados, faltaArt, faltaRt, semExecutor, semAssinatura } = andamentoDosPlanos(locais);
+  const { rascunhos, publicados, artAConfirmar, faltaArt, faltaRt, semExecutor, semAssinatura } = andamentoDosPlanos(locais);
   const [art, setArt] = useState<{ id: string | null; numero: string | null }>({ id: null, numero: null });
   const [rt, setRt] = useState("");
   const [rts, setRts] = useState<RtOpcao[] | null>(null);
@@ -38,6 +44,7 @@ export function PublicarEAssinar({ contratoId, clienteId, locais }: { contratoId
   const [pedindo, setPedindo] = useState<"LINK" | "WHATSAPP" | null>(null);
   const [arts, setArts] = useState<AvisoSemUso[]>([]);
   const ocupado = useRef(false);
+  useEffect(() => { aoEscolher?.({ art: !!art.id, rt: !!rt }); }, [aoEscolher, art.id, rt]);
 
   useEffect(() => {
     if (!faltaRt) return;
@@ -53,8 +60,8 @@ export function PublicarEAssinar({ contratoId, clienteId, locais }: { contratoId
     if (faltaRt && !rt) { setErro("Informe o responsável técnico para publicar."); return; }
     ocupado.current = true;
     try {
-      const n = rascunhos.length;
-      if (!(await confirmar({ mensagem: `${n === 1 ? "Publicar o plano" : `Publicar os ${n} planos`}? As OS do cronograma são geradas na agenda.`, confirmarTexto: "Publicar" }))) return;
+      const n = rascunhos.length, numeroDaArt = art.numero ?? rascunhos.find((p) => p.artDoContrato?.alcanca)?.artDoContrato?.numero;
+      if (!(await confirmar({ mensagem: `${n === 1 ? "Publicar o plano" : `Publicar os ${n} planos`}${numeroDaArt ? ` com a ART ${numeroArt(numeroDaArt)}` : ""}? As OS do cronograma são geradas na agenda.`, confirmarTexto: "Publicar" }))) return;
       setFeitos(0);
       const c = await fetch("/api/pmocs/do-contrato/completar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contratoId, artId: art.id, responsavelTecnicoId: rt || null,
         ...(executor && { tecnicoPadraoId: decodificarExecutor(executor).tecnicoId, equipePadraoId: decodificarExecutor(executor).equipeId }) }) });
@@ -98,8 +105,16 @@ export function PublicarEAssinar({ contratoId, clienteId, locais }: { contratoId
           {(faltaArt || faltaRt || semExecutor) && (
             <FormGrid cols={2}>
               {faltaArt && (
-                <FormField label="ART" required dica="Uma vez só: vai para o contrato e para todos os planos que ainda estão sem ART.">
-                  <div><CampoArt clienteId={clienteId} artId={art.id} onChange={(id, numero) => setArt({ id, numero })} /></div>
+                <FormField label={artAConfirmar ? "ART da nova vigência" : "ART"} required
+                  dica={artAConfirmar ? "Cada vigência tem a sua ART. Para usar a mesma do plano anterior, confirme aqui." : "Uma vez só: vai para o contrato e para todos os planos que ainda estão sem ART."}>
+                  <div>
+                    <CampoArt clienteId={clienteId} artId={art.id} onChange={(id, numero) => setArt({ id, numero })} />
+                    {artAConfirmar && !art.id && (artAConfirmar.termino
+                      ? <p className="mt-1 text-xs text-atencao-texto" data-art-nao-alcanca>A ART {numeroArt(artAConfirmar.numero)} do contrato termina em {formatarData(artAConfirmar.termino)}, antes desta vigência.</p>
+                      : <button type="button" className="mt-1 block min-h-6 text-left text-xs font-medium text-primary-600 hover:underline" onClick={() => setArt({ id: artAConfirmar.id, numero: artAConfirmar.numero })} data-confirmar-art>
+                          Usar a ART do contrato: {numeroArt(artAConfirmar.numero)}, sem término
+                        </button>)}
+                  </div>
                 </FormField>
               )}
               {faltaRt && (

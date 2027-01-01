@@ -82,6 +82,7 @@ const OPERACAO: Caso[] = [
   { tipo: "novo_cliente", ferramenta: "preparar_cliente", entrada: { nome: "Mercearia da Praça", telefone: "62999887766" }, volta: /^O cliente fica inativo no cadastro\.$/, feito: /^Cliente inativado\.$/ },
   { tipo: "novo_local", ferramenta: "preparar_local", entrada: { cliente: "Escola Horizonte", nome: "Filial Norte" }, volta: /^O local fica inativo no cadastro\.$/, feito: /^Local inativado\.$/ },
   { tipo: "novo_equipamento", ferramenta: "preparar_equipamento", entrada: { cliente: "Escola Horizonte", local: "Prédio principal", tipo: "AR_CONDICIONADO_SPLIT", marca: "Elgin", ambiente: "Sala 5" }, volta: /^O equipamento fica inativo no cadastro\.$/, feito: /^Equipamento inativado\.$/ },
+  { tipo: "novo_conjunto", ferramenta: "preparar_cliente", entrada: { nome: "Mercearia da Praça", local: "Loja do Centro", equipamentos: [{ tipo: "split", marca: "Elgin", quantidade: 2 }] }, volta: /^Ficam inativos no cadastro: cliente e 2 equipamentos\.$/, feito: /^Inativados: cliente e 2 equipamentos\.$/ },
 ];
 
 describe.skipIf(!URL_PG)("Frivo IA: a prévia do que muda e o Desfazer (PostgreSQL real)", () => {

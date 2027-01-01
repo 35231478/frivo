@@ -111,8 +111,8 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: contas a pagar e a recebe
       valor: numero(f, /(\d+)/), forma: "PIX", paga: true, dataPagamento: HOJE, descricao: "Gasolina", fornecedor: trecho(f, /(?:pro|para o) (.+?) (?:hoje|hj)/),
     }), "Nova despesa, já paga");
     expect(p.linhas).toEqual([
-      "Fornecedor: Posto Shell", "Descrição: Gasolina", "Valor: R$ 180,00", "Pagamento: 15/12/2026",
-      "Categoria: Combustível (a da última despesa do fornecedor)", "Conta de pagamento: Inter PJ", "Forma: Pix",
+      "Fornecedor: Posto Shell", "Competência: 15/12/2026", "Descrição: Gasolina", "Valor: R$ 180,00",
+      "Categoria: Combustível (a da última despesa do fornecedor)", "Pagamento: 15/12/2026", "Forma: Pix", "Conta de pagamento: Inter PJ",
     ]);
     const r = await confirmar(p.token);
     expect(r.status, r.texto).toBe(200);
@@ -174,7 +174,7 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: contas a pagar e a recebe
 
   it("05: informar o pagamento da conta da Enel", async () => {
     const p = await preparar("05", "preparar_baixa", (f) => ({ lado: "pagar", quem: trecho(f, /d[ao] (\S+) (?:hoje|hj)/) }), "Informar pagamento");
-    expect(p.linhas).toEqual(["Conta: CP-p2, Enel Energia", "Descrição: Despesa p2", "Valor: R$ 640,00", "Situação: Paga (antes: Em aberto)", "Data: 15/12/2026", "Conta de pagamento: Inter PJ", "Forma: a definir"]);
+    expect(p.linhas).toEqual(["Conta: CP-p2, Enel Energia", "Descrição: Despesa p2", "Data: 15/12/2026", "Forma: a definir", "Conta de pagamento: Inter PJ", "Valor: R$ 640,00", "Situação: Paga (antes: Em aberto)"]);
     expect(p.registros).toEqual([{ rotulo: "CP-p2", href: "/financeiro/contas-pagar?conta=p2" }]);
     const r = await confirmar(p.token);
     expect([r.status, r.texto]).toEqual([200, "Pagamento de R$ 640,00 na CP-p2."]);
@@ -184,7 +184,7 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: contas a pagar e a recebe
 
   it("06: o cliente pagou no Pix", async () => {
     const p = await preparar("06", "preparar_baixa", (f) => ({ lado: "receber", quem: trecho(f, /^o (.+?) pagou/), valor: numero(f, /os (\d+)/), forma: "PIX" }), "Informar recebimento");
-    expect(p.linhas).toEqual(["Conta: CR-r4, Bom Preço", "Descrição: Mensalidade r4", "Valor: R$ 2.750,00", "Situação: Recebida (antes: Em aberto)", "Data: 15/12/2026", "Conta de recebimento: Inter PJ", "Forma: Pix"]);
+    expect(p.linhas).toEqual(["Conta: CR-r4, Bom Preço", "Descrição: Mensalidade r4", "Data: 15/12/2026", "Forma: Pix", "Conta de recebimento: Inter PJ", "Valor: R$ 2.750,00", "Situação: Recebida (antes: Em aberto)"]);
     const r = await confirmar(p.token);
     expect([r.status, r.texto]).toEqual([200, "Recebimento de R$ 2.750,00 na CR-r4."]);
     const c = await receber("r4");
@@ -195,7 +195,7 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: contas a pagar e a recebe
     const p = await preparar("07", "preparar_baixa", (f) => ({ lado: "pagar", contas: [...f.toLowerCase().matchAll(/cp[ -]p\d/g)].map((m) => m[0]) }), "Informar pagamento de 3 contas");
     expect(p.linhas).toEqual([
       "CP-p1, Refrigeração Polar Peças: R$ 1.250,00", "CP-p2, Enel Energia: R$ 640,00", "CP-p3, Aluguel do galpão: R$ 4.500,00",
-      "Total: R$ 6.390,00", "Data: 15/12/2026", "Conta de pagamento: Inter PJ", "Forma: a definir",
+      "Data: 15/12/2026", "Forma: a definir", "Conta de pagamento: Inter PJ", "Total: R$ 6.390,00",
     ]);
     const r = await confirmar(p.token);
     expect([r.status, r.texto]).toEqual([200, "3 contas pagas, R$ 6.390,00."]);
@@ -289,7 +289,7 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: contas a pagar e a recebe
         "Há mais de uma conta parecida: CR-r1, Hospital Santa Clara, R$ 3.200,00, vence 10/11/2026; CR-r2, Hospital Santa Clara, R$ 1.000,00, vence 05/12/2026; CR-r7, Hospital Santa Clara, R$ 3.200,00, vence 28/12/2026. Qual delas?");
     });
     it("sem dado, diz o que falta ou que não tem", async () => {
-      expect(await pede("lança 90 de estacionamento", "preparar_despesa", { valor: 90, descricao: "Estacionamento" })).toBe("Para preparar, falta o vencimento. Pode informar?");
+      expect(await pede("lança 90 de estacionamento", "preparar_despesa", { valor: 90, descricao: "Estacionamento" })).toBe("Para preparar, falta o vencimento ou se já foi paga. Pode informar?");
       expect(await pede("estorna o posto shell", "preparar_estorno", { lado: "pagar", quem: "Posto Shell" })).toContain("falta o motivo do estorno da CP-p5");
       expect(await pede("paguei a Leroy", "preparar_baixa", { lado: "pagar", quem: "Leroy" })).toContain('Nenhuma conta a pagar em aberto com "Leroy".');
       expect(await pede("paguei a CP-999", "preparar_baixa", { lado: "pagar", contas: ["CP-999"] })).toContain("Conta a pagar CP-999 não encontrada.");
@@ -315,7 +315,7 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: contas a pagar e a recebe
     it("fornecedor fora do cadastro: vai sem fornecedor, com o nome na descrição e o aviso", async () => {
       const r = await perguntar("paguei 90 no estacionamento central", "preparar_despesa", { valor: 90, paga: true, fornecedor: "Estacionamento Central" });
       const p = r.propostas![0];
-      expect(p.linhas.slice(0, 2)).toEqual(["Fornecedor: não informado", "Descrição: Estacionamento Central"]);
+      expect([p.linhas[0], p.linhas[2]]).toEqual(["Fornecedor: não informado", "Descrição: Estacionamento Central"]);
       expect(p.avisos[0]).toContain('"Estacionamento Central" não está nos fornecedores');
     });
     it("despesa paga que já está em aberto: avisa que talvez seja a mesma", async () => {

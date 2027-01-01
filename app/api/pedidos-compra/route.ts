@@ -212,7 +212,7 @@ export async function POST(req: NextRequest) {
         compradorId: data.compradorId || null,
         fornecedorId: data.fornecedorId || null,
         status: cancelada ? "CANCELADO" : compra?.movimento === "COTACAO" ? "COTANDO" : "SOLICITADO",
-        ...(compra && colunasDaCompra(compra)),
+        ...(compra ? colunasDaCompra(compra) : data.tipoCompra && { tipoCompra: data.tipoCompra }),
         motivo: avulso ? data.motivo?.trim() || MOTIVO_AVULSO_PADRAO : null,
         prazoNecessario: diaCivilDeChave(data.prazoNecessario),
         observacao: data.observacao?.trim() || null,

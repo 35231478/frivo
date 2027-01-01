@@ -17,6 +17,7 @@ vi.mock("@/components/arts/campo-art", () => ({
 }));
 
 import { EquipamentosCobertos } from "@/components/orcamento/equipamentos-cobertos";
+import { EquipamentosEmQuantidade } from "@/components/orcamento/equipamentos-em-quantidade";
 import { PublicarEAssinar } from "@/components/pmoc/publicar-e-assinar";
 import { PlanosDaProposta } from "@/components/pmoc/planos-da-proposta";
 import type { LocalDoContrato } from "@/lib/pmoc-do-contrato";
@@ -75,6 +76,20 @@ describe("EquipamentosCobertos", () => {
     expect(el("[data-equipamentos-em-quantidade]")).toBeNull();
   });
 
+  it("aberto no plano: só o local do plano, sem criar local; o plano que recusa fecha a janela sem dizer que incluiu", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (url.includes("em-quantidade") ? { ok: true, json: async () => ({ ids: ["n1", "n2"] }) } : { ok: true, json: async () => [] })));
+    for (const aceita of [true, false]) {
+      const incluir = vi.fn(async () => aceita), fechar = vi.fn(); h.toast.mockClear();
+      await act(async () => raiz.render(createElement(EquipamentosEmQuantidade, { key: String(aceita), noPlano: true, clienteId: "c1", locais: [{ id: "u1", nome: "Sede" }], onFechar: fechar, onCadastrados: incluir })));
+      expect([...(el("[data-lote-local]") as HTMLSelectElement).options].map((o) => o.value)).not.toContain("__novo__");
+      expect((el("[data-lote-local]") as HTMLSelectElement).value).toBe("u1");
+      await digitar("[data-lote-marca]", "LG"); await digitar("[data-lote-modelo]", "S4"); await digitar("[data-lote-quantidade]", "2");
+      await clicar("[data-lote-adicionar]");
+      expect(incluir).toHaveBeenCalledWith(["n1", "n2"]); expect(fechar).toHaveBeenCalledTimes(1);
+      expect(h.toast.mock.calls.map((c: any[]) => c[0])).toEqual(aceita ? ["2 equipamentos cadastrados e incluídos no plano."] : []);
+    }
+  });
+
   it("sem permissão de cadastrar equipamento, o botão não aparece", async () => {
     h.pode.mockReturnValue(false);
     await act(async () => raiz.render(createElement(Tela)));
@@ -99,6 +114,30 @@ describe("PublicarEAssinar", () => {
     expect(el("[data-falhas-publicar]")!.textContent).toBe("PMOC b: Equipamento em outro plano.");
     expect(h.toast).toHaveBeenCalledWith("1 plano publicado, 12 OS geradas.");
     expect(h.refresh).toHaveBeenCalled();
+  });
+
+  it("plano renovado: a ART do contrato sem término pede confirmação; a que acaba antes só avisa", async () => {
+    const f = vi.fn(async (_url: string, _o?: any) => ({ ok: true, json: async () => ({ osGeradas: 1 }) }));
+    vi.stubGlobal("fetch", f);
+    const renovado = (termino: string | null, alcanca = false): LocalDoContrato => ({ unidadeId: "a", nome: "a", plano: { id: "a", nome: "P", status: "RASCUNHO", falta: alcanca ? [] : ["número da ART"], artDoContrato: { id: "art9", numero: "GO-9", termino, alcanca } } });
+    await tela([renovado("2028-12-31")]);
+    expect([el("[data-confirmar-art]"), el("[data-art-nao-alcanca]")!.textContent]).toEqual([null, "A ART GO-9 do contrato termina em 31/12/2028, antes desta vigência."]);
+    await tela([renovado(null)]);
+    await clicar("[data-publicar-todos]");
+    expect([el("[data-erro-publicar]")!.textContent, f.mock.calls.length]).toEqual(["Informe a ART para publicar.", 0]);
+    expect(el("[data-confirmar-art]")!.textContent).toBe("Usar a ART do contrato: GO-9, sem término");
+    await clicar("[data-confirmar-art]");
+    expect(el("[data-confirmar-art]")).toBeNull();
+    await clicar("[data-publicar-todos]");
+    expect(h.confirmar).toHaveBeenLastCalledWith(expect.objectContaining({ mensagem: "Publicar o plano com a ART GO-9? As OS do cronograma são geradas na agenda." }));
+    expect(JSON.parse(f.mock.calls[0][1].body)).toMatchObject({ artId: "art9" });
+  });
+
+  it("a linha do plano para de pedir a ART depois de escolhida, antes de publicar", async () => {
+    await act(async () => raiz.render(createElement(PlanosDaProposta, { contratoId: "k", clienteId: "c1", locais: [rascunho("a", ["número da ART", "pelo menos 1 equipamento coberto"])], podeCriar: true, podeEditar: true })));
+    expect(el("[data-situacao-do-plano]")!.textContent).toContain("Falta: número da ART, pelo menos 1 equipamento coberto");
+    await clicar("[data-escolher-art]");
+    expect(el("[data-situacao-do-plano]")!.textContent).toContain("Falta: pelo menos 1 equipamento coberto");
   });
 
   it("sem responsável técnico cadastrado, o campo oferece cadastrar; quem executa vai uma vez para todos", async () => {

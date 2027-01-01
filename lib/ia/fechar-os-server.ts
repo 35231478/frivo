@@ -19,7 +19,7 @@ import { respostaPortaoPrestacao } from "@/lib/estoque/devolucao-server";
 import { obrasQueCobram, msgCobradoPelaObra } from "@/lib/projetos/obra-que-cobra-server";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { siglaNaTela } from "@/lib/estoque/unidades-medida";
-import { carregarExecucao, portaoConsumoMaterial, verificarConclusaoOs } from "@/lib/execucao/dados";
+import { carregarExecucoes, portaoConsumoMaterial, verificarConclusaoOs } from "@/lib/execucao/dados";
 import { textoFaltaFormulario, textoFaltas } from "@/lib/execucao/pendencias";
 import { faturamentoDaOs } from "@/lib/faturamento/faturar-server";
 import { itensFaturaveisDaOs } from "@/lib/faturamento-os";
@@ -332,8 +332,9 @@ export async function prepararFechamento(i: EntradaFechar, sessao: ContextoIA): 
   if (concluida) passos.concluir = feito([d.dataConclusao ? `Concluída em ${diaBR(chaveDiaBR(d.dataConclusao))}` : "Concluída"]);
   else {
     const linhas: string[] = [], faltas: string[] = [];
+    const execucoes = await carregarExecucoes(empresaId, os.id, abertas.map((v) => v.id));
     for (const v of abertas) {
-      const e = await carregarExecucao(empresaId, os.id, v.id);
+      const e = execucoes.get(v.id);
       const c = e?.conclusao;
       const quem = `Visita de ${nomesDe(executores(v))}, ${v.dataAgendada ? curto(v.dataAgendada) : "sem data"}`;
       linhas.push(c?.ok ? `${quem}: sem pendência` : quem);

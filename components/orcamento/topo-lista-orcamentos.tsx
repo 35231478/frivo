@@ -167,7 +167,8 @@ export function TopoListaOrcamentos({ total, podeCriar, podeVender = podeCriar, 
       />
       <PainelDaLista>
       <div className="p-3 space-y-2 print:hidden">
-      <LinhaPesquisa
+      {/* No celular, o rótulo fica para o leitor de tela: o mês, a pesquisa e os três botões já dizem o que são */}
+      <LinhaPesquisa className="max-sm:[&_[data-busca-caixa]>span:first-child]:sr-only max-sm:[&_[data-periodo-rotulo-tela]]:sr-only"
         periodo={!vistorias && periodo && <BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos dica="Pela data do orçamento ou da venda." />}
         busca={<BuscaUrl lista="orcamentos" placeholder="Pesquisar" rotulo="Pesquisar orçamentos" />}
         campos={!vistorias && <SeletorNegociacao />}

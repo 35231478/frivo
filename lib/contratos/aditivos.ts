@@ -71,14 +71,18 @@ export const variacao = (a: Pick<AditivoParaVer, "valorAnterior" | "valorNovo">)
  * O que o último termo mudou e o contrato ainda não acompanhou. Só quando o contrato está exatamente como antes do termo:
  * se já mudou para outra coisa (um reajuste depois, por exemplo), não há o que cobrar da pessoa.
  * O valor só é cobrado do dia em que o termo vale: avisar antes levaria a cobrar o valor novo adiantado. O prazo pode ser
- * renovado antes, então avisa desde o registro.
+ * renovado antes, então avisa desde o registro. Os equipamentos do termo são conferidos com os planos ativos (`noPlano`;
+ * null = contrato sem plano), também do dia em que o termo vale.
  */
-export function oQueFaltaNoContrato(l: readonly AditivoParaVer[], contrato: { dataFim: string | null; valorMensal: number | null }, hoje: string): { termo: string; falta: "PRAZO" | "VALOR" }[] {
+export function oQueFaltaNoContrato(l: readonly AditivoParaVer[], contrato: { dataFim: string | null; valorMensal: number | null }, hoje: string, noPlano: readonly string[] | null = null): { termo: string; falta: "PRAZO" | "VALOR" | "EQUIPAMENTOS" }[] {
   const ultimo = (f: (a: AditivoParaVer) => boolean) => l.filter(f).reduce<AditivoParaVer | null>((m, a) => (!m || a.valeDesde >= m.valeDesde ? a : m), null);
   const prazo = ultimo((a) => !!a.dataFimNova), valor = ultimo((a) => a.valorNovo != null && a.valeDesde <= hoje);
+  const comEquip = ultimo((a) => a.equipamentos.length > 0 && a.valeDesde <= hoje);
+  const faltaEquip = !!comEquip && !!noPlano && comEquip.equipamentos.some((e) => noPlano.includes(e.equipamentoId) !== (e.movimento === "ENTROU"));
   const centavos = (n: number | null) => (n == null ? null : Math.round(n * 100));
   return [
     ...(prazo && prazo.dataFimAnterior && prazo.dataFimAnterior === contrato.dataFim ? [{ termo: prazo.numero, falta: "PRAZO" as const }] : []),
     ...(valor && valor.valorAnterior != null && centavos(valor.valorAnterior) === centavos(contrato.valorMensal) && centavos(valor.valorNovo) !== centavos(contrato.valorMensal) ? [{ termo: valor.numero, falta: "VALOR" as const }] : []),
+    ...(faltaEquip ? [{ termo: comEquip!.numero, falta: "EQUIPAMENTOS" as const }] : []),
   ];
 }

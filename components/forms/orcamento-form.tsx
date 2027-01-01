@@ -53,7 +53,7 @@ import { TipoDaVenda } from "@/components/orcamento/tipo-da-venda";
 import type { ContratoNaVenda } from "@/components/forms/contrato-form";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { SEM_DATA_DA_ENTRADA } from "@/lib/orcamentos/entrada";
-import { formaComParcelas, parcelasDaForma } from "@/lib/orcamentos/forma-pagamento";
+import { formaComParcelas, formaPedeEntrada, parcelasDaForma } from "@/lib/orcamentos/forma-pagamento";
 import { grupoDaLinha, linhasNaTela, temGrupos } from "@/lib/orcamentos/grupos";
 import { round2 } from "@/lib/arredondar";
 import { calcularOrcamento, DIAS_VALIDADE_PADRAO, totalDoItem, validadePadrao } from "@/lib/orcamentos/calculo";
@@ -121,6 +121,7 @@ interface PropostaInicial {
   valorMensal?: number | null;
   frequenciaContrato?: string | null;
   intervaloContrato?: number | null;
+  intervaloVisitas?: number | null;
   diaExecucao?: number | null;
   dataInicioContrato?: Date | string | null;
   vigenciaMeses?: number | null;
@@ -296,6 +297,7 @@ function propostaInicialToState(p?: PropostaInicial): PropostaState {
     valorMensal: toInput(p.valorMensal),
     frequenciaContrato: p.frequenciaContrato ?? "MENSAL",
     intervaloContrato: p.intervaloContrato ?? null,
+    intervaloVisitas: p.intervaloVisitas ?? null,
     diaExecucao: toInput(p.diaExecucao),
     dataInicioContrato: p.dataInicioContrato ? chaveDiaCivil(p.dataInicioContrato) : "",
     // Proposta gravada sem vigência = contrato por prazo indeterminado; o orçamento comum que vira recorrente abre com 12
@@ -426,7 +428,7 @@ function Formulario({
 
   // Tipo de venda (22/12, como no Conta Azul): venda avulsa (o orçamento comum: cobra uma vez, à vista ou parcelado) ou
   // venda recorrente (a proposta de contrato: aprovada, vira contrato e cobra todo mês). Só o rascunho é editável, então
-  // dá para trocar enquanto não sai; dentro da OS (gaveta) é sempre avulsa.
+  // dá para trocar enquanto não sai. Dentro da OS (gaveta): Orçamento ou Venda recorrente, sempre como proposta ao cliente.
   const { pode } = usePermissoes();
   const podeAprovarVenda = pode("orcamentos", "aprovar");
   const podeCriarContrato = pode("contratos", "criar");
@@ -440,7 +442,7 @@ function Formulario({
   // orçamento que já existe nunca aprova nada sozinho: abre como Orçamento ou como proposta aguardando o cliente.
   const [modoVenda, setModoVenda] = useState<ModoVenda>(r ? r.modoVenda : criarVenda || aprovada ? "AVULSA" : vendaPedida ?? (tipo === "PROPOSTA_CONTRATO" ? "RECORRENTE" : inicial?.dataVenda && !embutido ? "AVULSA" : "ORCAMENTO"));
   const ehAvulsa = modoVenda === "AVULSA" && !embutido;
-  const ehRecorrente = modoVenda === "RECORRENTE" && !embutido;
+  const ehRecorrente = modoVenda === "RECORRENTE";
   const mudarModo = (m: ModoVenda) => { setModoVenda(m); setTipo(m === "RECORRENTE" ? "PROPOSTA_CONTRATO" : "COMUM"); };
   // Contrato direto: o formulário dele, criado em Contratos (só Contratos › Criar)
   const contratoDireto = !!contrato && mode === "novo" && !embutido;
@@ -711,10 +713,23 @@ function Formulario({
   // Limite de desconto do perfil: a mesma conta do servidor, só para avisar antes de salvar
   const contaLimite = useMemo(() => (limiteDesconto == null ? null : contaDaTela({
     servicos, produtos, pecas: pecasDerivadas, desconto: totais.descontoTotal, regra: regraMateriais, tabela: tabelaPreco, catalogoServicos, catalogoProdutos,
-  })), [limiteDesconto, servicos, produtos, pecasDerivadas, totais.descontoTotal, regraMateriais, tabelaPreco, catalogoServicos, catalogoProdutos]);
+    combinado: ehRecorrente ? proposta.valorMensal : null,
+  })), [limiteDesconto, servicos, produtos, pecasDerivadas, totais.descontoTotal, regraMateriais, tabelaPreco, catalogoServicos, catalogoProdutos, ehRecorrente, proposta.valorMensal]);
+  const avisoLimite = contaLimite && <AvisoLimiteDesconto conta={contaLimite} limite={limiteDesconto} vendaAprovada={!!aprovada} />;
 
   // Nova venda (23/12, como no Conta Azul): situação, data, classificação, vencimentos e observações
   const venda = useVenda({ modo: modoVenda, guardada: r?.venda, inicial, dados: dadosVenda, podeAprovar: podeAprovarNoTipo(modoVenda, { podeVender: podeAprovarVenda, podeContrato: podeCriarContrato, contratoDireto }), retomar: (mode !== "novo" && !criarVenda) || !!copiaDe, aprovada: !!aprovada, criarVenda, soProdutos: soDeProdutos({ servicos: itensDoCalculo.servicos.length, produtos: itensDoCalculo.produtos.length, outrasDespesas: Number(inicial?.outrasDespesas ?? 0) }), total: totais.totalGeral, parcelas, diaFaturamento: destinos.cliente?.diaFaturamento });
+  // "Entrada + saldo na entrega" abre a Entrada: o documento do cliente diz o valor e as datas dela, não a frase
+  const escolherForma = (t: string) => {
+    if (mudarForma(t)) venda.refazerParcelas();
+    if (formaPedeEntrada(t) && !venda.entrada) venda.porEntrada();
+  };
+  // O novo que já nasce com essa forma (cópia ou rascunho de antes da Entrada) também abre com ela
+  const nasceuComEntrada = useRef(mode === "novo" && tipo === "COMUM" && formaPedeEntrada(formaPagamento));
+  useEffect(() => {
+    if (nasceuComEntrada.current && !venda.entrada) venda.porEntrada();
+    nasceuComEntrada.current = false;
+  }, []); // só ao abrir
   // A recorrente aprovada é o contrato: o formulário dele toma o lugar deste. Em andamento, segue como proposta
   const noContrato = contratoDireto && ehRecorrente && podeCriarContrato && venda.situacao === "APROVADA";
   // O título da aba do navegador acompanha o tipo (o da página nasce no servidor)
@@ -928,8 +943,8 @@ function Formulario({
     }
     if (ehAvulsa && !venda.dataVenda) faltando.dataVenda = "Informe a data da venda.";
     if (!embutido && !ehRecorrente && !venda.dataVenda && !ehAvulsa) faltando.dataOrcamento = "Informe a data do orçamento.";
-    if (!embutido && !ehRecorrente && venda.motivoPlano) faltando.parcelasPlano = venda.motivoPlano;
-    if (!embutido && venda.motivoEntrada) faltando[venda.motivoEntrada === SEM_DATA_DA_ENTRADA ? "dataEntrada" : "entrada"] = venda.motivoEntrada;
+    if (!ehRecorrente && venda.motivoPlano) faltando.parcelasPlano = venda.motivoPlano;
+    if (venda.motivoEntrada) faltando[venda.motivoEntrada === SEM_DATA_DA_ENTRADA ? "dataEntrada" : "entrada"] = venda.motivoEntrada;
     if (pedirMotivo && motivoPrecoTabela.trim().length < MOTIVO_MIN) {
       faltando.motivoPrecoTabela = "Informe o motivo da alteração do preço de tabela.";
     }
@@ -994,7 +1009,7 @@ function Formulario({
       observacao: observacao?.trim() || null,
       // A validade é da proposta: a venda não vence
       validadeEm: (!temValidade ? null : validadeEm) || null,
-      ...(embutido ? {} : corpoDaVenda(venda, modoVenda)),
+      ...(embutido ? { parcelasPlano: venda.plano.length ? venda.plano : null } : corpoDaVenda(venda, modoVenda)),
       ...(mode === "novo" && !embutido && venda.vendedorId && venda.vendedorId !== dadosVenda?.vendedorId ? { vendedorId: venda.vendedorId } : {}),
       ...descontos,
       ...(comPavimento.gravar && { descontosPavimento: comPavimento.gravar }),
@@ -1023,6 +1038,7 @@ function Formulario({
         valorMensal: proposta.valorMensal || null,
         frequenciaContrato: proposta.frequenciaContrato || null,
         intervaloContrato: proposta.intervaloContrato,
+        intervaloVisitas: proposta.intervaloVisitas,
         diaExecucao: proposta.diaExecucao || null,
         dataInicioContrato: proposta.dataInicioContrato || null,
         vigenciaMeses: proposta.vigenciaMeses || null,
@@ -1141,7 +1157,7 @@ function Formulario({
       rotuloTotal={ehAvulsa || ehRecorrente ? "Total da venda" : "Total do orçamento"}
       desconto={desconto}
       onDesconto={setDesconto}
-      aviso={contaLimite && <AvisoLimiteDesconto conta={contaLimite} limite={limiteDesconto} vendaAprovada={!!aprovada} />}
+      aviso={contaLimite?.combinado ? null : avisoLimite}
       descontoPavimentos={round2(comPavimento.partes.reduce((s, p) => s + p.valor, 0))}
       frete={comFrete ? { valor: frete, onChange: setFrete } : undefined}
       issAliquotaEmpresa={mode === "editar" && (destinosLidos || !clienteId) ? issHoje.aliquota : undefined}
@@ -1184,15 +1200,6 @@ function Formulario({
     <div className="space-y-6" data-condicoes-comerciais>
       <FormSection title="Condições comerciais" dica="Exibidas no bloco “Condições” do documento do cliente. Campos em branco não são exibidos.">
         <FormGrid cols={2}>
-          {embutido && <FormField label="Forma de pagamento">
-            <FormaPagamentoCampo id="forma-pagamento-orcamento" valor={formaPagamento} onChange={mudarForma} />
-          </FormField>}
-          {embutido && <FormField label="Condição de pagamento" name="parcelas" dica="Na aprovação, a cobrança sai à vista (uma conta) ou já dividida em parcelas mensais, cada uma com número próprio (ex.: 2/6) em Contas a receber.">
-            <Select value={String(parcelas)} onChange={(e) => mudarParcelas(Number(e.target.value))} data-parcelas-orcamento>
-              <option value="1">À vista</option>
-              {OPCOES_PARCELAS.map((n) => <option key={n} value={n}>{n} parcelas mensais</option>)}
-            </Select>
-          </FormField>}
           <FormField label="Garantia dos serviços">
             <Input value={garantiaServico} onChange={(e) => setGarantiaServico(e.target.value)} list="sugestoes-garantia-servico" maxLength={200} placeholder="Ex.: 90 dias" data-garantia-servico />
           </FormField>
@@ -1337,6 +1344,7 @@ function Formulario({
         <FormSection title="Informações">
           {embutido ? (
             <FormGrid cols={2}>
+              <TipoDaVenda semAvulsa valor={modoVenda} onChange={mudarModo} podeAprovar={podeAprovarVenda} />
               {campoNome}
               {campoCliente}
               {campoValidade}
@@ -1508,6 +1516,7 @@ function Formulario({
       {tipo === "PROPOSTA_CONTRATO" && (
         <PropostaCampos
           proposta={proposta}
+          avisoValor={contaLimite?.combinado ? avisoLimite : null}
           onChange={(p) => { if ("valorMensal" in p) mexeuNoValorMensal.current = true; patchProposta(p); }}
           tecnicos={tecnicos}
           termoTemplates={termoTemplates}
@@ -1519,12 +1528,13 @@ function Formulario({
         />
       )}
 
+      {/* Dentro da OS, o mesmo pagamento (com a entrada); a conta e as observações da venda ficam no orçamento */}
+      <VendaPagamento venda={venda} recorrente={ehRecorrente} comConta={!embutido && dadosVenda?.financeiro !== false} forma={formaPagamento} onForma={mudarForma} parcelas={parcelas} onParcelas={mudarParcelas}
+        // No orçamento, a forma é o texto da proposta; na venda, a forma da cobrança
+        campoForma={modoVenda === "ORCAMENTO" ? <FormaPagamentoCampo id="forma-pagamento-orcamento" valor={formaPagamento} onChange={escolherForma} /> : undefined}
+        opcoesParcelas={OPCOES_PARCELAS} total={totais.totalGeral} erroPlano={erros.erroDe("parcelasPlano")} erroEntrada={erros.erroDe("entrada")} erroDataEntrada={erros.erroDe("dataEntrada")} />
       {!embutido && (
         <>
-          <VendaPagamento venda={venda} recorrente={ehRecorrente} comConta={dadosVenda?.financeiro !== false} forma={formaPagamento} onForma={mudarForma} parcelas={parcelas} onParcelas={mudarParcelas}
-            // No orçamento, a forma é o texto da proposta (aceita "50% na aprovação…"); na venda, a forma da cobrança
-            campoForma={modoVenda === "ORCAMENTO" ? <FormaPagamentoCampo id="forma-pagamento-orcamento" valor={formaPagamento} onChange={(t) => { if (mudarForma(t)) venda.refazerParcelas(); }} /> : undefined}
-            opcoesParcelas={OPCOES_PARCELAS} total={totais.totalGeral} erroPlano={erros.erroDe("parcelasPlano")} erroEntrada={erros.erroDe("entrada")} erroDataEntrada={erros.erroDe("dataEntrada")} />
           <VendaObservacoes venda={venda} recorrente={ehRecorrente} naturezas={dadosVenda?.naturezas} perfilNfe={destinos.cliente?.perfilNfe}
             comProduto={produtos.length > 0 || pecasDerivadas.length > 0} />
           {/* Junto das outras observações, embaixo: em cima, empurrava os itens para fora da tela */}

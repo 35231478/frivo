@@ -66,8 +66,10 @@ export function LinhaComFiltros({ children }: { children: ReactNode }) {
  * Os filtros aplicados (FiltrosAplicados) e os contadores (ContadoresLista) ficam fora daqui: a lista começa logo
  * abaixo. Sem botão Atualizar: a lista se atualiza sozinha (useAtualizarSozinha).
  */
-export function CabecalhoLista({ titulo, voltar, ajuda, total, carregando, busca, filtros, maisFiltros, maisAcoes, novo, atualizarSozinha = true, className, larguraBusca = "sm:w-64 xl:w-80" }: {
+export function CabecalhoLista({ titulo, tituloCurto, voltar, ajuda, total, carregando, busca, filtros, maisFiltros, maisAcoes, novo, atualizarSozinha = true, className, larguraBusca = "sm:w-64 xl:w-80" }: {
   titulo: string;
+  /** O título do celular, quando o inteiro empurra os botões para a linha de baixo */
+  tituloCurto?: string;
   /** Página aberta de dentro de outra: a seta para ela, antes do título */
   voltar?: string;
   /** O ⓘ ao lado do título (Dica): o que a lista mostra, sem parágrafo na tela */
@@ -101,7 +103,7 @@ export function CabecalhoLista({ titulo, voltar, ajuda, total, carregando, busca
             <ChevronLeft className="w-5 h-5" aria-hidden />
           </Link>
         )}
-        <h1 className="page-title truncate">{titulo}</h1>
+        <h1 className="page-title truncate">{tituloCurto ? <><span className="max-sm:hidden">{titulo}</span><span className="sm:hidden">{tituloCurto}</span></> : titulo}</h1>
         {ajuda}
         {total != null && (
           <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full tabular-nums" data-total-lista>

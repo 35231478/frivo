@@ -156,7 +156,7 @@ export function FormaPagamentoCampo({ valor, onChange, id }: { valor: string; on
           value={escolha.outro}
           onChange={(e) => mudar({ outro: e.target.value })}
           maxLength={FORMA_PAGAMENTO_MAX}
-          placeholder="Ex.: 40% na aprovação e 60% em 30 dias"
+          placeholder="Ex.: PIX ou cartão"
           aria-label="Forma de pagamento (texto livre)"
           autoFocus={escolheuOutro}
           data-forma-pagamento-outro

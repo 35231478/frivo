@@ -30,6 +30,7 @@ import { chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { fimSugerido, indiceNaRenovacao, podeRenovar, reajusteNaRenovacao, recusaDaVigencia, situacaoDaVigencia } from "@/lib/contratos/renovacao";
 import { valorTotalDoContrato } from "@/lib/contratos/total-vigencia-server";
 import { acaoDaFicha } from "@/lib/contratos/acoes-linha";
+import { avisoDoAditivo, equipamentosNosPlanos } from "@/lib/contratos/valor-e-equipamentos-server";
 import { aditivosParaVer } from "@/lib/contratos/aditivos-server";
 import { proximaParcelaPrevista } from "@/lib/contratos/valor-contrato-server";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
@@ -91,7 +92,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
   const podeTrocarVendedor = p("orcamentos", "trocarVendedor");
   const lerCobrancas = veFinanceiro ? cobrancasDoContrato(empresaId, contrato.id) : Promise.resolve(null);
   const [
-    licitacao, jornada, planos, cobrancas, vencimentos, cfgArt, contagens, equipamentos, os, pessoas, diasAviso, desfazivel, proximaParcela, categoriaPadrao, execucao, acrescimos, valorTotal, empenhos, publico, aditivos, arts,
+    licitacao, jornada, planos, cobrancas, vencimentos, cfgArt, contagens, equipamentos, os, pessoas, diasAviso, desfazivel, proximaParcela, categoriaPadrao, execucao, acrescimos, valorTotal, empenhos, publico, aditivos, arts, mudouSo, noPlano,
   ] = await Promise.all([
     licitacaoDoContrato(u, contrato.id),
     jornadaDaEmpresa(prisma, empresaId),
@@ -125,6 +126,8 @@ export default async function ContratoPage({ params, searchParams }: { params: P
     contratoPublico(empresaId, contrato.id, contrato.cliente),
     aditivosParaVer(empresaId, contrato),
     artsDoContrato(empresaId, [contrato]),
+    avisoDoAditivo(empresaId, contrato.id),
+    equipamentosNosPlanos(empresaId, contrato.id),
   ]);
 
   const total = new Map(contagens.map((g) => [g.unidadeId, g._count._all]));
@@ -192,7 +195,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       locaisFora={planos?.locaisFora ?? []}
       visitasParadas={planos ? visitasParadas(planos.planos.map((x) => ({ unidadeId: x.unidadeId ?? null, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })),
         { status: contrato.status, dataFim: contrato.dataFim ? chaveDiaCivil(contrato.dataFim) : null, locais: planos.locaisIds }, chaveDiaCivil(hojeDiaCivil())) : null}
-      aditivos={aditivos}
+      aditivos={aditivos} noPlano={planos ? noPlano : null} mudouSo={planos ? mudouSo : null}
       duplicarHref={p("contratos", "criar") ? `/contratos/novo?duplicar=${contrato.id}` : null}
     />
   );

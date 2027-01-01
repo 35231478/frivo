@@ -124,7 +124,7 @@ export function montarCamposProposta(data: OrcamentoInput) {
   if (data.tipo !== "PROPOSTA_CONTRATO") {
     return {
       tipo: "COMUM" as const,
-      valorMensal: null, frequenciaContrato: null, intervaloContrato: null, diaExecucao: null,
+      valorMensal: null, frequenciaContrato: null, intervaloContrato: null, intervaloVisitas: null, diaExecucao: null,
       dataInicioContrato: null, vigenciaMeses: null, dataFimContrato: null,
       condicaoPagamento: null, diaFaturamento: null, diaVencimentoContrato: null, perfilFaturamento: null,
       exigePcAntesNf: false,
@@ -144,6 +144,8 @@ export function montarCamposProposta(data: OrcamentoInput) {
     valorMensal: data.valorMensal ?? null,
     frequenciaContrato: repeticao.frequencia,
     intervaloContrato: repeticao.intervalo,
+    // Ausente (tela aberta antes) = mantém o gravado
+    intervaloVisitas: data.intervaloVisitas,
     diaExecucao: data.diaExecucao ?? null,
     dataInicioContrato: inicio,
     vigenciaMeses: data.vigenciaMeses ?? null,

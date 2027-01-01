@@ -39,7 +39,7 @@ export const EXPLICACAO_MODULO: Record<string, string> = {
 export const EXPLICACAO_ACAO: Record<string, string> = {
   "ordens.concluir": "Encerra a atividade e a OS, no escritório e no app do colaborador.",
   "ordens.liberarSemPedido": "Libera a fatura ou a NFS-e sem o pedido que o cliente exige. Pede o motivo.",
-  "ordens.verSoProprios": "Limita: mostra só as OS ligadas aos orçamentos da pessoa ou criadas por ela.",
+  "ordens.verSoProprios": "Limita: só as OS dos orçamentos da pessoa ou criadas por ela; no app, só as da agenda, sem outro histórico.",
   "ordens.enviarRelatorio": "Envia o relatório da OS por e-mail ou WhatsApp, reenvia e cancela o link.",
   "ordens.conferirMateriais": "Aprova os materiais que o colaborador informou na OS.",
   "ordens.concluirSemFotos": "Conclui no app mesmo com menos fotos que o mínimo do tipo de OS.",

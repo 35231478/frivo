@@ -9,7 +9,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { exigirModuloNaApi } from "@/lib/permissoes-server";
-import { podeEditarPedido, podeVerPedido } from "@/lib/compras/pedido";
+import { podeEditarPedido, podeVerPedido, veValoresDoPedido } from "@/lib/compras/pedido";
 import { carregarPedido, pedidoNoEscopo } from "@/lib/compras/pedido-server";
 import type { AnexoReceberView } from "@/lib/financeiro/anexos-receber";
 
@@ -29,6 +29,8 @@ export async function exigirAnexosPedido(pedidoId: string, para: "ver" | "gravar
   if (!pedido) return { resposta: NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 }) };
   const acesso = await pedidoNoEscopo(u, pedido);
   if (!(para === "ver" ? podeVerPedido(u, acesso) : podeEditarPedido(u, acesso))) return { resposta: NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 }) };
+  // O anexo é a cotação ou a nota do fornecedor: mostra o preço que a tela esconde
+  if (!veValoresDoPedido(u, acesso)) return { resposta: NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 }) };
   const semModulo = para === "gravar" ? await exigirModuloNaApi(u.empresaId, "compras") : null;
   return semModulo ? { resposta: semModulo as NextResponse } : { empresaId: u.empresaId, usuarioId: u.id };
 }

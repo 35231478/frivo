@@ -130,12 +130,12 @@ describe("Ficha do colaborador", () => {
 });
 
 describe("Atividade sem veículo", () => {
-  const abrir = async (veiculos: unknown[]) => {
+  const abrir = async (veiculos: unknown[], valor: object = { equipeId: "eqA", equipeIds: ["eqA"], tecnicoIds: ["t1"], responsavelId: "t1", veiculoId: null }) => {
     const [{ SeletorExecucao }, { ModulosProvider }] = await Promise.all([import("@/components/os/seletor-execucao"), import("@/components/providers/modulos-provider")]);
     caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
     const mudou = vi.fn();
     const opcoes = { carregando: false, tecnicos: [{ id: "t1", nome: "Rita Campos", competenciaIds: [] }], equipes: [{ id: "eqA", nome: "Alfa", membroIds: ["t1"], liderId: "t1" }], veiculos, adicionarTecnico: () => {}, marcarCompetencia: () => {} };
-    const el = createElement(SeletorExecucao as any, { opcoes, tipoOsId: "", valor: { equipeId: "eqA", equipeIds: ["eqA"], tecnicoIds: ["t1"], responsavelId: "t1", veiculoId: null }, onChange: mudou });
+    const el = createElement(SeletorExecucao as any, { opcoes, tipoOsId: "", valor, onChange: mudou });
     await act(async () => { root!.render(createElement(ModulosProvider as any, { desligados: [] }, el)); });
     await esperar();
     return mudou;
@@ -145,6 +145,11 @@ describe("Atividade sem veículo", () => {
     expect($("[data-origem-veiculo]")!.textContent).toBe("Sem veículo nesta OS.Usar o padrão");
     await clicar($("[data-origem-veiculo] button"));
     expect(mudou.mock.calls.at(-1)![0]).toMatchObject({ equipeId: "eqA", veiculoId: "vN" });
+  });
+  it("ninguém escolhido ainda: sem frase embaixo; a explicação fica na ⓘ", async () => {
+    await abrir(VEICULOS, { equipeId: null, equipeIds: [], tecnicoIds: [], responsavelId: null, veiculoId: null });
+    expect($("[data-origem-veiculo]")).toBeNull();
+    expect($("[data-seletor-veiculo] [data-dica]")).toBeTruthy();
   });
   it("a equipe não tem: o texto de antes, sem atalho", async () => {
     await abrir([]);

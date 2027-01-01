@@ -17,6 +17,7 @@ import { MODULO_IA } from "@/lib/ia/ferramentas";
 import { ErroIA } from "@/lib/ia/assistente";
 import { ErroDocumentoIA } from "@/lib/ia/orcamento/documentos-server";
 import { veCustoNaListaDaIa } from "@/lib/orcamentos/estoque-margem-server";
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 
 export const MSG_CANCELADO = "Orçamento cancelado. Reabra para enviar documentos ou perguntar.";
 
@@ -29,6 +30,9 @@ export type PortaIA =
 export async function portaIaOrcamento(id: string, acao: "visualizar" | "editar"): Promise<PortaIA> {
   const guard = await exigirPermissao("orcamentos", acao);
   if (guard.erro) return { erro: guard.resposta };
+  // Tela do escritório, com preço de venda: fechada no login do app (decisão da coordenação, 01/01/2027)
+  const doApp = bloqueioPainelTecnico(guard.session);
+  if (doApp) return { erro: doApp };
   const u = guard.session.user!;
   const empresaId = u.empresaId;
   // "Ver só os próprios": o orçamento de outro vendedor some (404) antes de qualquer outra resposta

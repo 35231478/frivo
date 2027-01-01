@@ -213,6 +213,8 @@ describe("lista de OS: barra enxuta", () => {
   it("por padrão as criadas nos últimos 3 meses (linha 20, como no Field), com Todo o período a um clique; com o mês, as setas ligadas; T vai para hoje; ← › andam o dia; a barra tem a busca e 'Mais filtros' fechado", async () => {
     await montar("", [OS1]);
     expect(txt($("[data-mes-rotulo]"))).toBe("Criadas nos últimos 3 meses");
+    // No celular o atalho sai: Todo o período está no menu do período
+    expect($("[data-ver-todo-periodo]")!.className).toContain("max-md:hidden");
     await clicar($("[data-ver-todo-periodo]"));
     expect(ultimaUrl()).toBe("/ordens?periodo=todos");
     await montar("periodo=todos", [OS1]);

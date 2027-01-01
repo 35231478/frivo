@@ -1,6 +1,6 @@
 /** PRIMEIROS PASSOS (empresa nova): as regras puras — o corte pela data, os itens (no máximo 6), o próximo, o que some. */
 import { describe, expect, it } from "vitest";
-import { empresaNova, HREF_BIBLIOTECA, HREF_EU_ATENDO, montarPrimeirosPassos, PRIMEIROS_PASSOS_DESDE, resumirPrimeirosPassos, type ContagemPrimeirosPassos } from "@/lib/implantacao/primeiros-passos";
+import { empresaNova, HREF_BIBLIOTECA, HREF_EU_ATENDO, HREF_IMPORTAR_CLIENTES, montarPrimeirosPassos, PRIMEIROS_PASSOS_DESDE, resumirPrimeirosPassos, type ContagemPrimeirosPassos } from "@/lib/implantacao/primeiros-passos";
 import { completarVazios, sugestaoComEndereco } from "@/lib/cadastros/autofill-cnpj";
 import { conferirEFaturar } from "@/lib/os/painel-conferir";
 import { tudoFaturado } from "@/lib/faturamento/fatura";
@@ -46,8 +46,18 @@ describe("Primeiros passos", () => {
   });
   it("orçamento esperando resposta leva à aprovação; a OS sem visita leva à própria OS", () => {
     expect(passos({ orcamento: { id: "o1" }, aguardandoAprovacao: { id: "o1" } }).find((p) => p.id === "orcamento")).toMatchObject({ feito: false, href: "/orcamentos/o1" });
-    expect(passos({ temOs: true }).find((p) => p.id === "orcamento")!.feito).toBe(true);
     expect(passos({ temOs: true, osSemVisita: { id: "s1" } }).find((p) => p.id === "agendar")!.href).toBe("/ordens/s1");
+  });
+  it("OS aberta sem orçamento: o passo do orçamento sai da lista, em vez de aparecer feito sem existir", () => {
+    const ids = (c: Partial<ContagemPrimeirosPassos>) => passos(c).map((p) => p.id);
+    expect(ids({ temOs: true })).toEqual(["empresa", "campo", "agendar", "concluir", "receber"]);
+    expect(passos({ temOs: true, orcamento: { id: "o1" } }).find((p) => p.id === "orcamento")!.feito).toBe(true);
+    expect(passos().find((p) => p.id === "orcamento")!.feito).toBe(false);
+  });
+  it("sem nenhum cliente, a primeira visita oferece a planilha; com cliente, sem permissão ou sem a informação, não", () => {
+    const agendar = (c: Partial<ContagemPrimeirosPassos>, clientes?: boolean) => passos(c, { ...TUDO, clientes } as typeof TUDO).find((p) => p.id === "agendar")!;
+    expect(agendar({ temClientes: false }, true).outro).toEqual({ href: HREF_IMPORTAR_CLIENTES, rotulo: "Importar clientes" });
+    expect([agendar({ temClientes: true }, true).outro, agendar({ temClientes: false }, false).outro, agendar({}, true).outro]).toEqual([undefined, undefined, undefined]);
   });
   it("dados da empresa salvos pela metade: o passo diz o que falta; completo, some a linha", () => {
     const empresa = (c: Partial<ContagemPrimeirosPassos>) => passos(c).find((p) => p.id === "empresa")!;

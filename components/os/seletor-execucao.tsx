@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Car } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Dica } from "@/components/ui/dica";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { CampoCtx } from "@/components/ui/campo-contexto";
 import { rotuloVeiculo, sufixoStatusVeiculo, sugerirVeiculo, type VeiculoResumo } from "@/lib/veiculo-sugestao";
@@ -149,7 +149,7 @@ export function SeletorExecucao({ opcoes, tipoOsId, valor, onChange, erro, conhe
   const veiculoSel = opcoes.veiculos.find((v) => v.id === valor.veiculoId);
   const listaVeiculos = opcoes.veiculos.filter((v) => v.status === "ATIVO" || v.id === valor.veiculoId);
   const origem = !valor.veiculoId
-    ? (sugestao.veiculoId ? "Sem veículo nesta OS." : temExecutor(valor) ? (valor.equipeId ? "A equipe não tem veículo vinculado (opcional)." : "Sem veículo padrão vinculado (opcional).") : "Puxado automaticamente ao escolher quem executa.")
+    ? (sugestao.veiculoId ? "Sem veículo nesta OS." : temExecutor(valor) ? (valor.equipeId ? "A equipe não tem veículo vinculado (opcional)." : "Sem veículo padrão vinculado (opcional).") : null)
     : valor.veiculoId === sugestao.veiculoId && sugestao.origem === "equipe" ? `Puxado da equipe ${equipe?.nome ?? ""}.`
     : valor.veiculoId === sugestao.veiculoId && sugestao.origem === "colaborador" ? `Veículo padrão de ${responsavel?.nome ?? "colaborador"}.`
     : "Escolhido para esta OS (não altera o vínculo padrão).";
@@ -165,7 +165,8 @@ export function SeletorExecucao({ opcoes, tipoOsId, valor, onChange, erro, conhe
       </div>
       {temFrota && (
       <div data-seletor-veiculo>
-        <label className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted mb-1"><Car className="w-3.5 h-3.5" /> Veículo</label>
+        {/* O mesmo desenho dos outros rótulos do formulário, com a explicação na ⓘ */}
+        <div className="flex items-center gap-1 mb-1.5"><span className="text-sm font-medium text-ink">Veículo</span><Dica rotulo="Veículo" texto="Preenchido com o veículo de quem executa. Pode ser trocado nesta OS." lado="direita" /></div>
         {/* Frota cresce: o seletor com busca da casa (digitar filtra placa e modelo). Fora do contexto do campo "quem
             executa": o erro dele não pinta o veículo de vermelho (QA-36) */}
         <CampoCtx.Provider value={null}>
@@ -175,13 +176,13 @@ export function SeletorExecucao({ opcoes, tipoOsId, valor, onChange, erro, conhe
             options={listaVeiculos.map((v) => ({ value: v.id, label: `${rotuloVeiculo(v)}${sufixoStatusVeiculo(v.status)}` }))}
           />
         </CampoCtx.Provider>
-        <p className="text-[11px] text-ink-subtle mt-1" data-origem-veiculo>
+        {origem && <p className="text-xs text-ink-muted mt-1" data-origem-veiculo>
           {origem}
           {sugestao.veiculoId && valor.veiculoId !== sugestao.veiculoId && (veiculoSel || !valor.veiculoId) && (
             <button type="button" className="ml-1 font-semibold text-primary-600 hover:text-primary-700"
               onClick={() => onChange({ ...valor, veiculoId: sugestao.veiculoId })}>Usar o padrão</button>
           )}
-        </p>
+        </p>}
       </div>
       )}
     </div>

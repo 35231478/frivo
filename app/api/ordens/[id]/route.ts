@@ -94,7 +94,7 @@ export async function GET(_: NextRequest, { params }: Params) {
         include: {
           orcamento: {
             select: {
-              id: true, codigo: true, nome: true, status: true, totalGeral: true,
+              id: true, codigo: true, nome: true, status: true, tipo: true, totalGeral: true, valorMensal: true,
               criadoEm: true, validadeEm: true, tokenPublico: true, vendedorId: true,
             },
           },

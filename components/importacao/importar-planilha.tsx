@@ -224,6 +224,10 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
   const caixa = useRef<HTMLDivElement>(null);
   const pronta = !!analise;
   useEffect(() => { if (continuacao && pronta) caixa.current?.scrollIntoView?.({ behavior: "smooth", block: "start" }); }, [continuacao, pronta]);
+  // Arquivo lido: a prévia (ou o Ligar colunas) fica abaixo dos passos 1 e 2, fora da tela. A correção não mexe na rolagem
+  const resposta = useRef<HTMLDivElement>(null);
+  const respondeu = pronta || !!ligar;
+  useEffect(() => { if (!continuacao && respondeu) resposta.current?.scrollIntoView?.({ behavior: "smooth", block: "start" }); }, [continuacao, respondeu]);
   const comecou = useRef(false);
   useEffect(() => {
     if (!inicial || comecou.current) return;
@@ -270,6 +274,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
   const titulos = colunasDaLeitura(def).map((c) => c.titulo);
   const gravaveis = analise ? analise.resumo.criar + analise.resumo.atualizar : 0;
   const linhas = analise?.linhas.filter((l) => filtro === "todos" || (filtro === "aviso" ? l.status !== "erro" && !!l.avisos?.length : l.status === filtro)) ?? [];
+  const comErro = analise?.linhas.filter((l) => l.status === "erro") ?? [];
   const nAvisos = analise?.resumo.avisos ?? 0;
   // Quase toda linha com erro na mesma coluna: a coluna da planilha é que está trocada
   const colunasTrocadas = analise ? errosPorColuna(analise.linhas, titulos).filter((c) => c.trocada) : [];
@@ -356,6 +361,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
       )}
       {erro && <p className="flex items-start gap-2 text-sm text-atrasado" role="alert"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" /> {erro}</p>}
 
+      <div ref={resposta} className="scroll-mt-4 !mt-0" data-resposta-planilha />
       {/* Ligar colunas (planilha de outro sistema) */}
       {ligar && etapa !== "feito" && (
         <LigarColunas key={JSON.stringify(ligar.ligadas)} colunas={colunasDaLeitura(def)} ligar={ligar} ocupado={etapa === "analisando"}
@@ -385,6 +391,11 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
                   </button>
                 ))}
             </div>
+            {/* Coluna trocada se corrige na ligação: retirar tudo ali perderia a planilha inteira */}
+            {comErro.length > 1 && !colunasTrocadas.length && (
+              <button type="button" onClick={() => corrigir(Object.fromEntries(comErro.map((l) => [l.linha, null])))} disabled={etapa !== "previa"}
+                className="block text-xs font-medium text-primary-700 hover:underline max-md:py-1.5" data-acao="retirar-com-erro">Retirar as {comErro.length} linhas com erro</button>
+            )}
             {colunasTrocadas.length > 0 && (
               <div className="rounded-lg border border-atencao bg-atencao-claro px-3 py-2 text-sm text-atencao-texto space-y-1" data-coluna-trocada>
                 {colunasTrocadas.map((c) => (

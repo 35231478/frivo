@@ -33,7 +33,7 @@ export async function GET(_: NextRequest, { params }: Params) {
       status: { in: ["RASCUNHO", "ENVIADO"] },
       ordensServico: { none: { ordemServicoId: id } },
     }, filtroOrcamentos(session.user)),
-    select: { id: true, codigo: true, nome: true, status: true, totalGeral: true },
+    select: { id: true, codigo: true, nome: true, status: true, tipo: true, totalGeral: true, valorMensal: true },
     orderBy: { criadoEm: "desc" },
   });
 

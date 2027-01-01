@@ -56,6 +56,7 @@ const ARQUIVOS: Record<string, { n: number; motivo: string }> = {
   "lib/pmoc-relatorio-mensal-pdf.ts": { n: 1, motivo: "leitura do equipamento no relatório" },
   "lib/prazos/cumprimento.ts": { n: 2, motivo: "medida do prazo de atendimento" },
   "lib/relatorios-operacional/formularios-server.ts": { n: 1, motivo: "leitura do equipamento no relatório" },
+  "lib/whatsapp/comando/ja-feito.ts": { n: 1, motivo: "leitura do equipamento dita na conversa, no aviso do que não foi lançado" },
 };
 
 /** Todo texto do arquivo (literal, modelo e texto do JSX), sem comentário, importação nem chave de objeto */

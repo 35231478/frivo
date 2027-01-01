@@ -6,7 +6,7 @@ import { FileText, Headset, MessageSquareWarning } from "lucide-react";
 import { equipamentosQuePrecisamDeAtencao, reclamacaoNoPortal } from "@/lib/ocorrencias/portal-server";
 import { AtencaoPortal } from "@/components/portal/atencao-portal";
 import { requirePortalSession, exigePermissao, podeVerChamados, escopoDasOs } from "@/lib/portal-server";
-import { equipamentoDoPortal } from "@/lib/portal/equipamentos-server";
+import { equipamentoDoPortal, type AtendimentoPortal } from "@/lib/portal/equipamentos-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { PortalDesligado } from "@/components/portal/portal-desligado";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -103,40 +103,17 @@ export default async function PortalEquipamento({ params }: { params: Promise<{ 
           {!d.atendimentos.length ? (
             <PrimeiraVez compacto frase="Nenhum atendimento registrado." texto="As visitas e os chamados deste equipamento aparecem aqui." />
           ) : (
-            <TabelaPro
-              tela="portal-equipamento-atendimentos" preferencia="navegador" colunas={COLUNAS_ATENDIMENTOS}
-              linhas={d.atendimentos.map((a) => ({
-                id: a.id, href: `/portal/chamados/${a.id}`, atributos: { "data-atendimento-equipamento": a.id }, titulos: { servico: a.servico },
-                celulas: {
-                  data: <span className="tabular-nums">{diaBR(a.data)}</span>,
-                  os: <Link href={`/portal/chamados/${a.id}`} className="font-mono text-xs font-semibold text-acento hover:underline">{a.numero}</Link>,
-                  servico: <span className="truncate block">{a.servico}</span>,
-                  status: <StatusPill tom={TOM_ESTAGIO_OS[a.statusCodigo] ?? "previsto"}>{a.status}</StatusPill>,
-                  relatorio: a.relatorio
-                    ? <a href={linkDoRelatorioNoPortal(a.relatorio)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-acento hover:underline" data-relatorio-atendimento><FileText className="w-3.5 h-3.5" aria-hidden /> Ver relatório</a>
-                    : <span className="text-ink-muted">—</span>,
-                },
-              }))}
-              cartoes={
-                <ul className="divide-y divide-surface-linha">
-                  {d.atendimentos.map((a) => (
-                    <li key={a.id} className="px-4 py-3 flex items-start justify-between gap-3" data-atendimento-equipamento={a.id}>
-                      <Link href={`/portal/chamados/${a.id}`} className="min-w-0">
-                        <p className="text-sm font-medium text-ink truncate">{a.servico}</p>
-                        <p className="text-xs text-ink-muted"><span className="font-mono">{a.numero}</span> · {diaBR(a.data)}</p>
-                      </Link>
-                      <div className="flex flex-col items-end gap-1 shrink-0">
-                        <StatusPill tom={TOM_ESTAGIO_OS[a.statusCodigo] ?? "previsto"} tamanho="sm">{a.status}</StatusPill>
-                        {a.relatorio && <a href={linkDoRelatorioNoPortal(a.relatorio)} target="_blank" rel="noopener noreferrer" className="text-xs text-acento hover:underline">Relatório</a>}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              }
-            />
+            <HistoricoDeAtendimentos itens={d.atendimentos} />
           )}
         </PortalSecao>
       )}
+
+      {/* O histórico do que saiu deste lugar, só para leitura (o inativo não tem página no portal) */}
+      {d.anteriores.map((a) => (
+        <PortalSecao key={a.id} titulo="Equipamento anterior" apoio={a.rotulo} corpo="lista" data-historico-anterior={a.id}>
+          {a.atendimentos.length ? <HistoricoDeAtendimentos itens={a.atendimentos} /> : <p className="px-5 py-4 text-sm text-ink-muted">Nenhum atendimento registrado.</p>}
+        </PortalSecao>
+      ))}
 
       {/* PC-14: sem ocorrência, o bloco não aparece (bloco vazio não ajuda; o cliente sem PMOC via um bloco do PMOC) */}
       {!!d.ocorrencias?.length && (
@@ -156,5 +133,42 @@ export default async function PortalEquipamento({ params }: { params: Promise<{ 
         </PortalSecao>
       )}
     </div>
+  );
+}
+
+/** Os atendimentos de um equipamento (o atual ou o anterior): a tabela e, no celular, a lista */
+function HistoricoDeAtendimentos({ itens }: { itens: AtendimentoPortal[] }) {
+  return (
+    <TabelaPro
+      tela="portal-equipamento-atendimentos" preferencia="navegador" colunas={COLUNAS_ATENDIMENTOS}
+      linhas={itens.map((a) => ({
+        id: a.id, href: `/portal/chamados/${a.id}`, atributos: { "data-atendimento-equipamento": a.id }, titulos: { servico: a.servico },
+        celulas: {
+          data: <span className="tabular-nums">{diaBR(a.data)}</span>,
+          os: <Link href={`/portal/chamados/${a.id}`} className="font-mono text-xs font-semibold text-acento hover:underline">{a.numero}</Link>,
+          servico: <span className="truncate block">{a.servico}</span>,
+          status: <StatusPill tom={TOM_ESTAGIO_OS[a.statusCodigo] ?? "previsto"}>{a.status}</StatusPill>,
+          relatorio: a.relatorio
+            ? <a href={linkDoRelatorioNoPortal(a.relatorio)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-acento hover:underline" data-relatorio-atendimento><FileText className="w-3.5 h-3.5" aria-hidden /> Ver relatório</a>
+            : <span className="text-ink-muted">—</span>,
+        },
+      }))}
+      cartoes={
+        <ul className="divide-y divide-surface-linha">
+          {itens.map((a) => (
+            <li key={a.id} className="px-4 py-3 flex items-start justify-between gap-3" data-atendimento-equipamento={a.id}>
+              <Link href={`/portal/chamados/${a.id}`} className="min-w-0">
+                <p className="text-sm font-medium text-ink truncate">{a.servico}</p>
+                <p className="text-xs text-ink-muted"><span className="font-mono">{a.numero}</span> · {diaBR(a.data)}</p>
+              </Link>
+              <div className="flex flex-col items-end gap-1 shrink-0">
+                <StatusPill tom={TOM_ESTAGIO_OS[a.statusCodigo] ?? "previsto"} tamanho="sm">{a.status}</StatusPill>
+                {a.relatorio && <a href={linkDoRelatorioNoPortal(a.relatorio)} target="_blank" rel="noopener noreferrer" className="text-xs text-acento hover:underline">Relatório</a>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      }
+    />
   );
 }

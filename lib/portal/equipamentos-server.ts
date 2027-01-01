@@ -22,13 +22,14 @@ import { estadoParaOCliente, visitaParaOCliente } from "@/lib/portal/inicio";
 import { SELECT_ATIVIDADE_DA_VISITA } from "@/lib/portal/agenda-server";
 import { dataISO, hojeISO } from "@/lib/pmoc";
 import { ultimosAtendimentos } from "@/lib/equipamento-indicadores";
-import { aparelhoNoPortal, formatarCapacidade, modeloDistinto, nomeNoPortal, rotuloTipoEquipamento } from "@/lib/equipamento-descricao";
+import { aparelhoNoPortal, fabricanteDistinto, formatarCapacidade, modeloDistinto, nomeNoPortal, rotuloTipoEquipamento } from "@/lib/equipamento-descricao";
 import { LABELS_GRAVIDADE, LABELS_SITUACAO, type GravidadeOcorrencia, type SituacaoOcorrencia } from "@/lib/pmoc-ocorrencias";
 import { marcaInformada, proximaPrevista, situacaoDoEquipamento, type EquipamentoPortal } from "@/lib/portal/equipamentos";
 import { mapaDeModulos, temModulo } from "@/lib/modulos/servidor";
 import { conformidadeDoEquipamento } from "@/lib/portal/conformidade";
 import { carregarPreventivas, toleranciaPreventiva, type PreventivaCarregada } from "@/lib/portal/conformidade-server";
-import { locaisDoContato, type ContatoComLocais } from "@/lib/portal/escopo-local";
+import { trocasDoEquipamento } from "@/lib/equipamento/trocar-server";
+import { dentroDoLocal, locaisDoContato, type ContatoComLocais } from "@/lib/portal/escopo-local";
 
 /**
  * O contato que lê: empresa, cliente e, para o Usuário de local, o papel e os locais (#607). A sessão do portal serve
@@ -196,12 +197,74 @@ export interface AtendimentoPortal {
 export interface OcorrenciaPortal {
   id: string; data: string; gravidade: string; descricao: string; situacao: string; aberta: boolean; resolvidaEm: string | null; resolucao: string | null;
 }
+/** O equipamento que saiu deste lugar ("Trocar por outro"), só para leitura */
+export interface EquipamentoAnteriorPortal { id: string; /** "Split Recepção · Frescor FS-12i · S/N 123" */ rotulo: string; atendimentos: AtendimentoPortal[] }
 export interface DetalheEquipamentoPortal {
   equipamento: EquipamentoPortal & { fluido: string | null; tensao: string | null; anoFabricacao: string | null; instalacao: string | null; garantiaAte: string | null };
   /** null: o contato não vê o histórico de OS */
   atendimentos: AtendimentoPortal[] | null;
+  /** Os que este substituiu, do mais novo ao mais antigo (vazio: nenhum, ou de local que o contato não vê) */
+  anteriores: EquipamentoAnteriorPortal[];
   /** null: o contato não vê os documentos do PMOC */
   ocorrencias: OcorrenciaPortal[] | null;
+}
+
+/** O que o contato vê das OS: o escopo dele (as que ele abriu, quando não vê todas) */
+type EscopoOs = { contatoOrigemId?: string };
+
+/** Os atendimentos do equipamento para este cliente, do mais novo ao mais antigo */
+async function atendimentosDoEquipamento(c: ContatoPortal, id: string, escopo: EscopoOs | undefined, agora: Date): Promise<AtendimentoPortal[]> {
+  const oss = await prisma.ordemServico.findMany({
+    where: {
+      empresaId: c.empresaId, clienteId: c.clienteId, status: { not: "CANCELADA" }, ...escopo,
+      OR: [{ equipamentoId: id }, { atividades: { some: { equipamentos: { some: { equipamentoId: id } } } } }],
+    },
+    select: {
+      id: true, numero: true, chamadoNumero: true, status: true, descricao: true, criadoEm: true, previsaoConclusao: true, dataConclusao: true,
+      atividades: { where: { status: { not: "CANCELADA" } }, orderBy: { criadoEm: "asc" }, select: { ...SELECT_ATIVIDADE_DA_VISITA, tipoOs: { select: { nome: true } } } },
+      relatorios: { where: { escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, take: 1, select: { tokenPublico: true } },
+    },
+    orderBy: { criadoEm: "desc" },
+  });
+  return oss
+    .map((o) => ({ o, visita: visitaParaOCliente(o.atividades, o.previsaoConclusao, agora) }))
+    .map(({ o, visita }) => ({
+      id: o.id, numero: o.chamadoNumero ?? o.numero, data: o.status === "CONCLUIDA" && o.dataConclusao ? chaveDiaCivil(o.dataConclusao) : visita.dia ?? chaveDiaCivil(o.criadoEm),
+      servico: o.atividades[0]?.tipoOs?.nome ?? o.descricao.split("\n")[0].slice(0, 120),
+      // O mesmo rótulo do resto do portal ("Em execução", "A reagendar"), não o do escritório
+      status: estadoParaOCliente(o.status, visita.passou).rotulo, statusCodigo: o.status,
+      relatorio: o.relatorios[0]?.tokenPublico ?? null,
+    }))
+    .sort((a, b) => (b.data ?? "").localeCompare(a.data ?? ""));
+}
+
+/** Trocas seguidas no mesmo lugar: até onde o histórico volta */
+const ANTERIORES_MAX = 5;
+
+/**
+ * Os equipamentos que este substituiu ("Trocar por outro"), do mais novo ao mais antigo, só para leitura: o inativo não
+ * tem página no portal. Só o deste cliente e de um local que o contato vê.
+ */
+async function anterioresDoEquipamento(c: ContatoPortal, id: string, escopo: EscopoOs | undefined, agora: Date): Promise<EquipamentoAnteriorPortal[]> {
+  const lista: EquipamentoAnteriorPortal[] = [];
+  const vistos = new Set([id]);
+  for (let atual = id; lista.length < ANTERIORES_MAX;) {
+    const { noLugarDe } = await trocasDoEquipamento(c.empresaId, atual);
+    if (!noLugarDe || vistos.has(noLugarDe.id)) break;
+    const e = await prisma.equipamento.findFirst({
+      where: { id: noLugarDe.id, empresaId: c.empresaId, unidade: { clienteId: c.clienteId, ativo: true, ...dentroDoLocal(c) } },
+      select: { id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, localizacao: true, numeroSerie: true, tipoEquipamento: { select: { nome: true } } },
+    });
+    if (!e) break;
+    vistos.add(e.id);
+    lista.push({
+      id: e.id,
+      rotulo: [nomeNoPortal(e), fabricanteDistinto(e), (e.numeroSerie ?? "").trim() && `S/N ${e.numeroSerie!.trim()}`].filter(Boolean).join(" · "),
+      atendimentos: await atendimentosDoEquipamento(c, e.id, escopo, agora),
+    });
+    atual = e.id;
+  }
+  return lista;
 }
 
 /** O equipamento no portal (null: não é do cliente, está inativo ou num local inativo) */
@@ -210,19 +273,9 @@ export async function equipamentoDoPortal(c: ContatoPortal, id: string, op: { ve
   if (!linhas.length) return null;
   const [base] = await montar(c, linhas, agora);
   const e = linhas[0];
-  const [oss, ocorrencias] = await Promise.all([
-    op.verAtendimentos ? prisma.ordemServico.findMany({
-      where: {
-        empresaId: c.empresaId, clienteId: c.clienteId, status: { not: "CANCELADA" }, ...op.escopo,
-        OR: [{ equipamentoId: id }, { atividades: { some: { equipamentos: { some: { equipamentoId: id } } } } }],
-      },
-      select: {
-        id: true, numero: true, chamadoNumero: true, status: true, descricao: true, criadoEm: true, previsaoConclusao: true, dataConclusao: true,
-        atividades: { where: { status: { not: "CANCELADA" } }, orderBy: { criadoEm: "asc" }, select: { ...SELECT_ATIVIDADE_DA_VISITA, tipoOs: { select: { nome: true } } } },
-        relatorios: { where: { escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, take: 1, select: { tokenPublico: true } },
-      },
-      orderBy: { criadoEm: "desc" },
-    }) : Promise.resolve(null),
+  const [oss, anteriores, ocorrencias] = await Promise.all([
+    op.verAtendimentos ? atendimentosDoEquipamento(c, id, op.escopo, agora) : Promise.resolve(null),
+    op.verAtendimentos ? anterioresDoEquipamento(c, id, op.escopo, agora) : Promise.resolve([]),
     op.verOcorrencias && (await temModulo(c.empresaId, "pmoc")) ? prisma.pmocOcorrencia.findMany({
       where: { empresaId: c.empresaId, ativo: true, equipamentoId: id, pmoc: planoDoCliente(c) },
       select: { id: true, data: true, gravidade: true, descricao: true, situacao: true, resolvidaEm: true, resolucao: true },
@@ -235,16 +288,7 @@ export async function equipamentoDoPortal(c: ContatoPortal, id: string, op: { ve
       fluido: (e.fluido ?? "").trim() || null, tensao: (e.tensao ?? "").trim() || null, anoFabricacao: (e.anoFabricacao ?? "").trim() || null,
       instalacao: dataISO(e.dataInstalacao), garantiaAte: dataISO(e.garantiaAte),
     },
-    atendimentos: oss ? oss
-      .map((o) => ({ o, visita: visitaParaOCliente(o.atividades, o.previsaoConclusao, agora) }))
-      .map(({ o, visita }) => ({
-        id: o.id, numero: o.chamadoNumero ?? o.numero, data: o.status === "CONCLUIDA" && o.dataConclusao ? chaveDiaCivil(o.dataConclusao) : visita.dia ?? chaveDiaCivil(o.criadoEm),
-        servico: o.atividades[0]?.tipoOs?.nome ?? o.descricao.split("\n")[0].slice(0, 120),
-        // O mesmo rótulo do resto do portal ("Em execução", "A reagendar"), não o do escritório
-        status: estadoParaOCliente(o.status, visita.passou).rotulo, statusCodigo: o.status,
-        relatorio: o.relatorios[0]?.tokenPublico ?? null,
-      }))
-      .sort((a, b) => (b.data ?? "").localeCompare(a.data ?? "")) : null,
+    atendimentos: oss, anteriores,
     ocorrencias: ocorrencias ? ocorrencias.map((o) => ({
       id: o.id, data: dataISO(o.data)!, gravidade: LABELS_GRAVIDADE[o.gravidade as GravidadeOcorrencia] ?? o.gravidade,
       descricao: o.descricao, situacao: LABELS_SITUACAO[o.situacao as SituacaoOcorrencia] ?? o.situacao, aberta: OCORRENCIA_ABERTA.includes(o.situacao),

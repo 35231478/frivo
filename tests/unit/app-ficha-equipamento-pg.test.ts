@@ -15,7 +15,8 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { NextRequest } from "next/server";
-import { PRESETS, montarPermissoes } from "@/lib/permissoes";
+import { PRESET_PARCEIRO } from "@/lib/empresa/padroes";
+import { PRESETS, montarPermissoes, permissoesTotais } from "@/lib/permissoes";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_ficha_equip_${process.pid}`;
@@ -177,6 +178,31 @@ describe.skipIf(!URL_PG)("item 7: a ficha do equipamento no app (PostgreSQL real
     expect(r.status).toBe(200);
     expect(r.json.fichas.eqA.atendimentos).toHaveLength(3);
     expect(r.json.fichas.eqA.pecas[0]).not.toHaveProperty("valor");
+  });
+
+  it("nenhum valor de dinheiro da OS sai na visita, na agenda nem no dia, seja qual for a permissão do login do app", async () => {
+    const V = /6543[.,]21/;
+    const v = 6543.21;
+    await prisma.produto.create({ data: { id: "pV", empresaId: "e1", nome: "Compressor", valorPadrao: v, custoInformado: v } });
+    await prisma.osItemOrcamento.create({ data: { id: "iV", ordemServicoId: "osA", descricao: "Compressor", quantidade: 1, valorUnitario: v, valorTotal: v } });
+    await prisma.orcamento.create({ data: { id: "orV", empresaId: "e1", codigo: "ORC-9", tokenPublico: "tok-orc-9", nome: "Troca", clienteId: "c1", criadoPorId: "uA", tipo: "PROPOSTA_CONTRATO", status: "APROVADO", totalGeral: v, valorMensal: v } });
+    await prisma.orcamentoOs.create({ data: { orcamentoId: "orV", ordemServicoId: "osA" } });
+    await prisma.pedidoCompraInterno.create({ data: { id: "pcV", empresaId: "e1", numero: "PC-9", solicitanteId: "uA", ordemServicoId: "osA", itens: { create: { descricao: "Compressor", quantidade: 1, unidade: "un", valorEstimado: v } } } });
+    await prisma.atividadeOs.update({ where: { id: "a1" }, data: { dataAgendada: new Date() } });
+    try {
+      for (const permissoes of [PRESETS.TECNICO, PRESET_PARCEIRO, permissoesTotais()]) {
+        comoTecnico(permissoes);
+        const visita = await chamar("tecnico/atividades/[atividadeId]", "GET", { atividadeId: "a1" });
+        expect(visita.status).toBe(200);
+        expect(visita.json.execucao.equipamentos.length).toBeGreaterThan(0);
+        expect(JSON.stringify(visita.json)).not.toMatch(V);
+        for (const rota of ["tecnico/agenda", "tecnico/meu-dia"]) {
+          const r = await chamar(rota, "GET", {});
+          expect([rota, r.status]).toEqual([rota, 200]);
+          expect(JSON.stringify(r.json), rota).not.toMatch(V);
+        }
+      }
+    } finally { comoTecnico(); }
   });
 
   it("a foto pela rota do app: equipamento de atividade dele; de outra empresa ou fora do escopo, 404", async () => {

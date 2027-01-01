@@ -2,8 +2,8 @@
  * LIMITE DE DESCONTO no orçamento (decisão de 24/12/2026) — regra pura: a tela, as rotas e os testes usam a mesma.
  *
  * O perfil de acesso pode ter um "Limite de desconto (%)" (vazio = sem limite). Conta o desconto digitado (em R$ ou %, por
- * grupo ou por pavimento) MAIS o que ficou abaixo do preço de tabela no valor unitário, sobre a soma dos itens a preço de
- * tabela. Acima do limite, o orçamento salva e fica "Desconto a aprovar": não vai ao cliente e não é aprovado até quem
+ * grupo ou por pavimento) MAIS o que ficou abaixo do preço de tabela no valor unitário MAIS, na proposta recorrente, o que
+ * o valor combinado tirou do total dos itens (01/01), sobre a soma dos itens a preço de tabela. Acima do limite, o orçamento salva e fica "Desconto a aprovar": não vai ao cliente e não é aprovado até quem
  * tem Orçamentos › Aprovar desconto decidir. A situação da negociação (Rascunho, Enviado…) não muda.
  */
 import { ajusteDosMateriais, type CobrancaMateriais, type MaterialOrcamento } from "@/lib/orcamentos/materiais";
@@ -86,19 +86,24 @@ export interface ContaDoDesconto {
   digitado: number;
   /** O que ficou abaixo da tabela nos preços unitários, em R$ */
   abaixoTabela: number;
-  /** digitado + abaixoTabela */
+  /** Na proposta recorrente: o que o valor combinado ficou abaixo do total dos itens, em R$ */
+  combinado: number;
+  /** digitado + abaixoTabela + combinado */
   total: number;
   /** total ÷ bruto, em % (4 casas) */
   percentual: number;
 }
 
-export function contaDoDesconto(linhas: readonly LinhaDoDesconto[], descontoDigitado: unknown, regra?: CobrancaMateriais | null): ContaDoDesconto {
+/** `valorCombinado`: o valor da cobrança da proposta recorrente (0 ou vazio = vale o total dos itens). Acima do total, não compensa */
+export function contaDoDesconto(linhas: readonly LinhaDoDesconto[], descontoDigitado: unknown, regra?: CobrancaMateriais | null, valorCombinado?: unknown): ContaDoDesconto {
   const abaixoTabela = round2(linhas.reduce((s, l) => s + abaixoDaTabela(l, regra), 0));
-  const bruto = round2(linhas.reduce((s, l) => s + num(l.valorTotal), 0) + abaixoTabela);
+  const itens = linhas.reduce((s, l) => s + num(l.valorTotal), 0);
+  const bruto = round2(itens + abaixoTabela);
   const digitado = round2(Math.max(0, num(descontoDigitado)));
-  const total = round2(digitado + abaixoTabela);
+  const combinado = num(valorCombinado) > 0 ? round2(Math.max(0, itens - digitado - num(valorCombinado))) : 0;
+  const total = round2(digitado + abaixoTabela + combinado);
   const percentual = bruto > 0 ? Math.min(100, Math.round((total / bruto) * 1_000_000) / 10_000) : 0;
-  return { bruto, digitado, abaixoTabela, total, percentual };
+  return { bruto, digitado, abaixoTabela, combinado, total, percentual };
 }
 
 /**

@@ -18,7 +18,7 @@ export function faturaSemValor<F extends { id: string; numero: string; avulsa: b
   return f && { id: f.id, numero: f.numero, avulsa: f.avulsa };
 }
 
-type Ligado = { orcamento: { totalGeral?: unknown; tokenPublico?: string | null; vendedorId?: string | null } };
+type Ligado = { orcamento: { totalGeral?: unknown; valorMensal?: unknown; tokenPublico?: string | null; vendedorId?: string | null } };
 /** Os orçamentos ligados à OS: sem permissão (ou de outro vendedor), vão sem o valor e sem o link público */
 export function orcamentosVisiveis<T extends Ligado>(ligados: T[], u: QuemVe): T[] {
   const ve = veOrcamentos(u);
@@ -26,7 +26,7 @@ export function orcamentosVisiveis<T extends Ligado>(ligados: T[], u: QuemVe): T
   return ligados.map((l) => {
     const { vendedorId, ...orcamento } = l.orcamento;
     if (ve && (!so || vendedorId === u.id)) return { ...l, orcamento };
-    const { totalGeral: _t, tokenPublico: _k, ...resto } = orcamento;
+    const { totalGeral: _t, valorMensal: _v, tokenPublico: _k, ...resto } = orcamento;
     return { ...l, orcamento: { ...resto, semAcesso: true } };
   }) as T[];
 }

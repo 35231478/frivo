@@ -59,6 +59,8 @@ const limpo = (t: string | null | undefined) => (t ?? "").replace(/\s+/g, " ").t
 const semPonto = (t: string) => limpo(t).replace(/[.;:,\s]+$/, "");
 /** "Compressor não liga" → "compressor não liga" (a sigla fica: "CO2 alto") */
 const minuscula = (t: string) => (/^\p{Lu}\p{Ll}/u.test(t) ? t[0].toLocaleLowerCase("pt-BR") + t.slice(1) : t);
+/** O nome do serviço no meio da frase: "Vistoria" → "vistoria"; o nome próprio fica inteiro ("Manutenção Corretiva", "PMOC Mensal") */
+const nomeDoServico = (t: string) => (/\s\p{Lu}\p{Ll}/u.test(t) ? t : minuscula(t));
 /**
  * Corta o texto longo no fim de uma palavra (varredura do app, 22/12: o cliente lia "na próxim…"); sem espaço na
  * segunda metade (uma palavra enorme), corta no limite. Sem pontuação solta antes do "…".
@@ -230,7 +232,7 @@ function linhaDaRecomendacao(m: Montagem): string | null {
  * Antes o cliente lia só "Serviço sem equipamento." Na vistoria, também os ambientes medidos.
  */
 function linhasSemEquipamento(e: EntradaResumoCliente): string[] {
-  const feito = cortar(minuscula(semPonto(e.oQueFoiFeito ?? "")), MAX_DETALHE) || cortar(minuscula(semPonto(e.servico ?? "")), MAX_DETALHE);
+  const feito = cortar(nomeDoServico(semPonto(e.oQueFoiFeito ?? "")), MAX_DETALHE) || cortar(nomeDoServico(semPonto(e.servico ?? "")), MAX_DETALHE);
   const ambientes = distintos(e.ambientes ?? []).map((a) => cortar(semPonto(a), MAX_DETALHE)).filter(Boolean);
   const nomeados = ambientes.slice(0, MAX_LOCAIS), resto = ambientes.length - nomeados.length;
   return [

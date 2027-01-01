@@ -132,13 +132,16 @@ export function podeEditarPedido(user: UsuarioPedido, pedido: PedidoAcesso): boo
 }
 
 /**
- * Valores do pedido (estimado, real, cotações, recebimentos e parcelas): Compras, Financeiro, quem edita o pedido ou quem vê o
- * custo de compra (lib/estoque/custo-acesso). Quem só enxerga a OS, o orçamento ou a obra vê o andamento, sem preço.
+ * Valores do pedido (estimado, real, cotações, recebimentos, parcelas e anexos): Compras, Financeiro, o comprador designado,
+ * quem edita o orçamento ou a obra de origem, ou quem vê o custo de compra (lib/estoque/custo-acesso). Quem chega pela OS,
+ * mesmo editando a OS ou o pedido, vê itens, situação e previsão, sem preço (decisão da coordenação, 01/01/2027).
  */
 export function veValoresDoPedido(user: UsuarioPedido, pedido: PedidoAcesso): boolean {
   const p = user.permissoes as Permissoes;
   return pode(p, "compras", "visualizar", user.role) || pode(p, "financeiro", "visualizar", user.role)
-    || podeEditarPedido(user, pedido) || usuarioVeCustoDeCompra(user);
+    || pode(p, "compras", "gerenciar", user.role) || pedido.compradorId === user.id
+    || (!!pedido.orcamentoId && pode(p, "orcamentos", "editar", user.role)) || (!!pedido.projetoId && pode(p, "projetos", "editar", user.role))
+    || usuarioVeCustoDeCompra(user);
 }
 
 /** O pedido para quem não vê os valores: itens, quantidades, situação e datas; nada de preço */
@@ -149,7 +152,9 @@ export function pedidoSemValores(t: PedidoTela): PedidoTela {
     recebimentos: [],
     ...(t.compra && { compra: {
       ...t.compra, custos: SEM_CUSTOS, parcelas: [], totalItens: 0, total: 0, conta: null, formaPagamento: null,
-      resumo: undefined, faltaCustos: undefined, previstas: [],
+      resumo: undefined, faltaCustos: undefined, previstas: [], anexos: [],
+      // A tela da compra é de preço: quem não o vê edita itens e prazo no próprio painel
+      podeAlterar: false,
     } }),
     eventos: t.eventos.map((e) => (e.detalhe?.includes("R$") ? { ...e, detalhe: null } : e)),
   };

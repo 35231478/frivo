@@ -23,7 +23,7 @@ import { baixarMidia } from "@/lib/whatsapp/meta";
 import { FIM_DO_LINK } from "./cartao";
 import { assumirCartao, motivoDoCartao, type Resultado } from "./confirmar-server";
 import {
-  faltas, foiQuemEscreve, juntar, lerFoto, lerJaFeito, linhasDoJaFeito, MAX_FOTOS_NA_CONVERSA, opcaoDita, pedeJaFeito, pedeOutraCoisa, oQueAcontece, pareceServico, perguntar, textoDasFaltas, textoDoJaFeito,
+  faltas, foiQuemEscreve, juntar, lerFoto, lerJaFeito, linhasDoJaFeito, MAX_FOTOS_NA_CONVERSA, medicaoNaoLancada, opcaoDita, pedeJaFeito, pedeOutraCoisa, oQueAcontece, pareceServico, perguntar, textoDasFaltas, textoDoJaFeito,
   textoDoRegistro, type DadosFoto, type DadosJaFeito,
 } from "./ja-feito";
 import { CONVERSA_MS, MSG } from "./regras";
@@ -116,7 +116,7 @@ export async function prepararJaFeito(c: Linha, mensagem: string, cliente?: Clie
   if (falta.dizer.length || falta.recusas.length) return { texto: textoDoJaFeito(linhas, { fotos: fotos.length, fim: textoDasFaltas(falta, avisos) }), dados };
   const semEquipamento = !cartao.equipamentos.length && (await prisma.tipoOs.findFirst({ where: { id: cartao.tipoOsId, empresaId: c.empresaId }, select: { exigeEquipamento: true } }))?.exigeEquipamento !== false;
   const link = await vaiPorLink(c.empresaId);
-  return { dados: { ...dados, ...(semEquipamento && { semEquipamento }) }, como: link ? "link" : "botoes", texto: textoDoJaFeito(linhas, { fotos: fotos.length, fim: [...avisos, oQueAcontece(semEquipamento, link), ...(link ? [FIM_DO_LINK] : [])] }) };
+  return { dados: { ...dados, ...(semEquipamento && { semEquipamento }) }, como: link ? "link" : "botoes", texto: textoDoJaFeito(linhas, { fotos: fotos.length, fim: [...avisos, ...medicaoNaoLancada(base.fala), oQueAcontece(semEquipamento, link), ...(link ? [FIM_DO_LINK] : [])] }) };
 }
 
 /** O relatório que sai sozinho ao concluir é mensagem ao cliente: confirma só dentro do Frivo */

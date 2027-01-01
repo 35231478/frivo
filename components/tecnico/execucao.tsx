@@ -49,6 +49,7 @@ export const adiantarDaOs = () => Promise.all([
 import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { ContarOQueFoiFeito } from "@/components/tecnico/contar";
 import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
+import { AvisoInativo } from "@/components/tecnico/aviso-inativo";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { MSG_SEM_UNIDADE } from "@/lib/tecnico/cadastro-equipamento";
 import { alternarTodos } from "@/lib/tecnico/lista-unidade";
@@ -452,13 +453,14 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, etiqueta, f
               const ehProximo = !!proximo && proximo === e.equipamento.id;
               const corpo = (
                 <MioloEquipamento equipamento={e.equipamento} qr={qrDe(e.equipamento.id)} estado={estadoDoEquipamento(e)} falta={faltaNoAtendido(e)} marcador
-                  destaque={ehProximo ? "Próximo" : null} extra={(garantia || com || feito || e.comColega || faltaCadastro) && (
+                  destaque={ehProximo ? "Próximo" : null} extra={(garantia || e.equipamento.ativo === false || com || feito || e.comColega || faltaCadastro) && (
                       <span className="flex flex-wrap items-baseline gap-x-3 text-sm">
                         {faltaCadastro && <span className="basis-full text-atencao-texto" data-falta-cadastro>{faltaCadastro}</span>}
+                        <AvisoInativo ativo={e.equipamento.ativo} curto className="basis-full" />
                         {feito && <SeloFeito f={feito} />}
                         {/* 23/12, em dupla: quem já mexeu nele, para os dois não irem à mesma sala */}
                         {e.comColega && <span className="text-ink-muted" data-com-colega>Com {e.comColega}</span>}
-                        <SeloGarantia fim={e.equipamento.garantiaAte} texto />
+                        <SeloGarantia fim={e.equipamento.garantiaAte} avisoDias={e.equipamento.garantiaAvisoDias} texto />
                         {com && (
                           <span key={com.situacao} data-comissao-equip={e.equipamento.id} data-situacao-comissao={com.situacao} className="anim-comissao inline-flex gap-x-1.5">
                             <span className="font-semibold text-ink tabular-nums">{formatarMoeda(com.valor)}</span>{" "}
@@ -685,7 +687,9 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, etiqueta, f
         // G1: a IA lê o que está no servidor: só com sinal e com tudo desta atividade já enviado
         // Fase 4: com o módulo Frivo IA desligado, não pede (retrato antigo sem o campo: pede, e o servidor confere)
         pedirResumoIA={r.modulos?.frivoIa !== false && aEnviar === 0 && typeof navigator !== "undefined" && navigator.onLine ? () => pedirResumoConclusaoIA(atividadeId) : undefined}
-        onFechar={() => setConcluir(false)} onConcluir={async (resumo, terminoEm, quantidadeObra, semEquipamentoMotivo, orcamento, acompanhante) => {
+        onFechar={() => setConcluir(false)}
+        onAdicionarEquipamento={!so && (temQr || temEquipamentos || podeCadastrar) ? () => { setConcluir(false); setAdicionar(true); } : undefined}
+        onConcluir={async (resumo, terminoEm, quantidadeObra, semEquipamentoMotivo, orcamento, acompanhante) => {
         // Item 23: a marcação do orçamento sobe ANTES da conclusão (depois dela, o servidor recusa)
         await registrar([
           ...(orcamento ? [{ tipo: "precisaOrcamento" as const, atividadeId, dados: orcamento }] : []),
@@ -1152,7 +1156,7 @@ export const textoHorariosConclusao = (h: { inicio: string | null; termino: stri
 /** g2-40: o título da trava do Concluir (antes, "Ainda não dá para concluir:" em vermelho); P-07: na folha "Antes de concluir" */
 export { TITULO_FALTA_PARA_CONCLUIR };
 
-export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, materialPadrao, registrar, qrDe, conferencia, pedirResumoIA, planejado }: {
+export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, materialPadrao, registrar, qrDe, conferencia, pedirResumoIA, planejado, onAdicionarEquipamento }: {
   x: ExecucaoTela; /** Início, última gravação e limite: para o término sugerido quando o tempo é suspeito */ tempo?: TempoConclusao;
   /** Projetos (O-2): OS de obra com quantidade prevista na etapa pede (opcional) a quantidade executada */
   obra?: CartaoTela["obra"];
@@ -1178,6 +1182,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   conferencia?: { previsto: number | null; textos: (string | null | undefined)[]; naUnidade: number | null; idsDoLocal?: string[] | null };
   /** G1: o texto do resumo pela IA (só com sinal e a fila da atividade em dia); ausente = fica o texto de base */
   pedirResumoIA?: () => Promise<string | null>;
+  /** Sem equipamento na OS: abre a mesma folha "+ Adicionar equipamento" da lista; ausente = não pode incluir */
+  onAdicionarEquipamento?: () => void;
 }) {
   // G1 (teste de campo 19/12): o resumo AUTOMÁTICO é escrito para o cliente (o que foi feito e onde, o resultado, os
   // problemas e a recomendação; lib/relatorio-os/resumo-cliente), montado no aparelho com o que está gravado nele (sem
@@ -1250,7 +1256,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const { pode } = usePermissoes();
   const podeJustificar = pode("ordens", "concluir");
   const semEquip = textoSemEquipamentoNoApp({
-    naoAtendidos: c.naoAtendidos ?? 0, temEquipamentos: modulos?.equipamentos !== false, temQr: modulos?.qrcodes !== false, podeJustificar,
+    naoAtendidos: c.naoAtendidos ?? 0, temEquipamentos: modulos?.equipamentos !== false, temQr: modulos?.qrcodes !== false, podeJustificar, temBotao: !!onAdicionarEquipamento,
   });
   // N13: sem equipamento atendido, quem conclui OS justifica aqui e segue para a conclusão de sempre (resumo, término,
   // quantidade): o motivo vai JUNTO do "concluir", na fila — sem sinal também, depois do que já está no aparelho
@@ -1365,6 +1371,13 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
               <div className="space-y-3" data-trava-sem-equipamento>
                 {/* A22: o que o técnico pode fazer agora (a mensagem do servidor é a do escritório) */}
                 <p className="text-sm text-ink" data-o-que-fazer>{semEquip.oQueFazer}</p>
+                {/* OS sem nenhum equipamento (o primeiro dia da empresa): incluir é a saída principal, antes de justificar */}
+                {onAdicionarEquipamento && !(c.naoAtendidos ?? 0) && (
+                  <button type="button" onClick={onAdicionarEquipamento} data-adicionar-antes-de-concluir
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-card bg-primary-600 text-white min-h-[52px] py-3 text-base font-semibold active:bg-primary-700 touch-target">
+                    <Plus className="w-5 h-5" aria-hidden /> {ROTULO_ADICIONAR_EQUIPAMENTO}
+                  </button>
+                )}
                 <p className="text-sm text-ink-muted" data-saida-sem-equipamento>{semEquip.saida}</p>
                 {/* Exceção justificada (N13): o motivo vai na fila, junto do "concluir" — sobe DEPOIS das fotos, materiais e
                     extras que ainda estão no aparelho, em ordem (B9: antes ia fora da fila, só com sinal e com a fila vazia) */}

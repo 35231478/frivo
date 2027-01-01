@@ -1462,6 +1462,28 @@ describe("App do colaborador: o que o técnico vê e pode fazer (por empresa)", 
     expect(onConcluir).toHaveBeenCalledWith("", undefined, null, "Visita de avaliação do local");
   });
 
+  it("OS sem nenhum equipamento: o Concluir oferece Adicionar equipamento antes de justificar; com um por atender, não", async () => {
+    const { ModalConcluir } = await import("@/components/tecnico/execucao");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const x = (naoAtendidos: number): any => ({ atividade: { id: "aA", titulo: "Preventiva", status: "EM_ANDAMENTO", tipoOs: null }, os: { id: "os", numero: "OS-1" }, adicionais: [], equipamentos: [], conclusao: { ok: false, semEquipamento: true, pendencias: [], atendidos: 0, naoAtendidos, mensagem: "Vincule um equipamento." } });
+    const onAdicionarEquipamento = vi.fn();
+    const abrir = async (n: number, extra = {}) => {
+      if (root) act(() => root.unmount()); caixa?.remove();
+      await montar(createElement(PermissoesProvider, { role: "TECNICO", permissoes: PRESETS.TECNICO, children: createElement(ModalConcluir, { x: x(n), onFechar() {}, onConcluir() {}, ...extra }) }));
+    };
+    await abrir(0, { onAdicionarEquipamento });
+    expect($("[data-o-que-fazer]")!.textContent).toBe("Para concluir, adicione pelo menos 1 equipamento.");
+    expect($("[data-justificar-sem-equipamento]")).not.toBeNull();
+    await clicar($("[data-adicionar-antes-de-concluir]"));
+    expect(onAdicionarEquipamento).toHaveBeenCalledTimes(1);
+    await abrir(1, { onAdicionarEquipamento });
+    expect($("[data-adicionar-antes-de-concluir]")).toBeNull();
+    expect($("[data-o-que-fazer]")!.textContent).toContain("preencha o que falta");
+    // Quem não pode incluir equipamento nesta OS segue com o texto de sempre
+    await abrir(0);
+    expect($("[data-adicionar-antes-de-concluir]")).toBeNull();
+  });
+
   it("N13: sem 'OS › Concluir', a trava não oferece justificar (o caminho é o escritório)", async () => {
     const { ModalConcluir } = await import("@/components/tecnico/execucao");
     const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");

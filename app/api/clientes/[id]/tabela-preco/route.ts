@@ -4,6 +4,7 @@ import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { precosDoDocumento } from "@/lib/precos/tabela-vigente-server";
 import { avisoTabelaNaoVale, regraDaTabela } from "@/lib/precos/tabela-vigente";
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -23,6 +24,9 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(req: NextRequest, { params }: Params) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
+  // Preço de venda: fica no escritório (decisão da coordenação, 01/01/2027)
+  const doApp = bloqueioPainelTecnico(session);
+  if (doApp) return doApp;
   if (!pode(session.user!.permissoes, "clientes", "visualizar", session.user!.role))
     return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const { id } = await params;

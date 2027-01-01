@@ -92,6 +92,33 @@ describe("corrigir na prévia", () => {
     expect(Object.keys(envios.at(-1)!.ajustes.linhas)).toEqual(["2", "3", "4"]);
     expect($("[data-bloqueada]")).toBeNull();
   });
+  it("várias linhas com erro saem de uma vez, e voltam pelo desfazer; com uma só ou com a coluna trocada, não oferece", async () => {
+    await abrir("clientes", [["Nome", "CNPJ"], ["Padaria", A], ["Mercado", "123"], ["Hotel", B], ["Clínica", "456"]]);
+    expect($("[data-acao=retirar-com-erro]")!.textContent).toBe("Retirar as 2 linhas com erro");
+    await clicar($("[data-acao=retirar-com-erro]"));
+    expect(envios.at(-1)!.ajustes.linhas).toEqual({ 3: null, 5: null });
+    expect([$$("[data-linha-status]").length, $("[data-bloqueada]"), $("[data-acao=retirar-com-erro]")]).toEqual([2, null, null]);
+    await clicar($("[data-acao=desfazer-correcoes]"));
+    expect($$("[data-linha-status]")).toHaveLength(4);
+  });
+  it("coluna trocada (quase todas com o mesmo erro): manda corrigir a ligação, sem oferecer retirar tudo; uma linha só, também não", async () => {
+    await abrir("clientes", [["Nome", "CNPJ"], ...["A", "B", "C", "D", "E"].map((n) => [`Loja ${n}`, "Rua das Flores"])]);
+    expect([!!$("[data-coluna-trocada]"), $("[data-acao=retirar-com-erro]")]).toEqual([true, null]);
+    await act(async () => root.unmount()); caixa.remove();
+    await abrir("clientes", [["Nome", "CNPJ"], ["Padaria", A], ["Mercado", "123"]]);
+    expect($("[data-acao=retirar-com-erro]")).toBeNull();
+  });
+  it("lido o arquivo, a prévia vem para a vista; corrigir a linha não mexe na rolagem", async () => {
+    const rolou: string[] = [];
+    const antes = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) { rolou.push((this as HTMLElement).dataset.respostaPlanilha ?? "outro"); };
+    try {
+      await abrir("clientes", [["Nome", "CNPJ"], ["Padaria", A], ["Mercado", "123"]]);
+      expect(rolou.filter((x) => x !== "outro")).toHaveLength(1);
+      await clicar(linha(3).querySelector("[data-acao=retirar-linha]"));
+      expect(rolou.filter((x) => x !== "outro")).toHaveLength(1);
+    } finally { Element.prototype.scrollIntoView = antes; }
+  });
   it("retirar a linha e desfazer", async () => {
     await abrir("clientes", [["Nome", "CNPJ"], ["Padaria", A], ["Mercado", "123"]]);
     await clicar(linha(3).querySelector("[data-acao=retirar-linha]"));

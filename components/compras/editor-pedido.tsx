@@ -15,7 +15,7 @@ import { semKits } from "@/lib/produtos/formato";
 import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { SugestoesCompra, useSugestoesCompra } from "@/components/compras/sugestoes-compra";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
-import { formatarData, formatarMoeda } from "@/lib/utils";
+import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import { Dica } from "@/components/ui/dica";
 import type { Faltante } from "@/lib/orcamentos/compra-faltantes";
@@ -24,7 +24,9 @@ import { MSG_CASAS, comoComprou, fatorDigitadoVale, aceitaConversao, quantidadeC
 import { ConversaoDoItem } from "@/components/compras/conversao-item";
 import { formatarFator } from "@/lib/estoque/preco";
 import type { SugestaoCompra } from "@/lib/compras/sugestao-compra";
-import { lerNumeroCampo, MOTIVO_AVULSO_PADRAO, numeroParaCampo, textoUltimaCompra, type PedidoTela, type UltimaCompra } from "@/lib/compras/pedido";
+import { lerNumeroCampo, MOTIVO_AVULSO_PADRAO, numeroParaCampo, textoUltimaCompra, veValoresDoPedido, type PedidoTela, type UltimaCompra } from "@/lib/compras/pedido";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { LABEL_TIPO_COMPRA, TIPOS_COMPRA, type TipoCompra } from "@/lib/compras/movimento";
 
 interface ItemForm {
   _k: string;
@@ -72,6 +74,10 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
   onCancelar: () => void;
 }) {
   const editando = !!pedido;
+  // Quem não vê os valores (lib/compras/pedido › veValoresDoPedido) pede e edita itens e prazo; o preço fica com Compras
+  const { permissoes, role } = usePermissoes();
+  const comValores = editando ? pedido.veValores !== false
+    : veValoresDoPedido({ id: "", role, permissoes }, { ordemServicoId: ordemServicoId ?? null, orcamentoId: orcamentoId ?? null, projetoId: projetoId ?? null, compradorId: null });
   const ehAvulso = editando ? pedido.origem.tipo === "AVULSO" : !!avulso;
   const { itens: produtos } = useCadastro("produtos");
   const [compradores, setCompradores] = useState<{ id: string; nome: string }[] | null>(null);
@@ -85,6 +91,16 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
   const [fornecedorId, setFornecedorId] = useState((pedido ?? modelo)?.fornecedor?.id ?? "");
   const [motivo, setMotivo] = useState((pedido ?? modelo)?.motivo ?? (ehAvulso ? MOTIVO_AVULSO_PADRAO : ""));
   const [observacao, setObservacao] = useState((pedido ?? modelo)?.observacao ?? "");
+  // O serviço de terceiro (o parceiro que atende a OS): não tem produto nem entra no estoque, e assim dá para receber e pagar
+  const [tipoCompra, setTipoCompra] = useState<TipoCompra>((pedido ?? modelo)?.compra?.tipoCompra ?? "PRODUTO");
+  const servico = tipoCompra === "SERVICO";
+  const daCompra = (i: ItemForm) => !servico || !i.produtoId || !!i.id;
+  const jaChegou = !!pedido?.itens.some((i) => i.recebido > 0);
+  function trocarTipo(t: TipoCompra) {
+    setTipoCompra(t);
+    // As peças que a OS trouxe saem da vista no serviço, e voltam se a compra for de produtos
+    if (t === "SERVICO") setItens((l) => (l.some((i) => !i.produtoId || i.id) ? l : [...l, novoItem()]));
+  }
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
@@ -201,7 +217,7 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
 
   async function salvar() {
     setErro("");
-    const validos = itens.filter((i) => i.descricao.trim());
+    const validos = itens.filter((i) => daCompra(i) && i.descricao.trim());
     if (!validos.length) return falha("Adicione ao menos um item com descrição.", `item-${itens[0]?._k}-descricao`);
     const qtdRuim = validos.findIndex((i) => !((lerNumeroCampo(i.quantidade) ?? 0) > 0));
     if (qtdRuim >= 0) return falha(`Item ${qtdRuim + 1}: a quantidade precisa ser um número maior que zero.`, `item-${validos[qtdRuim]._k}-quantidade`);
@@ -215,11 +231,12 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
       fornecedorId: fornecedorId || null,
       prazoNecessario: prazo || null,
       observacao: observacao.trim() || null,
+      ...(tipoCompra !== (pedido?.compra?.tipoCompra ?? "PRODUTO") && { tipoCompra }),
       motivo: ehAvulso ? motivo.trim() || MOTIVO_AVULSO_PADRAO : null,
       itens: validos.map((i) => ({
-        id: i.id, produtoId: i.produtoId || null, descricao: i.descricao.trim(),
+        id: i.id, produtoId: servico ? null : i.produtoId || null, descricao: i.descricao.trim(),
         quantidade: lerNumeroCampo(i.quantidade)!, unidade: i.unidade.trim() || "un",
-        valorEstimado: i.valorEstimado.trim() === "" ? null : lerNumeroCampo(i.valorEstimado), ...comFator(i),
+        valorEstimado: i.valorEstimado.trim() === "" ? null : lerNumeroCampo(i.valorEstimado), ...(!servico && comFator(i)),
       })),
     };
     // Pedido novo com comprador: o servidor devolve o WhatsApp do aviso. A aba abre já no clique (depois do await o
@@ -261,38 +278,38 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
           jaNaLista={(sg) => itens.some((it) => it.produtoId === sg.produtoId)}
           onUsar={usarSugestao}
         />
-        {itens.map((it) => {
+        {itens.filter(daCompra).map((it) => {
           const u = it.produtoId ? ultimas[it.produtoId] : undefined;
           return (
             <div key={it._k} className="grid grid-cols-12 gap-2 items-end bg-white border border-surface-border rounded-lg p-2" data-item-editor {...linhaDoTeclado(!!it.produtoId || !!it.descricao.trim())}>
               {/* min-w-0: o nome longo do produto não invade a Descrição (VO-22) */}
-              <div className="col-span-12 md:col-span-4 min-w-0">
+              <div className={servico ? "hidden" : "col-span-12 md:col-span-4 min-w-0"}>
                 <label className="text-[11px] text-ink-muted">Produto</label>
                 <SeletorCadastro entidade="produtos" itens={produtos} filtrar={semKits} valor={it.produtoId} vazio="Manual / digitar" editavel onChange={(v) => escolherProduto(it._k, v)} />
               </div>
-              <div className="col-span-12 md:col-span-3 min-w-0">
+              <div className={cn("col-span-12 min-w-0", servico ? (comValores ? "md:col-span-7" : "md:col-span-9") : comValores ? "md:col-span-3" : "md:col-span-5")}>
                 <label htmlFor={`item-${it._k}-descricao`} className="text-[11px] text-ink-muted">Descrição</label>
-                <Input id={`item-${it._k}-descricao`} value={it.descricao} onChange={(e) => patch(it._k, { descricao: e.target.value })} placeholder="Descrição do material" data-campo="descricao" />
+                <Input id={`item-${it._k}-descricao`} value={it.descricao} onChange={(e) => patch(it._k, { descricao: e.target.value })} placeholder={servico ? "Serviço contratado" : "Descrição do material"} data-campo="descricao" />
               </div>
-              <div className="col-span-3 md:col-span-1">
+              <div className={cn("md:col-span-1", comValores ? "col-span-3" : "col-span-5")}>
                 <label htmlFor={`item-${it._k}-quantidade`} className="text-[11px] text-ink-muted">Qtd</label>
                 <Input id={`item-${it._k}-quantidade`} inputMode="decimal" className={PLANILHA.numero} value={it.quantidade} onChange={(e) => patch(it._k, { quantidade: e.target.value })} data-campo="quantidade" />
               </div>
-              <div className="col-span-3 md:col-span-1">
+              <div className={cn("md:col-span-1", comValores ? "col-span-3" : "col-span-6")}>
                 <label htmlFor={`item-${it._k}-unidade`} className="text-[11px] text-ink-muted">Un.</label>
                 <Input id={`item-${it._k}-unidade`} value={it.unidade} onChange={(e) => mudarMedida(it._k, { unidade: e.target.value })} data-campo="unidade" />
               </div>
-              <div className="col-span-5 md:col-span-2">
+              {comValores && <div className="col-span-5 md:col-span-2">
                 <label htmlFor={`item-${it._k}-estimado`} className="text-[11px] text-ink-muted">Estimado (R$/un.)</label>
                 <Input id={`item-${it._k}-estimado`} inputMode="decimal" className={PLANILHA.numero} value={it.valorEstimado} onChange={(e) => patch(it._k, { valorEstimado: e.target.value, _auto: false })} placeholder="—" data-campo="valorEstimado" />
-              </div>
+              </div>}
               <div className="col-span-1 flex justify-center pb-1.5">
                 <button type="button" aria-label="Excluir item" title="Excluir item" onClick={() => setItens((l) => (l.length > 1 ? l.filter((x) => x._k !== it._k) : [novoItem()]))} className="p-1.5 text-ink-muted hover:text-atrasado">
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
-              <ConversaoDoItem className="col-span-12" produtoId={it.produtoId} unidade={it.unidade} unidadeProduto={unidadeProduto(it)} fator={it.fator} quantidade={lerNumeroCampo(it.quantidade) ?? 0}
-                  fornecedorId={fornecedorId} onFator={(fator) => mudarMedida(it._k, { fator })} />
+              {!servico && <ConversaoDoItem className="col-span-12" produtoId={it.produtoId} unidade={it.unidade} unidadeProduto={unidadeProduto(it)} fator={it.fator} quantidade={lerNumeroCampo(it.quantidade) ?? 0}
+                  fornecedorId={fornecedorId} onFator={(fator) => mudarMedida(it._k, { fator })} />}
               {u && (
                 <p className="col-span-12 text-[11px] text-ink-muted -mt-1" data-dica-ultima-compra={it.produtoId}>
                   {textoUltimaCompra(u, fmtDica)}
@@ -312,6 +329,11 @@ export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, proj
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" data-form-grade="3">
+        <FormField label="Tipo de compra" dica="Serviço de terceiro não entra no estoque: recebido, vira conta a pagar e custo da OS.">
+          <Select value={tipoCompra} onChange={(e) => trocarTipo(e.target.value as TipoCompra)} disabled={jaChegou} aria-label="Tipo de compra" data-campo="tipoCompra">
+            {TIPOS_COMPRA.map((t) => <option key={t} value={t}>{LABEL_TIPO_COMPRA[t]}</option>)}
+          </Select>
+        </FormField>
         <FormField label="Prazo necessário"><InputData value={prazo} onChange={setPrazo} aria-label="Prazo necessário" /></FormField>
         <FormField label="Comprador responsável">
           {semComprador && !pedido?.comprador ? (

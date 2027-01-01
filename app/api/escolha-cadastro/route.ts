@@ -8,6 +8,7 @@ import { auth } from "@/lib/auth";
 import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
 import { CADASTROS } from "@/lib/cadastros/registro";
 import { ehTecnicoPuro } from "@/lib/tecnico/modo";
+import { soAsOsDaAgenda } from "@/lib/escopo/proprios";
 import { opcoesDeEscolha, permiteDoUsuario } from "@/lib/clientes/escolha-server";
 
 /** As mesmas de GET /api/clientes (a lista completa ou a mínima de quem abre OS) */
@@ -24,6 +25,8 @@ export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user;
+  // Quem abre OS pelo app escolhe o cliente; quem só vê as OS da agenda dele (o parceiro) não recebe a lista da empresa
+  if (ehTecnicoPuro(u.role, u.permissoes) && soAsOsDaAgenda(u)) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   const sp = new URL(req.url).searchParams;
   const papel = sp.get("papel") === "fornecedor" ? "fornecedor" : "cliente";
   const ler = papel === "cliente" ? LER_PAPEL_CLIENTE : (CADASTROS.fornecedores.permissoes.listar ?? []);

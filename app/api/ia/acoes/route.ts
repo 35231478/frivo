@@ -21,6 +21,8 @@ import { executarOs } from "@/app/api/ia/acoes/executar-os";
 import { executarMudancaDeVisita } from "@/app/api/ia/acoes/mudar-visita";
 import { executarComercial } from "@/app/api/ia/acoes/executar-comercial";
 import { executarBanco } from "@/app/api/ia/acoes/executar-banco";
+import { executarConjunto } from "@/app/api/ia/acoes/cadastro-conjunto";
+import type { DadosDoConjunto } from "@/lib/ia/cadastro-conjunto-server";
 import { executarCobranca } from "@/app/api/ia/acoes/executar-cobranca";
 import { executarAvisoDeAtraso } from "@/app/api/ia/acoes/avisar-atraso";
 import { executarFecharOs, fechamentoSchema } from "@/app/api/ia/acoes/fechar-os";
@@ -81,7 +83,7 @@ const ROTULO: Record<TipoAcao, string> = {
   criar_os: "Nova OS", agendar_visita: "Agendar visita", criar_cobranca: "Nova cobrança",
   gerar_os_pmoc: "Gerar as OS do PMOC", renovar_contrato: "Renovar contrato", lembrete_cobranca: "Lembrete de cobrança", faturar_mes: "Gerar as faturas do mês",
   despesa_os: "Despesa da OS", novo_orcamento: "Novo orçamento", aprovar_orcamento: "Cliente aprovou", os_do_orcamento: "OS do orçamento", faturar_os: "Faturar OS",
-  novo_cliente: "Novo cliente", novo_local: "Novo local", novo_equipamento: "Novo equipamento",
+  novo_cliente: "Novo cliente", novo_local: "Novo local", novo_equipamento: "Novo equipamento", novo_conjunto: "Novo cadastro",
   criar_despesa: "Nova despesa", baixar_pagar: "Informar pagamento", baixar_receber: "Informar recebimento", estornar_pagar: "Estornar pagamento", estornar_receber: "Estornar recebimento",
   vencimento_pagar: "Editar vencimento (a pagar)", vencimento_receber: "Editar vencimento (a receber)",
   trocar_tecnico: "Trocar técnico da visita", nova_visita: "Nova visita", cancelar_visita: "Cancelar visita", ajustar_os: "Editar prioridade ou prazo", comentar_os: "Novo comentário na OS",
@@ -206,6 +208,7 @@ async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, { ca
   if (visita) return visita;
   const comercial = await executarComercial(c, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: notaHistorico(), comprovante, orcar });
   if (comercial) return comercial;
+  if (c.tipo === "novo_conjunto") return executarConjunto(c.dados as unknown as DadosDoConjunto, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa });
   // Grupo 4: banco, boleto, nota e contador. O arquivo do cartão (extrato, comprovante) vai como o formulário da tela
   const ajuda = { pedido: (caminho: string, dados: unknown) => pedido(base, caminho, "POST", dados), comArquivo: (caminho: string, campos: Record<string, string>) => pedidoComArquivo(base, caminho, campos, comprovante, arquivoNome), erroDa };
   const grupo4 = (await executarBanco(c, ctx, ajuda)) ?? (await executarCobranca(c, ctx, ajuda));

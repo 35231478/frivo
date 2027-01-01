@@ -127,6 +127,15 @@ describe("o alto da lista", () => {
     await esperar();
   };
   const links = () => [...document.querySelectorAll("[data-exportar-cadastros]")].map((a) => a.getAttribute("href"));
+  it("?importar=1 abre a importação por planilha e sai do endereço", async () => {
+    window.history.replaceState(null, "", "/clientes?importar=1&perfil=todos");
+    await abrir();
+    await vi.waitFor(async () => { await esperar(); expect(document.querySelector("[data-importacao=clientes]")).toBeTruthy(); }, { timeout: 4000 });
+    expect(window.location.search).toBe("?perfil=todos");
+    act(() => root.unmount()); caixa.remove();
+    await abrir();
+    expect(document.querySelector("[data-importacao=clientes]")).toBeNull();
+  });
   it("Exportar abre XLSX, CSV e XML; na aba Fornecedores, a planilha é a dos fornecedores", async () => {
     await abrir();
     await clicar(botao("Exportar"));
@@ -144,6 +153,14 @@ describe("o alto da lista", () => {
     await abrir("perfil=fornecedores", "fornecedores", false);
     expect(document.querySelector("[data-mapa-clientes]")).toBeNull();
     expect(botao("Imprimir")).toBeTruthy();
+  });
+  it("as abas, a pesquisa e Mais filtros ficam dentro do painel, antes da faixa; o título do celular é curto", async () => {
+    await abrir();
+    const filtros = caixa.querySelector("[data-painel-lista]")!.firstElementChild!;
+    for (const s of ["[data-abas-perfil]", "[data-busca-caixa]", "[data-mais-filtros]"]) expect(filtros.querySelector(s), s).toBeTruthy();
+    expect(filtros.nextElementSibling!.matches("[data-faixa-quantidade]")).toBe(true);
+    expect([...caixa.querySelectorAll("[data-aba-perfil]")].map((a) => txt(a).replace(/\d+$/, "").trim())).toEqual(["Todos", "Clientes", "Fornecedores"]);
+    expect([...caixa.querySelectorAll("h1 > span")].map((s) => [txt(s), s.className])).toEqual([["Clientes e fornecedores", "max-sm:hidden"], ["Clientes", "sm:hidden"]]);
   });
   it("cada filtro do cadastro ligado vira etiqueta com o nome", async () => {
     await abrir("cidade=Campinas&pessoa=FISICA&cadastroDe=2027-01-05&ie=110");

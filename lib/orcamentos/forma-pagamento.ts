@@ -69,6 +69,9 @@ export function lerFormaPagamento(texto: string | null | undefined): EscolhaPaga
   return { opcao: OPCAO_OUTRO, parcelas: PARCELAS_PADRAO, outro: t };
 }
 
+/** "Entrada + saldo na entrega/conclusão": a forma que pede a Entrada do pagamento (valor, data e parcelas do saldo) */
+export const formaPedeEntrada = (texto: string | null | undefined): boolean => lerFormaPagamento(texto).opcao === "ENTRADA_SALDO";
+
 const PARCELADO_BOLETO = "PARCELADO_BOLETO";
 
 /** A forma "Parcelado no boleto em Nx" manda na Condição de pagamento; as outras não dizem em quantas a cobrança sai (null) */

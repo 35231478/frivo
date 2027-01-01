@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirAlgumaPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
+import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 import { prisma } from "@/lib/prisma";
 import { qrPeloCodigoDigitado, WHERE_QR_VALIDO } from "@/lib/qrcode-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { apresentarEquipamento, SELECT_EQUIP_EXECUCAO } from "@/lib/execucao/dados";
+import { soAsOsDaAgenda, type QuemVe } from "@/lib/escopo/proprios";
 import { carregarHistoricoEquipamento } from "@/lib/equipamento-historico";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
@@ -32,7 +34,7 @@ export async function GET(req: NextRequest) {
   const empresaId = guard.session.user.empresaId;
   if (!(await temModulo(empresaId, "qrcodes"))) return NextResponse.json({ erro: MSG_MODULO_DESLIGADO("qrcodes") }, { status: 403 });
   // A ficha: a permissão do usuário E o módulo Equipamentos da empresa (o mesmo que o exigirPermissao conferia)
-  const veFicha = pode(user.permissoes as Permissoes, "equipamentos", "visualizar", user.role) && (await temModulo(empresaId, "equipamentos"));
+  const veFicha = !soAsOsDaAgenda(user as QuemVe) && pode(user.permissoes as Permissoes, "equipamentos", "visualizar", user.role) && (await temModulo(empresaId, "equipamentos"));
   const valor = (req.nextUrl.searchParams.get("valor") ?? "").slice(0, 500);
   const { token, codigo } = lerValorQr(valor);
   if (!token) return NextResponse.json({ erro: MSG_QR_NAO_RECONHECIDO }, { status: 400 });
@@ -69,13 +71,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ equipamento: { id: eq.id }, atividadeHoje: { atividadeId: hoje.id, vinculado: true } }, { headers: { "Cache-Control": "private, no-store" } });
   }
 
-  const [config, eventos] = await Promise.all([carregarConfigApp(empresaId), carregarHistoricoEquipamento(empresaId, eq.id)]);
+  const [config, eventos, prazos] = await Promise.all([carregarConfigApp(empresaId), carregarHistoricoEquipamento(empresaId, eq.id), prazosAvisoDaEmpresa(empresaId)]);
   const base = apresentarEquipamento(eq);
   const cli = eq.unidade?.cliente;
   const ficha: FichaEquipamento = {
     equipamento: {
       id: base.id, titulo: base.titulo, fabricante: base.fabricante, tag: base.tag, numeroSerie: base.numeroSerie, local: base.local, ativo: base.ativo,
-      tipo: base.tipo?.nome ?? null, garantiaAte: base.garantiaAte,
+      tipo: base.tipo?.nome ?? null, garantiaAte: base.garantiaAte, garantiaAvisoDias: prazos.garantiaEquipamento,
       // "Exibir dados do cliente" desligado: nem o cliente nem a unidade saem do servidor
       unidade: config.exibirDadosCliente ? base.unidade : null,
       cliente: config.exibirDadosCliente ? ((cli?.nomeFantasia || cli?.nome) ?? null) : null,

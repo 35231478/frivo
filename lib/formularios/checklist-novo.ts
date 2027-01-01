@@ -11,7 +11,7 @@
  */
 import { Prisma, type RespostaChecklist, type TipoRespostaChecklist } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { filtroItensDosModelos, SEM_CHECKLIST, type ModelosDaAtividade } from "@/lib/checklist/modelos-server";
+import { SEM_CHECKLIST, type ModelosDaAtividade } from "@/lib/checklist/modelos-server";
 import { espelho, type Escopo } from "@/lib/formularios/copia-sql";
 import { idLegado, modeloNovoAtivo } from "@/lib/formularios/modelo-novo";
 
@@ -78,24 +78,36 @@ const porResposta = (a: { respondidoEm: Date; id: string }, b: { respondidoEm: D
 
 const porOrdem = (a: ItemChecklist, b: ItemChecklist) => a.ordem - b.ordem || a.criadoEm.getTime() - b.criadoEm.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
+const parDoModelo = (tipoEquipamentoId: string, modeloId: string | null) => `${tipoEquipamentoId}|${modeloId ?? ""}`;
+
+/**
+ * Os itens ATIVOS de várias atividades (cada uma com os modelos dela), numa leitura só: cada modelo é lido uma vez,
+ * mesmo usado em muitas visitas. Na ordem de `mapas`, o mesmo que itensDoChecklist de cada um.
+ */
+export async function itensDosChecklists(empresaId: string, mapas: readonly ModelosDaAtividade[], db: Db = prisma, novo?: boolean): Promise<ItemChecklist[][]> {
+  const pares = new Map(mapas.flatMap((m) => [...m].filter(([, x]) => x !== SEM_CHECKLIST).map(([t, x]) => [parDoModelo(t, x), [t, x] as const] as const)));
+  if (!pares.size) return mapas.map(() => []);
+  const doPar = new Map<string, ItemChecklist[]>([...pares.keys()].map((k) => [k, []]));
+  if (!(novo ?? await modeloNovoAtivo(empresaId, db))) {
+    const itens = await db.checklistTipoItem.findMany({
+      where: { empresaId, ativo: true, OR: [...pares.values()].map(([tipoEquipamentoId, modeloId]) => ({ tipoEquipamentoId, modeloId })) }, orderBy: [...ORDEM_ITENS], select: SELECT_ITEM,
+    });
+    for (const i of itens) doPar.get(parDoModelo(i.tipoEquipamentoId, i.modeloId))!.push(i);
+  } else {
+    const formularios = new Map([...pares].map(([k, [t, x]]) => [fidDoModelo(t, x), k]));
+    const campos = await db.formularioCampo.findMany({
+      where: { formularioId: { in: [...formularios.keys()] }, ativo: true, origemLegado: { startsWith: PREFIXO_ITEM }, formulario: { empresaId } },
+      select: { ...SELECT_CAMPO, formularioId: true },
+    });
+    for (const c of campos) doPar.get(formularios.get(c.formularioId)!)!.push(itemDoCampo(c));
+  }
+  return mapas.map((m) => [...m].flatMap(([t, x]) => (x === SEM_CHECKLIST ? [] : doPar.get(parDoModelo(t, x))!)).sort(porOrdem));
+}
+
 /** Os itens ATIVOS dos modelos escolhidos (o mesmo que filtroItensDosModelos), na ordem */
 export async function itensDoChecklist(empresaId: string, mapa: ModelosDaAtividade, filtro: { tipoResposta?: TipoRespostaChecklist } = {}, db: Db = prisma): Promise<ItemChecklist[]> {
-  const escolhidos = [...mapa].filter(([, m]) => m !== SEM_CHECKLIST);
-  if (!escolhidos.length) return [];
-  if (!(await modeloNovoAtivo(empresaId, db))) {
-    return (await db.checklistTipoItem.findMany({
-      where: { ...filtroItensDosModelos(empresaId, mapa), ...(filtro.tipoResposta && { tipoResposta: filtro.tipoResposta }) },
-      orderBy: [...ORDEM_ITENS], select: SELECT_ITEM,
-    })).sort(porOrdem);
-  }
-  const campos = await db.formularioCampo.findMany({
-    where: {
-      formularioId: { in: escolhidos.map(([t, m]) => fidDoModelo(t, m)) }, ativo: true,
-      origemLegado: { startsWith: PREFIXO_ITEM }, formulario: { empresaId },
-    },
-    select: SELECT_CAMPO,
-  });
-  return campos.map(itemDoCampo).filter((i) => !filtro.tipoResposta || i.tipoResposta === filtro.tipoResposta).sort(porOrdem);
+  const [itens] = await itensDosChecklists(empresaId, [mapa], db);
+  return itens.filter((i) => !filtro.tipoResposta || i.tipoResposta === filtro.tipoResposta);
 }
 
 /**
@@ -126,10 +138,11 @@ export async function respostasDoChecklist(
   empresaId: string,
   onde: { atividadeId: string | string[]; equipamentoId?: string; itemIds?: string[]; comAudio?: boolean },
   db: Db = prisma,
+  novo?: boolean,
 ): Promise<RespostaChecklistLida[]> {
   const atividades = Array.isArray(onde.atividadeId) ? onde.atividadeId : [onde.atividadeId];
   if (!atividades.length || (onde.itemIds && !onde.itemIds.length)) return [];
-  if (!(await modeloNovoAtivo(empresaId, db))) {
+  if (!(novo ?? await modeloNovoAtivo(empresaId, db))) {
     return db.checklistResposta.findMany({
       where: {
         empresaId, atividadeId: { in: atividades }, ...(onde.equipamentoId && { equipamentoId: onde.equipamentoId }),
@@ -170,9 +183,9 @@ export async function respostasDoChecklist(
 }
 
 /** Os ids (de hoje) das respostas com áudio nestas atividades (o áudio em si é servido à parte) */
-export async function respostasComAudio(empresaId: string, atividadeIds: string[], db: Db = prisma): Promise<string[]> {
+export async function respostasComAudio(empresaId: string, atividadeIds: string[], db: Db = prisma, novo?: boolean): Promise<string[]> {
   if (!atividadeIds.length) return [];
-  if (!(await modeloNovoAtivo(empresaId, db))) {
+  if (!(novo ?? await modeloNovoAtivo(empresaId, db))) {
     return (await db.checklistResposta.findMany({ where: { empresaId, atividadeId: { in: atividadeIds }, audioUrl: { not: null } }, select: { id: true } })).map((r) => r.id);
   }
   const linhas = await db.$queryRaw<{ origem: string }[]>`

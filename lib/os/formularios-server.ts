@@ -9,8 +9,8 @@
 
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { carregarExecucao } from "@/lib/execucao/dados";
-import { formulariosDaAtividade } from "@/lib/formularios/tipo-os-server";
+import { carregarExecucoes } from "@/lib/execucao/dados";
+import { formulariosDasAtividades as formulariosDoTipoOs } from "@/lib/formularios/tipo-os-server";
 import { variosLocais } from "@/lib/listagem/em-lotes";
 import { linhaDaVisita, type EquipamentoDaVisita } from "@/lib/os/ficha/atendimento";
 import {
@@ -93,7 +93,8 @@ export async function formulariosDaOs(empresaId: string, osId: string, filtroAti
     }),
   ]);
   const estado = new Map(estados.map((e) => [e.chave, e]));
-  const execucoes = new Map(await Promise.all(atividades.map(async (a) => [a.id, await carregarExecucao(empresaId, osId, a.id)] as const)));
+  // Todas as visitas de uma vez: a OS com 20 visitas lê o mesmo que a de uma
+  const execucoes = await carregarExecucoes(empresaId, osId, ids);
   // Quem respondeu primeiro, quando outra pessoa corrigiu depois
   const primeiroIds = [...new Set([...checklist.flatMap((r) => r.primeiroPorId ?? []), ...daAtividade.flatMap((r) => r.respondidoPorId ?? [])])];
   const primeiros = new Map(primeiroIds.length
@@ -119,7 +120,8 @@ export async function formulariosDaOs(empresaId: string, osId: string, filtroAti
 
   const lista: FormularioDaOs[] = [];
   // Os formulários do tipo de OS (uma vez por atividade): aparecem também sem resposta, antes dos equipamentos
-  const doTipo = new Map(await Promise.all(atividades.map(async (a) => [a.id, await formulariosDaAtividade(empresaId, a)] as const)));
+  // (a execução de cada visita já os traz)
+  const doTipo = new Map(atividades.map((a) => [a.id, execucoes.get(a.id)?.formulariosAtividade ?? []]));
   const idsDoTipo = [...new Set([...doTipo.values()].flat().map((f) => f.id))];
   const cadastroDoTipo = idsDoTipo.length ? await prisma.formularioTemplate.findMany({ where: { empresaId, id: { in: idsDoTipo } }, select: { id: true, visibilidade: true, avaliado: true, campos: { select: { id: true, pontos: true } } } }) : [];
   for (const f of cadastroDoTipo) {
@@ -135,6 +137,14 @@ export async function formulariosDaOs(empresaId: string, osId: string, filtroAti
     const motivoTravado = travaDaEdicao(c, a.status, a.ordemServico.status);
     return { ...c, editavel: !motivoTravado, motivoTravado, situacao: situacaoDoFormulario(c.perguntas, atendido), pontos: somaDosPontos(perguntasVisiveis(c.perguntas)), privado: interno || !!e?.privado, ...(interno && { interno }), arquivado: !!e?.arquivadoEm };
   };
+
+  // O respondido que perdeu o vínculo (ou foi trocado) continua na OS: as respostas de todos eles, numa leitura só
+  const foraDoVinculoDe = (atividadeId: string, eqId: string, doCartao?: string) => formularioIds.filter((fid) => fid !== doCartao && autoriaForm.has(`${atividadeId}:${eqId}:${fid}`));
+  const fora = [...execucoes].flatMap(([id, x]) => x.equipamentos.flatMap((e) => foraDoVinculoDe(id, e.equipamento.id, e.formulario?.id).map((formularioId) => ({ atividadeId: id, formularioId }))));
+  const valoresFora = agrupar(fora.length ? await prisma.respostaFormularioEquipamento.findMany({
+    where: { empresaId, atividadeId: { in: [...new Set(fora.map((x) => x.atividadeId))] }, formularioId: { in: [...new Set(fora.map((x) => x.formularioId))] } },
+    select: { atividadeId: true, equipamentoId: true, formularioId: true, campoId: true, resposta: true, arquivoUrl: true },
+  }) : [], (r) => `${r.atividadeId}:${r.equipamentoId}:${r.formularioId}`);
 
   for (const a of atividades) {
     const exec = execucoes.get(a.id);
@@ -157,7 +167,7 @@ export async function formulariosDaOs(empresaId: string, osId: string, filtroAti
       const v = linhaDaVisita(e as unknown as EquipamentoDaVisita, null, comLocal);
       const eqId = e.equipamento.id;
       const f = e.formulario;
-      const foraDoVinculo = formularioIds.filter((fid) => fid !== f?.id && autoriaForm.has(`${a.id}:${eqId}:${fid}`));
+      const foraDoVinculo = foraDoVinculoDe(a.id, eqId, f?.id);
       // Sem checklist, o cartão do equipamento é o próprio formulário (com as fotos do equipamento): nada de cartão vazio
       const oFormularioEhOCartao = !e.itens.length && (!!f || foraDoVinculo.length > 0);
       let fotosDoEquipamento: Pick<FormularioDaOs, "fotosGerais" | "fotosRestantes"> | null = {
@@ -195,13 +205,10 @@ export async function formulariosDaOs(empresaId: string, osId: string, filtroAti
         fotosDoEquipamento = null;
       };
       if (f && (oFormularioEhOCartao || Object.keys(f.respostas).length)) cartaoDoFormulario(f.id, f.nome, f.campos, f.respostas);
-      // O respondido que perdeu o vínculo (ou foi trocado) continua na OS
       for (const fid of foraDoVinculo) {
         const respondidas = new Map(autoriaForm.get(`${a.id}:${eqId}:${fid}`)!.map((r) => [r.campoId, r]));
         const campos = comPontos.filter((c) => c.formularioId === fid && (c.ativo || respondidas.has(c.id)));
-        const valores = await prisma.respostaFormularioEquipamento.findMany({
-          where: { empresaId, atividadeId: a.id, equipamentoId: eqId, formularioId: fid }, select: { campoId: true, resposta: true, arquivoUrl: true },
-        });
+        const valores = valoresFora.get(`${a.id}:${eqId}:${fid}`) ?? [];
         cartaoDoFormulario(fid, campos[0]?.formulario.nome ?? "Formulário",
           campos.map(({ condicoes, formulario: _f, formularioId: _i, pontos: _p, ...c }) => ({ ...c, condicao: condicaoDoCampo({ condicoes }) })),
           Object.fromEntries(valores.map((r) => [r.campoId, { resposta: r.resposta, arquivoUrl: r.arquivoUrl }])));
@@ -228,8 +235,8 @@ async function formulariosDasAtividades(empresaId: string, daOs: Prisma.Atividad
     prisma.atividadeResposta.groupBy({ by: ["atividadeId", "formularioId"], where: { atividade: daOs } }),
     prisma.atividadeOs.findMany({ where: { ...daOs, tipoOs: { formulariosVinculos: { some: { alvo: "TIPO_OS" } } } }, select: { id: true, tipoOsId: true, status: true, concluidaEm: true } }),
   ]);
-  const doTipo = await Promise.all(atividades.map(async (a) => (await formulariosDaAtividade(empresaId, a)).map((f) => `${a.id}:${f.id}`)));
-  return [...new Set([...respondidos.map((r) => `${r.atividadeId}:${r.formularioId}`), ...doTipo.flat()])];
+  const doTipo = [...(await formulariosDoTipoOs(empresaId, atividades))].flatMap(([id, fs]) => fs.map((f) => `${id}:${f.id}`));
+  return [...new Set([...respondidos.map((r) => `${r.atividadeId}:${r.formularioId}`), ...doTipo])];
 }
 
 /**
@@ -248,8 +255,8 @@ export async function contarFormulariosDaOs(empresaId: string, osId: string, fil
   if (!doEquipamento.length) return cartoes;
   // O equipamento sem checklist e com formulário respondido tem um cartão só, não dois
   const comResposta = [...new Set(doEquipamento.map((r) => r.atividadeId))];
-  const execucoes = await Promise.all(comResposta.map((id) => carregarExecucao(empresaId, osId, id)));
+  const execucoes = [...(await carregarExecucoes(empresaId, osId, comResposta)).values()];
   const responderam = new Set(doEquipamento.map((r) => `${r.atividadeId}:${r.equipamentoId}`));
-  const umSo = execucoes.reduce((n, x) => n + (x?.equipamentos ?? []).filter((e) => !e.itens.length && responderam.has(`${x!.atividade.id}:${e.equipamento.id}`)).length, 0);
+  const umSo = execucoes.reduce((n, x) => n + x.equipamentos.filter((e) => !e.itens.length && responderam.has(`${x.atividade.id}:${e.equipamento.id}`)).length, 0);
   return cartoes - umSo;
 }

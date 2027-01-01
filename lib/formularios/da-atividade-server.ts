@@ -15,11 +15,28 @@ type Db = Prisma.TransactionClient | typeof prisma;
 
 /** Os vínculos que valem nesta atividade: os escolhidos para ela e, nos outros tipos, os do tipo de OS */
 export async function vinculosDaAtividade(empresaId: string, atividadeId: string, tipoOsId: string | null, tipoIds: readonly string[], db: Db = prisma): Promise<VinculoLido[]> {
-  if (!tipoIds.length) return [];
-  const [escolhidos, doTipo] = await Promise.all([
-    db.atividadeFormulario.findMany({ where: { empresaId, atividadeId, tipoEquipamentoId: { in: [...tipoIds] } }, select: { tipoEquipamentoId: true, formularioId: true } }),
-    tipoOsId ? vinculosDosTipos(empresaId, [tipoOsId], tipoIds, db) : Promise.resolve([]),
-  ]);
+  return (await vinculosDasAtividades(empresaId, [{ id: atividadeId, tipoOsId, tipoIds }], db)).get(atividadeId)!;
+}
+
+/** Os de várias atividades, com as mesmas consultas de uma só: atividadeId → os vínculos dela */
+export async function vinculosDasAtividades(
+  empresaId: string, atividades: readonly { id: string; tipoOsId: string | null; tipoIds: readonly string[] }[], db: Db = prisma, novo?: boolean,
+): Promise<Map<string, VinculoLido[]>> {
+  const comTipo = atividades.filter((a) => a.tipoIds.length);
+  const tipoIds = [...new Set(comTipo.flatMap((a) => a.tipoIds))], tipoOsIds = [...new Set(comTipo.flatMap((a) => a.tipoOsId ?? []))];
+  const [escolhidos, dosTipos] = comTipo.length ? await Promise.all([
+    db.atividadeFormulario.findMany({ where: { empresaId, atividadeId: { in: comTipo.map((a) => a.id) }, tipoEquipamentoId: { in: tipoIds } }, select: { atividadeId: true, tipoEquipamentoId: true, formularioId: true } }),
+    vinculosDosTipos(empresaId, tipoOsIds, tipoIds, db, novo),
+  ]) : [[], []];
+  return new Map(atividades.map((a) => {
+    const daAtividade = (x: { tipoEquipamentoId: string }) => a.tipoIds.includes(x.tipoEquipamentoId);
+    return [a.id, juntarVinculos(a.tipoOsId,
+      escolhidos.filter((x) => x.atividadeId === a.id && daAtividade(x)).map(({ tipoEquipamentoId, formularioId }) => ({ tipoEquipamentoId, formularioId })),
+      a.tipoOsId ? dosTipos.filter((v) => v.tipoOsId === a.tipoOsId && daAtividade(v)) : [])];
+  }));
+}
+
+function juntarVinculos(tipoOsId: string | null, escolhidos: { tipoEquipamentoId: string; formularioId: string }[], doTipo: VinculoLido[]): VinculoLido[] {
   if (!escolhidos.length) return doTipo;
   const tem = new Set(escolhidos.map((x) => x.tipoEquipamentoId));
   return [

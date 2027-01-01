@@ -40,7 +40,7 @@ export async function limiteAoEditar(orcamentoId: string, quem: QuemSalva): Prom
 }
 
 const SELECT_DINHEIRO = {
-  clienteId: true, desconto: true, cobrancaMateriais: true,
+  clienteId: true, desconto: true, cobrancaMateriais: true, tipo: true, valorMensal: true,
   servicos: { select: {
     servicoId: true, quantidade: true, valorUnitario: true, valorTotal: true, valorBase: true, valorManual: true, ajusteMateriais: true,
     materiais: { select: { produtoId: true, quantidade: true, quantidadePadrao: true, valorVendaUnit: true, comportamento: true } },
@@ -49,11 +49,14 @@ const SELECT_DINHEIRO = {
 } satisfies Prisma.OrcamentoSelect;
 type Dinheiro = Prisma.OrcamentoGetPayload<{ select: typeof SELECT_DINHEIRO }>;
 
-/** O que faz o desconto mudar: cliente (a tabela de preço), itens, quantidades, preços e o desconto. A ordem não conta */
+/** O valor combinado da proposta recorrente; 0 = vale o total dos itens */
+const combinadoDe = (o: Dinheiro) => (o.tipo === "PROPOSTA_CONTRATO" ? n(o.valorMensal) : 0);
+
+/** O que faz o desconto mudar: cliente (a tabela de preço), itens, quantidades, preços, desconto e valor combinado. A ordem não conta */
 function chave(o: Dinheiro): string {
   const mat = (m: Dinheiro["servicos"][number]["materiais"][number]) => [m.produtoId, n(m.quantidade), n(m.quantidadePadrao), n(m.valorVendaUnit), m.comportamento].join(":");
   return JSON.stringify([
-    o.clienteId, n(o.desconto),
+    o.clienteId, n(o.desconto), combinadoDe(o),
     o.servicos.map((s) => [s.servicoId, n(s.quantidade), n(s.valorUnitario), n(s.valorTotal), n(s.valorBase), s.materiais.map(mat).sort().join("|")].join(";")).sort(),
     o.produtos.map((p) => [p.produtoId, n(p.quantidade), n(p.valorUnitario), n(p.valorTotal)].join(";")).sort(),
   ]);
@@ -88,7 +91,7 @@ async function contaNoBanco(db: Db, empresaId: string, o: Dinheiro): Promise<Con
     })),
     ...o.produtos.map((p) => ({ ...p, tabela: preco("P", p.produtoId) })),
   ];
-  return contaDoDesconto(linhas, o.desconto, o.cobrancaMateriais);
+  return contaDoDesconto(linhas, o.desconto, o.cobrancaMateriais, combinadoDe(o));
 }
 
 /** A venda aprovada não pode ficar aguardando: acima do limite, a edição é recusada */
@@ -97,6 +100,7 @@ export class ErroLimiteDesconto extends Error {}
 const detalheDaConta = (c: ContaDoDesconto) => [
   `${pctBR(c.percentual)} (${formatarMoeda(c.total)} de ${formatarMoeda(c.bruto)})`,
   c.abaixoTabela > 0 ? `${formatarMoeda(c.abaixoTabela)} abaixo da tabela` : null,
+  c.combinado > 0 ? `${formatarMoeda(c.combinado)} do valor combinado` : null,
 ].filter(Boolean).join(", ");
 
 export interface QuemSalva { id: string | null | undefined; role?: string | null }
