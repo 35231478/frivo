@@ -161,4 +161,21 @@ describe("Orçamentos: o alto da lista, o período e os contadores do funil", ()
     await clicar(botao(15));
     expect(ultimaUrl()).not.toContain("semResposta");
   });
+
+  it("até três atalhos vão para a barra da tabela no computador; com mais, ficam na linha dos filtros", async () => {
+    const { ListaUrl } = await import("@/components/listagem/lista-url");
+    const { AtalhosOrcamentos } = await import("@/components/orcamento/orcamentos-periodo");
+    const abrir = async (dados: Record<string, unknown>) => {
+      caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+      const os = [createElement(AtalhosOrcamentos, { key: "f", ...dados, naBarra: true }), createElement(AtalhosOrcamentos, { key: "b", ...dados, lugar: "barra" })];
+      await act(async () => { root.render(createElement(ListaUrl, { chave: "orcamentos", paramBusca: "busca", qAtual: "", lembrarFiltros: false, children: os } as any)); });
+      await esperar();
+      return $$("[data-contadores-lista]").map((c) => [/(^| )hidden/.test(c.className), c.className.includes("min-[1366px]:hidden"), c.children.length]);
+    };
+    nav.qs = "";
+    // zerado não conta: três à vista
+    expect(await abrir({ semResposta: { 7: 5, 15: 2 }, descontos: 1, vistorias: 0 })).toEqual([[false, true, 3], [true, false, 3]]);
+    act(() => root.unmount()); caixa.remove();
+    expect(await abrir({ semResposta: { 7: 5, 15: 2 }, descontos: 1, vistorias: 4 })).toEqual([[false, false, 4]]);
+  });
 });
