@@ -302,6 +302,40 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-A — periodicidade e rotina d
     await prisma.contrato.update({ where: { id: x.id }, data: { status: "ENCERRADO" } });
   });
 
+  it("virada: o que a rotina não cobra mais (encerrado antes do dia, automático ligado em janeiro) é faturado à mão; o que ela ainda recupera, não", async () => {
+    const { aFaturarDoMes, gerarFaturasDoMes } = await import("@/lib/faturamento/faturar-mes-server");
+    const dez = { ano: 2026, mes: 12 };
+    const bloqueio = async (id: string) => {
+      const l = (await aFaturarDoMes("e1", dez)).clientes.flatMap((c) => c.linhas).find((x) => x.id === id);
+      return l ? (l.bloqueio ? "da rotina" : Number(l.valor)) : "fora";
+    };
+    em("2026-12-01T12:00:00.000Z");
+    const ate = { dataInicio: "2026-01-01", dataFim: "2026-12-31", faturamentoAutomatico: true, aprovacaoAutomatica: true };
+    const encerrado = await criar({ ...ate, clienteId: "c6", diaFaturamento: 31 });
+    const recupera = await criar({ ...ate, clienteId: "c6", diaFaturamento: 31, dataFim: "2027-12-31", valorMensal: 700 });
+    const ligado = await criar({ clienteId: "c6", diaFaturamento: 5, dataInicio: "2026-01-01", valorMensal: 300 });
+    expect([await bloqueio(encerrado.id), await bloqueio(recupera.id), await bloqueio(ligado.id)]).toEqual(["da rotina", "da rotina", 300]);
+    // O atualizadoEm sai do relógio de verdade, e a recuperação do dia 31 olha quando o contrato foi salvo
+    await prisma.contrato.update({ where: { id: recupera.id }, data: { atualizadoEm: new Date("2026-12-01T12:00:00Z") } });
+
+    // Encerrado em 30/12, antes do dia de faturar: a rotina só olha contrato ativo, e a parcela de dezembro continua em aberto
+    em("2026-12-30T12:00:00.000Z");
+    expect((await chamar("contratos/[id]/status", "PATCH", { id: encerrado.id }, { status: "ENCERRADO", motivo: "Fim do contrato" })).status).toBe(200);
+    expect(await bloqueio(encerrado.id)).toBe(1000);
+
+    // 02/01: a rotina ainda recupera o dia 31; no dia 4, não mais
+    em("2027-01-02T12:00:00.000Z");
+    await prisma.contrato.update({ where: { id: ligado.id }, data: { faturamentoAutomatico: true } });
+    expect([await bloqueio(recupera.id), await bloqueio(ligado.id)]).toEqual(["da rotina", 300]);
+    em("2027-01-04T12:00:00.000Z");
+    expect(await bloqueio(recupera.id)).toBe(700);
+
+    const r = await gerarFaturasDoMes({ empresaId: "e1", usuarioId: "uA", podeEmitirNota: false, competencia: dez, selecao: [{ clienteId: "c6", chaves: [encerrado, recupera, ligado].map((c) => `contrato:${c.id}`) }] });
+    expect([r.faturas.length > 0, r.total]).toEqual([true, 2000]); // 1.000 + 700 + 300
+    expect([await bloqueio(encerrado.id), await bloqueio(recupera.id), await bloqueio(ligado.id)]).toEqual(["fora", "fora", "fora"]);
+    await prisma.contrato.updateMany({ where: { id: { in: [encerrado.id, recupera.id, ligado.id] } }, data: { status: "CANCELADO" } });
+  });
+
   it("domingo: a fatura fica pronta, sem e-mail; na segunda ela sai para o cliente aprovar", async () => {
     const { rodarFaturamentoContratos } = await import("@/lib/faturamento/rotina-contratos-server");
     const d = await criar({ clienteId: "c7", diaFaturamento: 15, faturamentoAutomatico: true });
