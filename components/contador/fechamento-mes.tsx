@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Download, Lock, LockOpen } from "lucide-react";
@@ -206,11 +207,14 @@ function SituacaoDoFechamento({ situacao, podeFechar, emAndamento, onMudou }: { 
           {fechado ? <Lock className="w-4 h-4 text-ink-muted" aria-hidden /> : <LockOpen className="w-4 h-4 text-ink-muted" aria-hidden />}
           {rotuloMes(mes)}: {fechado ? "fechado" : "aberto"} <Dica texto={DICA_FECHAR} rotulo="Mês fechado" />
         </h2>
+        <div className="flex items-center gap-3 flex-wrap">
+        <Link href={`/financeiro/relatorios/dre?mes=${mes}`} className="max-lg:min-h-11 inline-flex items-center text-sm font-medium text-primary-600 hover:underline" data-ver-dre>Ver a DRE do mês</Link>
         {podeFechar && (
           <Button type="button" variant="outline" onClick={abrir} disabled={emAndamento && !fechado} title={emAndamento && !fechado ? MSG_MES_EM_ANDAMENTO : undefined} data-mudar-fechamento>
             {rotulo}
           </Button>
         )}
+        </div>
       </div>
       {emAndamento && !fechado && <p className="text-sm text-ink-muted">{MSG_MES_EM_ANDAMENTO}</p>}
       <HistoricoDoFechamento situacao={situacao} />
