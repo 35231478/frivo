@@ -82,8 +82,21 @@ describe("Sua semana", () => {
     const dev = q('[data-cartao-semana="devendo"]')!;
     expect(dev.querySelector("[data-total-semana]")!.textContent).toMatch(/4\.280,50/);
     expect(dev.querySelector("[data-ver-todos-semana]")!.textContent).toBe("Ver todos na tela (6)");
-    expect(q('[data-cartao-semana="repetido"] [data-cartao-vazio]')!.textContent).toBe("Nenhum problema repetido em 90 dias.");
     expect(q('[data-cartao-semana="agenda"] [data-cartao-erro]')).not.toBeNull();
+  });
+
+  it("no Início, o cartão sem nada a fazer vira um nome na linha Sem pendência; na página do Frivo IA, continua cartão", async () => {
+    act(() => root.render(createElement(SuaSemana)));
+    await esperar();
+    expect(q('[data-cartao-semana="repetido"]')).toBeNull();
+    expect(q("[data-semana-sem-pendencia]")!.textContent).toBe("Sem pendência: Equipamento com problema repetido.");
+    // O que não carregou não é "sem pendência": o cartão continua, com o aviso
+    expect(q('[data-cartao-semana="agenda"]')).not.toBeNull();
+    act(() => root.unmount()); root = createRoot(caixa);
+    act(() => root.render(createElement(SuaSemana, { compacto: true })));
+    await esperar();
+    expect(q('[data-cartao-semana="repetido"] [data-cartao-vazio]')!.textContent).toBe("Nenhum problema repetido em 90 dias.");
+    expect(q("[data-semana-sem-pendencia]")).toBeNull();
   });
 
   it("a ação vem preparada e nada é gravado antes do Confirmar", async () => {
@@ -146,7 +159,7 @@ describe("Sua semana", () => {
     expect(q("[data-semana-erro]")).not.toBeNull();
     resposta = { status: 200, corpo: { cartoes: SEMANA } };
     await clicar(q("[data-semana-erro] [data-tentar-de-novo]"));
-    expect(qs("[data-cartao-semana]")).toHaveLength(5);
+    expect(qs("[data-cartao-semana]")).toHaveLength(4); // o quinto está em dia: fica na linha Sem pendência
   });
 
   it("sem cara de IA nos textos", async () => {

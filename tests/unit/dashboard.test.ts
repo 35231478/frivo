@@ -306,12 +306,12 @@ describe("quem atende e não tem o financeiro vê primeiro as solicitações e a
     expect(diaPrimeiro(PRESETS.SUPERVISOR, "OPERADOR")).toBe(false);
     expect(diaPrimeiro(permissoesTotais(), "ADMIN")).toBe(false);
   });
-  it("na página: Sua semana sai de cima das seções, e no celular a lista do dia vem antes da equipe", () => {
+  it("na página: Sua semana vem depois das seções, em qualquer perfil, e no celular a lista do dia vem antes da equipe", () => {
     const pagina = readFileSync("app/(dashboard)/dashboard/page.tsx", "utf8");
-    const [antes, blocos, depois] = ["{!primeiroODia && suaSemana}", "data-dashboard-blocos", "{primeiroODia && suaSemana}"].map((t) => pagina.indexOf(t));
-    expect(antes).toBeGreaterThan(0);
-    expect(blocos).toBeGreaterThan(antes);
-    expect(depois).toBeGreaterThan(blocos);
+    const blocos = pagina.indexOf("data-dashboard-blocos");
+    expect(blocos).toBeGreaterThan(0);
+    expect(pagina.indexOf("      {suaSemana}")).toBeGreaterThan(blocos);
+    expect(pagina.match(/\{[^{}]*suaSemana\}/g)).toEqual(["{suaSemana}"]);
     expect(pagina).toContain('ORDEM_CELULAR, operacao: "max-lg:order-2", equipe: "max-lg:order-3"');
   });
 });
