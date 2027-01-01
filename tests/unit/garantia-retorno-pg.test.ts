@@ -329,4 +329,41 @@ describe.skipIf(!URL_PG)("Lote 8: garantia e retorno (PostgreSQL real)", () => {
     const { motivoNaoFaturarOs } = await import("@/lib/faturamento/fatura");
     expect(motivoNaoFaturarOs({ status: "CONCLUIDA", contratoId: "ctG", emGarantia: true })).toBe("OS de garantia não gera cobrança.");
   });
+
+  it("a garantia da peça segue a peça: a preventiva feita depois não a apaga, e a evaporadora do lado não a herda", async () => {
+    logar();
+    const { garantiaNaOs } = await import("@/lib/garantia/servidor");
+    const eq = (id: string) => ({ id, empresaId: "e1", unidadeId: "un1", tipo: "VRF", marca: "Marca", modelo: "M", nome: `Evaporadora ${id}` });
+    await prisma.equipamento.createMany({ data: [eq("ev1"), eq("ev2"), eq("ev3")] });
+    await prisma.produto.create({ data: { id: "pPlaca", empresaId: "e1", codigo: 9, nome: "Placa eletrônica (fictícia)", unidade: "un", saldo: 5, garantiaFabricanteMeses: 12 } });
+    const servico = async (id: string, numero: string, dias: number, equipamentos: string[]) => {
+      const quando = new Date(agora - dias * DIA);
+      await prisma.ordemServico.create({ data: { id, empresaId: "e1", numero, clienteId: "c1", unidadeId: "un1", criadoPorId: "u1", descricao: "VRF", status: "CONCLUIDA", dataConclusao: quando, criadoEm: new Date(quando.getTime() - DIA) } });
+      await prisma.atividadeOs.create({ data: { id: `a-${id}`, empresaId: "e1", ordemServicoId: id, titulo: "VRF", tecnicoId: "t1", status: "CONCLUIDA" } });
+      await prisma.atividadeEquipamento.createMany({ data: equipamentos.map((equipamentoId) => ({ atividadeId: `a-${id}`, equipamentoId, feito: true, feitoEm: quando })) });
+    };
+    const usou = (ordemServicoId: string, equipamentoId: string, produtoId: string, extra = {}) => prisma.atividadeMaterial.create({ data: {
+      empresaId: "e1", ordemServicoId, atividadeId: `a-${ordemServicoId}`, equipamentoId, produtoId, descricao: "x", quantidade: 1, clientId: randomUUID(), ...extra } });
+    // Há 150 dias: a placa da ev1 foi trocada (e um compressor lançado por engano, tirado da OS). Há 10 dias: preventiva nas três
+    await servico("osVrf", "OS-700", 150, ["ev1", "ev2", "ev3"]);
+    await usou("osVrf", "ev1", "pPlaca");
+    await usou("osVrf", "ev1", "pComp", { removidoEm: new Date() });
+    await servico("osPrev", "OS-701", 10, ["ev1", "ev2", "ev3"]);
+
+    const pecas = async (q: string) => ((await chamar("garantia/consulta", "GET", {}, undefined, `?equipamentoIds=${q}&unidadeId=un1`)).json.servico.pecas);
+    expect(await pecas("ev1")).toEqual([expect.objectContaining({ nome: "Placa eletrônica (fictícia)", situacao: "vigente", osRotulo: "OS-700", equipamento: null })]);
+    expect(await pecas("ev2")).toEqual([]);
+    // As duas na mesma OS nova: a peça diz de qual aparelho é
+    expect(await pecas("ev2,ev1")).toEqual([expect.objectContaining({ osRotulo: "OS-700", equipamento: "Evaporadora ev1" })]);
+
+    // Trocada de novo na preventiva: vale a última troca
+    await usou("osPrev", "ev1", "pPlaca");
+    expect((await pecas("ev1")).map((p: any) => p.osRotulo)).toEqual(["OS-701"]);
+
+    // A garantia do fabricante vence com a OS aberta: continua no topo, pela data de abertura (como o serviço e as peças)
+    await prisma.equipamento.update({ where: { id: "ev3" }, data: { garantiaAte: new Date(agora - 2 * DIA) } });
+    const aberta = await prisma.ordemServico.create({ data: { empresaId: "e1", numero: "OS-702", clienteId: "c1", unidadeId: "un1", equipamentoId: "ev3", criadoPorId: "u1", descricao: "Não gela", status: "EM_ANDAMENTO", criadoEm: new Date(agora - 5 * DIA) } });
+    const g = await garantiaNaOs("e1", { ...aberta, garantiaCortesiaMotivo: null }, { verCusto: false, temFatura: false });
+    expect(g.equipamentos).toEqual([expect.objectContaining({ id: "ev3", situacao: "vencendo" })]);
+  });
 });
