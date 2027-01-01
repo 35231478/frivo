@@ -130,11 +130,11 @@ export const cabecaDoItem = (t: string) => t.split(/[:(]/)[0].trim() || t.trim()
 
 /* ───────── faturamento ───────── */
 
-export interface LinhaFaturar { chave: string; valor: number; bloqueio: string | null; dentroDe?: string }
+export interface LinhaFaturar { chave: string; valor: number; bloqueio: string | null; dentroDe?: string; conferir?: boolean }
 
-/** O que pode ir para a fatura de cada cliente: sem bloqueio e, a OS de contrato consolidado, com o contrato junto */
+/** O que pode ir para a fatura de cada cliente: sem bloqueio, sem nada a conferir no sistema anterior e, a OS de contrato consolidado, com o contrato junto */
 export function selecaoProntaDoCliente(linhas: LinhaFaturar[]): { chaves: string[]; valor: number } {
-  const livres = new Set(linhas.filter((l) => !l.bloqueio).map((l) => l.chave));
+  const livres = new Set(linhas.filter((l) => !l.bloqueio && !l.conferir).map((l) => l.chave));
   const prontas = linhas.filter((l) => livres.has(l.chave) && (!l.dentroDe || livres.has(l.dentroDe)));
   return { chaves: prontas.map((l) => l.chave), valor: Math.round(prontas.reduce((s, l) => s + l.valor, 0) * 100) / 100 };
 }

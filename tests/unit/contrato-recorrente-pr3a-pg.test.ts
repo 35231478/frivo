@@ -28,7 +28,7 @@ const RAIZ = path.resolve(__dirname, "../..");
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 const email = vi.hoisted(() => ({ resposta: { ok: true } as { ok: boolean; erro?: string }, enviados: [] as string[] }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
-vi.mock("@/lib/email", () => ({
+vi.mock("@/lib/email", () => ({ getEmailsCobranca: async () => [], 
   enviarBoleto: vi.fn(async () => {}), enviarConfirmacaoPagamento: vi.fn(async () => {}),
   enviarMedicao: vi.fn(async (id: string) => { email.enviados.push(id); return email.resposta; }),
 }));
@@ -256,18 +256,41 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-A — periodicidade e rotina d
     expect(tela.json.resumo.concluidas.q).toBeGreaterThanOrEqual(1);
   });
 
-  it("mês que passou: o Faturar o mês só diz que a rotina cobra quando ela ainda vai cobrar", async () => {
-    const { aFaturarDoMes } = await import("@/lib/faturamento/faturar-mes-server");
-    em("2026-11-20T11:23:00.000Z");
-    const x = await criar({ clienteId: "c6", diaFaturamento: 10, faturamentoAutomatico: true, aprovacaoAutomatica: true });
-    const aviso = async () => (await aFaturarDoMes("e1", { ano: 2026, mes: 10 })).clientes.flatMap((c) => c.linhas).find((l) => l.id === x.id)?.bloqueio;
-    // Contrato que veio de outro sistema em novembro: outubro não sai pela rotina
-    expect(await aviso()).toBe("A rotina diária não cobra mês que já passou. Para faturar aqui, desligue o faturamento automático no contrato.");
-    // Com a cobrança de outubro aberta na rotina, ela ainda cobra
-    const ex = await prisma.faturamentoContratoExecucao.create({ data: { empresaId: "e1", contratoId: x.id, refAno: 2026, refMes: 10 } });
-    expect(await aviso()).toMatch(/rotina diária cobra este contrato/);
-    await prisma.faturamentoContratoExecucao.delete({ where: { id: ex.id } });
-    await prisma.contrato.update({ where: { id: x.id }, data: { status: "CANCELADO" } });
+  it("mês anterior à entrada do contrato no Frivo: livre e desmarcado, automático ou não; a geração do mês sozinha não leva; marcado à mão, cobra", async () => {
+    const { aFaturarDoMes, gerarFaturasDoMes } = await import("@/lib/faturamento/faturar-mes-server");
+    const { faturarMesDaEmpresa } = await import("@/lib/faturamento/faturar-mes-auto-server");
+    const { marcacaoInicial } = await import("@/lib/faturamento/faturar-mes");
+    em("2026-12-04T12:00:00.000Z");
+    const nov = { ano: 2026, mes: 11 }, dez = { ano: 2026, mes: 12 };
+    const entrou = async (d: Record<string, unknown>, criadoEm: string) => {
+      const c = await criar({ clienteId: "c6", dataInicio: "2026-01-01", ...d });
+      await prisma.contrato.update({ where: { id: c.id }, data: { criadoEm: new Date(criadoEm) } });
+      return c;
+    };
+    const auto = await entrou({ faturamentoAutomatico: true, aprovacaoAutomatica: true }, "2026-12-01T12:00:00Z");
+    const manual = await entrou({ valorMensal: 400 }, "2026-12-01T12:00:00Z");
+    // 30/11 às 22h em Brasília já é dezembro em UTC: o contrato é de novembro, e novembro vem marcado
+    const daCasa = await entrou({ valorMensal: 250 }, "2026-12-01T01:00:00Z");
+    const meus = [auto, manual, daCasa].map((c) => `contrato:${c.id}`);
+    const ver = async (comp: { ano: number; mes: number }) => {
+      const d = await aFaturarDoMes("e1", comp);
+      const marcadas = marcacaoInicial(d), linhas = d.clientes.flatMap((c) => c.linhas);
+      return meus.map((k) => { const l = linhas.find((x) => x.chave === k); return l ? [l.bloqueio ? "travada" : "livre", !!l.conferir, marcadas.has(k)] : "fora"; });
+    };
+    expect(await ver(nov)).toEqual([["livre", true, false], ["livre", true, false], ["livre", false, true]]);
+    // No mês da entrada, a regra de sempre: a rotina cobra o automático, e o outro vem marcado
+    expect(await ver(dez)).toEqual([["travada", false, false], ["livre", false, true], ["livre", false, true]]);
+
+    const u = await prisma.usuario.findFirst({ where: { empresaId: "e1", role: "ADMIN" } });
+    expect((await faturarMesDaEmpresa("e1", u.id, nov)).faturas).toBeGreaterThan(0);
+    expect(await ver(nov)).toEqual([["livre", true, false], ["livre", true, false], "fora"]);
+    await rodar();
+    expect(await ver(nov)).toEqual([["livre", true, false], ["livre", true, false], "fora"]);
+
+    const r = await gerarFaturasDoMes({ empresaId: "e1", usuarioId: "uA", podeEmitirNota: false, competencia: nov, selecao: [{ clienteId: "c6", chaves: meus.slice(0, 2) }] });
+    expect(r.total).toBe(1400);
+    expect(await ver(nov)).toEqual(["fora", "fora", "fora"]);
+    await prisma.contrato.updateMany({ where: { id: { in: [auto.id, manual.id, daCasa.id] } }, data: { status: "CANCELADO" } });
   });
 
   it("a fatura da rotina foi cancelada: a rotina não refaz o mês, então o Faturar o mês libera o contrato; a geração do mês sozinha não", async () => {
