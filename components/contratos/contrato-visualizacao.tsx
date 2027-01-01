@@ -1,9 +1,11 @@
+import { Dica } from "@/components/ui/dica";
+import type { MudouSo } from "@/lib/contratos/valor-e-equipamentos";
 import Link from "next/link";
 import { rotuloDiaCurto } from "@/lib/orcamentos/recorrencia";
 import { categoriaDoContrato, textoCategoriaDoContrato } from "@/lib/contratos/categoria";
 import { vencimentoParaEditar } from "@/lib/contratos/vencimentos-tela";
 import type { ReactNode } from "react";
-import { Landmark,
+import { CircleAlert, Landmark,
   BellRing, Building2, CalendarClock, CalendarDays, CalendarRange, ClipboardList, FileSignature, FileText, HardHat,
   MapPin, Paperclip, Receipt, Scale, StickyNote, Thermometer, Timer, TrendingUp, Users,
 } from "lucide-react";
@@ -48,7 +50,7 @@ import { ROTULO_MODO, ROTULO_SEM_MODO, type ModoMateriaisCampo } from "@/lib/con
 import { CONTRATO_OPCOES_ATIVAS } from "@/lib/contratos/opcoes-sem-rotina";
 import { mesesDaVigencia } from "@/lib/contratos/renovacao";
 import { contratoContaComoAtivo } from "@/lib/contratos/vigencia";
-import type { AcaoDaFicha } from "@/lib/contratos/acoes-linha";
+import { hrefAcaoDaFicha, type AcaoDaFicha } from "@/lib/contratos/acoes-linha";
 import type { ProximaParcela } from "@/lib/contratos/valor-contrato";
 import { EditarContrato } from "@/components/contratos/editar-contrato";
 import type { Acrescimos } from "@/lib/contratos/acrescimos";
@@ -177,6 +179,10 @@ export interface ContratoVisualizacaoProps {
   reajusteDesfazivel?: { id: string; ano: number | null } | null;
   /** Contrato com órgão público ou Sistema S: os termos aditivos e as apostilas. null/ausente = particular */
   aditivos?: AditivoParaVer[] | null;
+  /** Os equipamentos nos planos do contrato, para conferir com o termo */
+  noPlano?: string[] | null;
+  /** O aditivo pela metade: só o valor mudou, ou só os equipamentos do plano (lib/contratos/valor-e-equipamentos) */
+  mudouSo?: MudouSo | null;
 }
 
 /** As partes que só a climatização tem: juntas em Atendimento, recolhidas (o `?aba=` de cada uma abre) */
@@ -190,6 +196,25 @@ function FaixaVisitasParadas({ contratoId, locais, desde }: { contratoId: string
         <p className="text-xs text-ink-muted">O plano de manutenção venceu e não gera mais OS. Renove o plano.</p>
       </div>
       <a href={`/contratos/${contratoId}?aba=planos`} className="btn-outline !px-3 !py-1.5">Ver planos</a>
+    </div>
+  );
+}
+
+/** O valor e os equipamentos do plano mudam em telas diferentes: por 30 dias, a ficha lembra da metade que não mudou */
+function FaixaDoAditivo({ contratoId, valor, mudou: m, podeEditar }: { contratoId: string; valor: number | null; mudou: MudouSo; podeEditar: boolean }) {
+  const soValor = m.mudou === "VALOR", em = formatarData(m.em);
+  return (
+    <div className="rounded-card border border-atencao/20 bg-atencao-claro px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-2" data-aditivo-pela-metade={m.mudou}>
+      <CircleAlert className="w-5 h-5 shrink-0 text-atencao-texto" aria-hidden />
+      <div className="min-w-0 flex-1 basis-60">
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-atencao-texto">
+          <span className="min-w-0">{soValor ? "O valor mudou e os equipamentos do plano, não." : "Os equipamentos do plano mudaram e o valor, não."}</span>
+          <Dica rotulo="Valor e equipamentos" texto="O valor fica no contrato e os equipamentos ficam no plano de manutenção. Se só um dos dois mudou mesmo, nada a fazer: o aviso sai em 30 dias." />
+        </p>
+        <p className="text-xs text-ink-muted">{soValor ? `${em}: de ${formatarMoeda(m.antes)} para ${formatarMoeda(m.depois)} por cobrança.` : `${em}: o contrato continua em ${formatarMoeda(valor ?? 0)} por cobrança.`}</p>
+      </div>
+      {soValor ? <a href={`/contratos/${contratoId}?aba=planos`} className="btn-outline !px-3 !py-1.5">Ver planos</a>
+        : podeEditar && <a href={hrefAcaoDaFicha(contratoId, "editar")} className="btn-outline !px-3 !py-1.5">Editar o valor</a>}
     </div>
   );
 }
@@ -221,6 +246,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
       <IrParaSecao secao={p.abaInicial ?? null} />
       <div className="space-y-4">
         {p.renovacao?.situacao && <FaixaRenovacao dados={p.renovacao} />}
+        {p.mudouSo && <FaixaDoAditivo contratoId={c.id} valor={c.valorMensal} mudou={p.mudouSo} podeEditar={p.podeEditar} />}
         {p.visitasParadas && <FaixaVisitasParadas contratoId={c.id} {...p.visitasParadas} />}
         {!!p.locaisFora?.length && <FaixaLocaisFora contratoId={c.id} locais={p.locaisFora} />}
 
@@ -271,7 +297,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
         </BlocoRecolhido>
 
         {p.aditivos && (
-          <AditivosDoContrato contrato={{ id: c.id, clienteId: c.cliente.id, dataFim: c.dataFim ? chaveDiaCivil(c.dataFim) : null, valorMensal: c.valorMensal }} aditivos={p.aditivos}
+          <AditivosDoContrato contrato={{ id: c.id, clienteId: c.cliente.id, dataFim: c.dataFim ? chaveDiaCivil(c.dataFim) : null, valorMensal: c.valorMensal }} aditivos={p.aditivos} noPlano={p.noPlano}
             podeEditar={p.podeEditar} podeRenovar={!!p.renovacao} />
         )}
 

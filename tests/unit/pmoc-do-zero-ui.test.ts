@@ -17,6 +17,7 @@ vi.mock("@/components/arts/campo-art", () => ({
 }));
 
 import { EquipamentosCobertos } from "@/components/orcamento/equipamentos-cobertos";
+import { EquipamentosEmQuantidade } from "@/components/orcamento/equipamentos-em-quantidade";
 import { PublicarEAssinar } from "@/components/pmoc/publicar-e-assinar";
 import { PlanosDaProposta } from "@/components/pmoc/planos-da-proposta";
 import type { LocalDoContrato } from "@/lib/pmoc-do-contrato";
@@ -73,6 +74,20 @@ describe("EquipamentosCobertos", () => {
     expect(f.mock.calls.filter(([u]) => u.includes("em-quantidade"))).toHaveLength(1); // o duplo clique não duplica
     expect(ids).toHaveLength(20);
     expect(el("[data-equipamentos-em-quantidade]")).toBeNull();
+  });
+
+  it("aberto no plano: só o local do plano, sem criar local; o plano que recusa fecha a janela sem dizer que incluiu", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (url.includes("em-quantidade") ? { ok: true, json: async () => ({ ids: ["n1", "n2"] }) } : { ok: true, json: async () => [] })));
+    for (const aceita of [true, false]) {
+      const incluir = vi.fn(async () => aceita), fechar = vi.fn(); h.toast.mockClear();
+      await act(async () => raiz.render(createElement(EquipamentosEmQuantidade, { key: String(aceita), noPlano: true, clienteId: "c1", locais: [{ id: "u1", nome: "Sede" }], onFechar: fechar, onCadastrados: incluir })));
+      expect([...(el("[data-lote-local]") as HTMLSelectElement).options].map((o) => o.value)).not.toContain("__novo__");
+      expect((el("[data-lote-local]") as HTMLSelectElement).value).toBe("u1");
+      await digitar("[data-lote-marca]", "LG"); await digitar("[data-lote-modelo]", "S4"); await digitar("[data-lote-quantidade]", "2");
+      await clicar("[data-lote-adicionar]");
+      expect(incluir).toHaveBeenCalledWith(["n1", "n2"]); expect(fechar).toHaveBeenCalledTimes(1);
+      expect(h.toast.mock.calls.map((c: any[]) => c[0])).toEqual(aceita ? ["2 equipamentos cadastrados e incluídos no plano."] : []);
+    }
   });
 
   it("sem permissão de cadastrar equipamento, o botão não aparece", async () => {

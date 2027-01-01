@@ -21,10 +21,12 @@ const VAZIO = { tipo: "AR_CONDICIONADO_SPLIT", marca: "", modelo: "", capacidade
  * entram no cadastro do cliente e já ficam marcados na proposta. "Adicionar e continuar" mantém o local e o tipo para o
  * próximo lote.
  */
-export function EquipamentosEmQuantidade({ clienteId, locais: iniciais, onFechar, onCadastrados }: {
-  clienteId: string; locais: LocalDaProposta[]; onFechar: () => void; onCadastrados: (ids: string[]) => void;
+export function EquipamentosEmQuantidade({ clienteId, locais: iniciais, onFechar, onCadastrados, noPlano = false }: {
+  clienteId: string; locais: LocalDaProposta[]; onFechar: () => void; onCadastrados: (ids: string[]) => void | Promise<boolean>;
+  /** Aberto no plano (PMOC): só o local do plano, e os cadastrados já entram nele */
+  noPlano?: boolean;
 }) {
-  const podeCriarLocal = usePermissoes().pode("clientes", "editar"); // o local é do cadastro do cliente
+  const podeCriarLocal = usePermissoes().pode("clientes", "editar") && !noPlano; // o local é do cadastro do cliente
   const [locais, setLocais] = useState(iniciais);
   const [local, setLocal] = useState(iniciais.length ? (iniciais.length === 1 ? iniciais[0].id : "") : podeCriarLocal ? NOVO_LOCAL : "");
   const [novoLocal, setNovoLocal] = useState("");
@@ -65,9 +67,10 @@ export function EquipamentosEmQuantidade({ clienteId, locais: iniciais, onFechar
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setCampos(d.campos ?? {}); setErro(d.erro ?? "Não foi possível cadastrar os equipamentos. Tente de novo."); return; }
-      onCadastrados(d.ids);
+      // O plano recusou: o motivo está na tela do plano, e os equipamentos já estão no cadastro do local
+      if ((await onCadastrados(d.ids)) === false) { onFechar(); return; }
       // No "Adicionar e continuar", a contagem fica na própria janela: um aviso por lote cobriria os campos no celular
-      if (modo === "fechar") { toast(d.ids.length === 1 ? "1 equipamento cadastrado e marcado." : `${d.ids.length} equipamentos cadastrados e marcados.`); onFechar(); return; }
+      if (modo === "fechar") { toast(d.ids.length === 1 ? `1 equipamento cadastrado e ${noPlano ? "incluído no plano" : "marcado"}.` : `${d.ids.length} equipamentos cadastrados e ${noPlano ? "incluídos no plano" : "marcados"}.`); onFechar(); return; }
       setAdicionados((n) => n + d.ids.length);
       mudar({ nome: "", quantidade: "1" });
     } catch (e) { setErro(e instanceof Error && e.message ? e.message : "Sem conexão. Tente de novo."); } finally { ocupado.current = false; setSalvando(""); }
@@ -102,7 +105,7 @@ export function EquipamentosEmQuantidade({ clienteId, locais: iniciais, onFechar
           </FormField>
         </FormGrid>
         <p className="text-xs text-ink-muted">
-          Entram no cadastro do cliente e ficam nele mesmo se a proposta for recusada.
+          {noPlano ? "Entram no cadastro do cliente e neste plano." : "Entram no cadastro do cliente e ficam nele mesmo se a proposta for recusada."}
           {adicionados > 0 && <span className="font-medium text-ok-texto" data-lote-adicionados> {adicionados} adicionados até agora.</span>}
         </p>
         {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-lote>{erro}</p>}
