@@ -59,11 +59,14 @@ export function textoVigencia(vigenciaMeses: number | null | undefined): string 
   return a && ms ? `${a} e ${ms}` : a || ms;
 }
 
-/** Os campos de vencimento do contrato a partir da proposta: "vencer sempre no dia X" vira dia fixo do mês */
+/**
+ * Os campos de vencimento do contrato a partir da proposta: "vencer sempre no dia X" vira dia fixo do mês. Em branco, "No dia
+ * da geração", como a tela diz: zero dias depois. Sem gravar o zero, o contrato que gera no dia 1 vencia 30 dias depois.
+ */
 export function vencimentoDoContrato(p: { diaFaturamento: number | null; diaVencimentoContrato: number | null }) {
   return p.diaVencimentoContrato
     ? { diaVencimento: p.diaVencimentoContrato, tipoVencimento: "DIA_FIXO_MES" as const, diaFixoMes: p.diaVencimentoContrato }
-    : { diaVencimento: p.diaFaturamento };
+    : { diaVencimento: p.diaFaturamento, ...(p.diaFaturamento && { tipoVencimento: "DIAS_APOS_FATURAMENTO" as const, diasAposVencimento: 0 }) };
 }
 
 /* ───────── Término personalizado (23/12, como o "Personalizar…" do Conta Azul: após N ocorrências) ───────── */
