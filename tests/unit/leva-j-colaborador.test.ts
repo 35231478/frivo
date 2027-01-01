@@ -231,8 +231,9 @@ describe("especialidades junto ao nome do técnico", () => {
     const dados = ler("lib/relatorio-os/dados.ts");
     expect(dados).toContain("return c?.mostrarEspecialidadesTecnico ?? true;");
 // as duas cargas (interna e do link) montam com as mesmas opções, e a chave da empresa está nelas
-    expect(dados.match(/montarRelatorioOs\(os, rel, await opcoesDaMontagem\(/g)).toHaveLength(2);
-    expect(dados).toMatch(/especialidades, config, [^\n]*\n?[^]*mostrarEspecialidades\(empresaId\)/);
+    expect(dados.match(/await montar\(os, rel, /g)).toHaveLength(2);
+    expect(dados).toMatch(/configDaOs\(osId, empresaId\)[^]*especialidades: c\.especialidades/);
+    expect(ler("lib/relatorio-os/modelo-server.ts")).toContain("especialidades: c?.mostrarEspecialidadesTecnico ?? true");
     // a OS desligada nem recebe as especialidades
     // (a chave sai junto com a OS: docs/performance-abertura-telas.md)
     const paginaOs = ler("app/(dashboard)/ordens/[id]/page.tsx");

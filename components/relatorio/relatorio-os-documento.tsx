@@ -231,6 +231,21 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
                     </div>
                   )}
 
+                  {/* Os materiais usados, sem valores: depois do formulário, como no PDF */}
+                  {s.materiais.length > 0 && (
+                    <div className="mt-5" style={SEM_QUEBRA} data-parte="materiais">
+                      <Titulo>{t.materiais}</Titulo>
+                      <ul className="mt-1 divide-y divide-surface-border text-sm">
+                        {s.materiais.map((m) => (
+                          <li key={m.id} className="py-1.5 flex items-start justify-between gap-3" data-material-relatorio>
+                            <span className="min-w-0 break-words text-ink">{m.descricao}{m.equipamento && <span className="block text-xs text-ink-muted">{m.equipamento}</span>}</span>
+                            <span className="shrink-0 font-semibold text-ink tabular-nums">{m.quantidade.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} {m.unidade}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
                   {/* A conclusão e o próximo passo: os do escritório; em branco, os que saem das situações (como no PDF) */}
                   {ve("conclusao") && s.conclusao && (
                     <div className="mt-5 space-y-1" style={SEM_QUEBRA} data-parte="conclusao">

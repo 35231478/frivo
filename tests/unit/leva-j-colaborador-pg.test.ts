@@ -123,7 +123,7 @@ describe.skipIf(!URL_PG)("Leva J — colaborador (PostgreSQL real)", () => {
       expect((await relatorioPorToken("tok-ficticio"))!.dados.equipe[0].tecnicos).toBe("Carlos Oliveira (responsável) — especialista em VRF e Chiller; Maria Souza");
     });
 
-    it("Configurações › Impressão: desligar grava a chave sem mexer nas seções; o relatório volta a só o nome", async () => {
+    it("Configurações › Impressão: desligar grava a chave sem mexer nas seções; o relatório emitido não muda e o próximo sai só com o nome", async () => {
       const cfg = { ...CONFIG_RELATORIO_PADRAO, fotos: { ativo: false, cliente: false } };
       const r = await rota("api/configuracoes/impressao-os", "PUT", { ...cfg, mostrarEspecialidadesTecnico: false });
       expect(r.status, r.texto).toBe(200);
@@ -132,6 +132,9 @@ describe.skipIf(!URL_PG)("Leva J — colaborador (PostgreSQL real)", () => {
       expect(c.mostrarEspecialidadesTecnico).toBe(false);
       expect(c.relatorioOsConfig.fotos).toEqual({ ativo: false, cliente: false });
       const { relatorioInterno, relatorioPorToken } = await import("@/lib/relatorio-os/dados");
+      expect((await relatorioInterno("os1", "e1"))!.dados.equipe[0].tecnicos).toContain("especialista em");
+      const { aplicadoDaOs } = await import("@/lib/relatorio-os/modelo-server");
+      await prisma.relatorioOs.updateMany({ where: { ordemServicoId: "os1" }, data: { modeloAplicado: await aplicadoDaOs("os1", "e1") } });
       expect((await relatorioInterno("os1", "e1"))!.dados.equipe[0].tecnicos).toBe("Carlos Oliveira (responsável), Maria Souza");
       expect((await relatorioPorToken("tok-ficticio"))!.dados.equipe[0].tecnicos).toBe("Carlos Oliveira (responsável), Maria Souza");
     });

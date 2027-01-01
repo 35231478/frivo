@@ -22,6 +22,8 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 | Faturamento de contratos (permissão) | Medições | A permissão do Financeiro que fatura OS e contratos: "Financeiro › Faturamento de contratos". Em Obras, a permissão continua "Medições". |
 | Líder da equipe | Encarregado | Quem lidera a equipe em campo, no Desempenho, nas ocorrências e no chat do app. Fica o "Encarregado (DPO)" da privacidade, que é o nome da lei. |
 | Relatório da OS | Laudo, Laudo técnico | O documento do serviço feito. Laudo fica só no laudo da qualidade do ar. |
+| Modelo de relatório | Template, Layout | O que aparece no relatório da OS, com o nome que a empresa dá. Escolhido no cliente ou no tipo de OS; sem escolha, "Padrão da empresa". |
+| Formato (do relatório) | Modelo | Padrão, Vistoria, Higienização ou Desinstalação: a organização do conteúdo, por tipo de OS. |
 | OS a conferir | Materiais a conferir | A fila das OS concluídas esperando a conferência do material e dos valores. |
 | OS a faturar | Faturamento pendente, OS para faturar | A fila das OS concluídas com algo a cobrar, ainda sem fatura. Com a conferência ligada, entram depois de conferidas. |
 | App do colaborador | App do técnico, App de campo | O app de quem trabalha em campo. No código: `lib/colaborador/app.ts`. Aprovado em 09/12/2026. |
