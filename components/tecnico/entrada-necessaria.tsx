@@ -10,7 +10,7 @@ import { URL_ENTRAR_DE_NOVO } from "@/lib/acesso/sem-sessao";
 import { DIAS_NOVA_ENTRADA } from "@/lib/tecnico/offline/contato";
 import type { MotorSync } from "@/lib/tecnico/offline/motor";
 
-export const MSG_ENTRADA_SEM_INTERNET = "Sem internet. A nova entrada precisa de conexão.";
+export const MSG_ENTRADA_SEM_INTERNET = "Sem sinal. A nova entrada precisa de conexão.";
 
 /**
  * 7 dias sem contato com o servidor: esta tela no lugar do app até a pessoa entrar de novo. Nada do aparelho é apagado; o

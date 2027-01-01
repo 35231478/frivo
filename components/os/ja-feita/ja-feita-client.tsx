@@ -211,7 +211,7 @@ export function JaFeitaClient({ app = false }: { app?: boolean }) {
       <div className="w-full space-y-4">
         {!online && !g?.confirmadaEm && (
           <p role="status" className="flex items-center gap-2 rounded-lg border border-surface-border bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-sem-conexao-ja-feita>
-            <CloudOff className="h-4 w-4 shrink-0" aria-hidden />Sem conexão. Tudo fica guardado neste aparelho.
+            <CloudOff className="h-4 w-4 shrink-0" aria-hidden />{app ? "Sem sinal. Tudo fica guardado neste aparelho." : "Sem conexão. Tudo fica guardado neste aparelho."}
           </p>
         )}
         {g?.erro && !g.confirmadaEm && noCartao && <p role="alert" className="rounded-lg border border-surface-border bg-atrasado-claro px-3 py-2 text-sm text-atrasado-texto" data-erro-do-registro>{g.erro}</p>}
@@ -223,7 +223,7 @@ export function JaFeitaClient({ app = false }: { app?: boolean }) {
             {esperando ? (
               <div className="space-y-1 py-4 text-center" role="status" data-esperando-envio>
                 <p className="text-base font-semibold text-ink">{enviando && online ? "Registrando a OS…" : "OS confirmada"}</p>
-                <p className="text-sm text-ink-muted">{online ? "O envio continua mesmo com esta tela fechada." : "Sem conexão. É enviada quando o sinal voltar, com o Frivo aberto."}</p>
+                <p className="text-sm text-ink-muted">{online ? "O envio continua mesmo com esta tela fechada." : app ? "Sem sinal. É enviada quando o sinal voltar, com o Frivo aberto." : "Sem conexão. É enviada quando o sinal voltar, com o Frivo aberto."}</p>
                 {!online && <Button variant="secondary" className="mt-3" onClick={outra}>Registrar outro</Button>}
               </div>
             ) : noCartao && g.lido ? (

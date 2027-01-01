@@ -74,7 +74,7 @@ export const FRASES_ATRASO: Frase[] = [
   A("falta algo", "avisa o cliente que vamos atrasar 30 minutos", { atraso: 30 }, { faltando: "de que visita é o atraso" }),
   A("falta algo", "avisa a academia corpo ativo que atrasamos 30 minutos", { cliente: "academia corpo ativo", atraso: 30 }, { faltando: "a nova hora de chegada (a visita não tem hora marcada)" }),
   A("falta algo", "manda aviso de atraso", {}, { faltando: "de que visita é o atraso" }),
-  A("falta algo", "avisa o sabor da serra que atrasamos 30 minutos e chegamos às 15h", { cliente: "sabor da serra", atraso: 30, chegada: "15:00" }, { faltando: `${PREVISAO}: as horas ditas não batem (15:00 ou 14:30)` }),
+  A("falta algo", "avisa o sabor da serra que atrasamos 30 minutos e chegamos às 15h", { cliente: "sabor da serra", atraso: 30, chegada: "15:00" }, { faltando: `${PREVISAO}: as horas ditas não conferem (15:00 ou 14:30)` }),
   A("falta algo", "avisa a padaria que chegamos às 9h", { cliente: "padaria", chegada: "09:00" }, { erro: "não é depois da hora marcada" }),
 
   /* não confere */

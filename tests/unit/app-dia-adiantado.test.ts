@@ -165,7 +165,7 @@ describe("o aviso com a hora", () => {
     expect(avisoDaConexao(ok, { ...deHoje, conferindo: true }, agora)).toBeNull();
     expect(avisoDaConexao(ok, deHoje, agora)?.texto).toBe("Não foi possível atualizar. Lista das 08:59.");
     const deOntem = { baixadoEm: Date.parse("2026-12-22T21:02:00.000Z"), doAparelho: true, dados: {} };
-    expect(avisoDaConexao({ ...ok, situacao: "offline" }, deOntem, agora)?.texto).toBe("Sem internet. Lista guardada em 22/12 às 18:02.");
+    expect(avisoDaConexao({ ...ok, situacao: "offline" }, deOntem, agora)?.texto).toBe("Sem sinal. Lista guardada em 22/12 às 18:02.");
     expect(avisoDaConexao(ok, deOntem, agora)?.texto).toBe("Não foi possível atualizar. Lista de 22/12, 18:02.");
   });
 });
