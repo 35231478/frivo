@@ -17,6 +17,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { arred, PREFIXO_VENDA } from "@/lib/estoque/regras";
 import { proximoNumeroPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
 import { pedidoEncerrado } from "@/lib/compras/pedido";
+import { aplicarMedidas, mudarQuantidade } from "@/lib/compras/item-medida-server";
 import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
 import {
   faltantesDoOrcamento, necessidadePorProduto, observacaoDeOrigem, orcamentoAceitaSolicitacao, planoDaSolicitacao,
@@ -89,10 +90,11 @@ export async function situacaoDosFaltantes(empresaId: string, orcamentoId: strin
     db.pedidoCompraInterno.findMany({
       where: { empresaId, orcamentoId: o.id },
       orderBy: { criadoEm: "desc" },
-      select: { id: true, numero: true, status: true, itens: { select: { produtoId: true, quantidade: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } } },
+      select: { id: true, numero: true, status: true, itens: { select: { id: true, produtoId: true, quantidade: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } } },
     }),
     saidasDoOrcamento(empresaId, o.id, db),
   ]);
+  await aplicarMedidas(db, pedidos.flatMap((p) => p.itens));
   // Do pedido aberto conta só o que ainda não chegou: o recebido já está no saldo (ou saiu para a OS)
   const abertos: PedidoAbertoResumo[] = pedidos.filter((p) => !pedidoEncerrado(p.status)).map((p) => ({
     id: p.id, numero: p.numero, status: p.status, itens: p.itens.map((i) => ({ produtoId: i.produtoId, quantidade: Math.max(0, arred(Number(i.quantidade) - recebidoDoItem(i))) })),
@@ -125,9 +127,10 @@ export async function solicitarCompraDosFaltantes(empresaId: string, usuarioId: 
     }
     if (plano.acao === "acrescentar") {
       const pedido = await tx.pedidoCompraInterno.findUniqueOrThrow({ where: { id: plano.pedidoId }, select: { id: true, numero: true, itens: { select: { id: true, produtoId: true, quantidade: true } } } });
+      await aplicarMedidas(tx, pedido.itens);
       for (const it of plano.itens) {
         const existente = pedido.itens.find((i) => i.produtoId === it.produtoId);
-        if (existente) await tx.pedidoCompraItem.update({ where: { id: existente.id }, data: { quantidade: arred(Number(existente.quantidade) + it.quantidade) } });
+        if (existente) await mudarQuantidade(tx, empresaId, existente.id, Number(existente.quantidade) + it.quantidade);
         else await tx.pedidoCompraItem.create({ data: { pedidoId: pedido.id, produtoId: it.produtoId, descricao: it.descricao, quantidade: it.quantidade, unidade: it.unidade } });
       }
       await registrarEventoPedido({

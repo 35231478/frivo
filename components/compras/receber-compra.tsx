@@ -14,7 +14,7 @@ import { aVista } from "@/components/ui/a-vista";
 import { useEffect, useMemo, useState } from "react";
 import { PackageCheck, Undo2 } from "lucide-react";
 import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
-import { totalDaConta } from "@/lib/arredondar";
+import { round2, totalDaConta } from "@/lib/arredondar";
 import { Button } from "@/components/ui/button";
 import { Subtitulo } from "@/components/financeiro/detalhe/painel-detalhe";
 import { Modal } from "@/components/ui/modal";
@@ -34,6 +34,7 @@ import { chaveHojeBR, horaBR } from "@/lib/fuso";
 import { descontoEmReais, ratearRecebimento, valorDaDevolucao, type Acrescimos, type ItemADevolver } from "@/lib/compras/recebimento";
 import { SEM_CUSTOS, type CustosCompra } from "@/lib/compras/movimento";
 import type { PedidoTela, RecebimentoDoPedidoTela } from "@/lib/compras/pedido";
+import { arred3, textoConversao } from "@/lib/compras/item-medida";
 import { numeroDigitado } from "@/lib/forms/erros";
 
 const qtd = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
@@ -46,11 +47,20 @@ const txt = (n: number | null | undefined) => (n == null ? "" : String(Math.roun
 /** Preço no campo: "18,50" (mais casas só quando o preço tem mais) */
 const preco = (n: number | null | undefined) => (n == null ? "" : Math.abs(n * 100 - Math.round(n * 100)) < 1e-6 ? n.toFixed(2).replace(".", ",") : txt(n));
 
-interface LinhaForm { pedidoItemId: string; descricao: string; unidade: string; temProduto: boolean; falta: number; quantidade: string; preco: string }
+interface LinhaForm { pedidoItemId: string; descricao: string; unidade: string; temProduto: boolean; falta: number; quantidade: string; preco: string;
+  /** Comprado em outra unidade: recebe-se em rolo e o estoque recebe em metro. `faltaProduto` é a falta exata na unidade do produto */
+  fator: number; unidadeProduto: string; faltaProduto: number }
 
 /** Quanto a quantidade digitada passa do que falta no pedido */
 const aMais = (l: LinhaForm) => { const q = num(l.quantidade); return q > l.falta + 1e-6 ? Math.round((q - l.falta) * 10_000) / 10_000 : 0; };
 const AMais = ({ l }: { l: LinhaForm }) => (aMais(l) > 0 ? <span className="block text-[11px] text-atencao-texto" data-a-mais>{qtd(aMais(l))} {l.unidade} a mais que o pedido</span> : null);
+
+/** O que chegou, na unidade do produto: o que faltava inteiro entra exato */
+const noProduto = (l: LinhaForm, q: number) => (l.fator === 1 ? q : Math.abs(q - l.falta) < 0.00006 ? l.faltaProduto : arred3(q * l.fator));
+/** "1 rolo = 15 m · entra 30 m no estoque" */
+const Conversao = ({ l }: { l: LinhaForm }) => (l.fator === 1 ? null : (
+  <span className="block text-[11px] text-ink-muted tabular-nums" data-conversao-receber>{textoConversao(l.unidade, l.fator, l.unidadeProduto)} · entra no estoque: {qtd(noProduto(l, num(l.quantidade) || 0))} {l.unidadeProduto}</span>
+));
 
 /** O custo combinado no pedido que nenhum recebimento levou ainda (0 = campo vazio) */
 function custoQueFalta(pedido: PedidoTela, campo: keyof CustosCompra): string {
@@ -64,10 +74,14 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
   const servico = pedido.compra?.tipoCompra === "SERVICO";
   const temFinanceiro = useModulos().tem("financeiro");
   const inicial = (): LinhaForm[] => pedido.itens.map((i) => {
-    const falta = Math.max(0, Math.round((i.quantidade - i.recebido) * 10_000) / 10_000);
+    const faltaProduto = Math.max(0, Math.round((i.quantidade - i.recebido) * 10_000) / 10_000);
+    const m = i.medida, falta = m ? (i.recebido > 0 ? Math.round((faltaProduto / m.fator) * 10_000) / 10_000 : m.quantidade) : faltaProduto;
+    // O preço do rolo: o da compra; com outro preço já pago pela nota, o dela vezes a conversão
+    const pagoDiferente = i.valorReal != null && i.valorEstimado != null && Math.abs(i.valorReal - i.valorEstimado) >= 0.01;
     return {
-      pedidoItemId: i.id, descricao: i.descricao, unidade: i.unidade, temProduto: !!i.produtoId || servico, falta,
-      quantidade: i.produtoId || servico ? txt(falta) : "", preco: preco(i.valorReal ?? i.valorEstimado),
+      pedidoItemId: i.id, descricao: i.descricao, unidade: m?.unidade ?? i.unidade, temProduto: !!i.produtoId || servico, falta,
+      quantidade: i.produtoId || servico ? txt(falta) : "", preco: preco(!m ? i.valorReal ?? i.valorEstimado : pagoDiferente ? round2(i.valorReal! * m.fator) : m.valor),
+      fator: m?.fator ?? 1, unidadeProduto: i.unidade, faltaProduto,
     };
   });
   const [linhas, setLinhas] = useState<LinhaForm[]>(inicial);
@@ -89,7 +103,8 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
     const r = ratearRecebimento(ativos.map((x) => ({ quantidade: x.q, valorUnitario: x.p })), {
       frete: num(frete) || 0, seguro: num(seguro) || 0, impostos: num(impostos) || 0, outrasDespesas: num(outras) || 0, desconto: desc || 0,
     });
-    const custos = new Map(ativos.map((x, j) => [x.k, r.itens[j]?.custoUnitario ?? 0]));
+    // O custo é por unidade do produto, a do estoque
+    const custos = new Map(ativos.map((x, j) => { const q = noProduto(x.l, x.q); return [x.k, x.l.fator === 1 || !(q > 0) ? r.itens[j]?.custoUnitario ?? 0 : ((r.itens[j]?.custoUnitario ?? 0) * x.q) / q]; }));
     return { ativos, desc, r, custos };
   }, [linhas, frete, seguro, impostos, outras, desconto, descontoTipo]);
   const total = Number.isFinite(calc.r.valorTotal) ? Math.max(0, calc.r.valorTotal) : 0;
@@ -131,13 +146,19 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
     return "";
   }
 
+  /** O servidor recebe na unidade do produto, com o mesmo total da linha */
+  function emProduto({ l, q, p }: { l: LinhaForm; q: number; p: number }) {
+    const mais = aMais(l), qP = noProduto(l, q);
+    return { quantidade: qP, valorUnitario: l.fator === 1 || !(qP > 0) ? p : (q * p) / qP, ...(mais > 0 && { aMais: l.fator === 1 ? mais : arred3(qP - l.faltaProduto) }) };
+  }
+
   async function confirmar() {
     const falta = validar();
     if (falta) { setErro(falta); return; }
     setEnviando(true);
     try {
       const res = await enviarConferindoRepetida(`/api/pedidos-compra/${pedido.id}/recebimentos`, {
-          itens: calc.ativos.map((x) => ({ pedidoItemId: x.l.pedidoItemId, quantidade: x.q, valorUnitario: x.p, ...(aMais(x.l) > 0 && { aMais: aMais(x.l) }) })),
+          itens: calc.ativos.map((x) => ({ pedidoItemId: x.l.pedidoItemId, ...emProduto(x) })),
           frete: num(frete) || 0, seguro: num(seguro) || 0, impostos: num(impostos) || 0, outrasDespesas: num(outras) || 0,
           ...(descontoTipo === "%" ? { descontoPercentual: num(desconto) || 0 } : { desconto: num(desconto) || 0 }),
           data, ...(hora && { hora }), ...pagamento.corpo(), ...(!temFinanceiro && { gerarFinanceiro: false }),
@@ -173,11 +194,12 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
                 </div>
                 {!l.temProduto && <p className="text-[11px] text-atencao-texto">Sem produto: não entra no estoque.</p>}
                 <AMais l={l} />
+                <Conversao l={l} />
                 <div className="grid grid-cols-2 gap-2">
                   <FormField label="Receber"><Input value={l.quantidade} onChange={(e) => mudar(k, "quantidade", e.target.value)} inputMode="decimal" className="text-right" disabled={!l.temProduto || l.falta <= 0} data-qtd-receber-cartao /></FormField>
                   <FormField label="Preço (R$)"><Input value={l.preco} onChange={(e) => mudar(k, "preco", e.target.value)} inputMode="decimal" className="text-right" /></FormField>
                 </div>
-                {custo != null && <p className="text-xs text-ink-muted text-right tabular-nums">custo {formatarMoeda(custo)}/{l.unidade}</p>}
+                {custo != null && <p className="text-xs text-ink-muted text-right tabular-nums">custo {formatarMoeda(custo)}/{l.unidadeProduto}</p>}
               </li>
             );
           })}
@@ -202,12 +224,13 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
                       {l.descricao}
                       {!l.temProduto && <span className="block text-[11px] text-atencao-texto">Sem produto: não entra no estoque.</span>}
                       <AMais l={l} />
+                      <Conversao l={l} />
                     </td>
                     <td className="px-3 py-2 text-right text-ink-muted tabular-nums whitespace-nowrap">{qtd(l.falta)} {l.unidade}</td>
                     <td className="px-3 py-2"><Input value={l.quantidade} onChange={(e) => mudar(k, "quantidade", e.target.value)} inputMode="decimal" className="text-right" aria-label={`Receber ${l.descricao}`} disabled={!l.temProduto || l.falta <= 0} data-qtd-receber /></td>
                     <td className="px-3 py-2"><Input value={l.preco} onChange={(e) => mudar(k, "preco", e.target.value)} inputMode="decimal" className="text-right" aria-label={`Preço de ${l.descricao}`} data-preco-receber /></td>
                     <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap text-ink" data-custo-receber>
-                      {custo != null ? `${formatarMoeda(custo)}/${l.unidade}` : "—"}
+                      {custo != null ? `${formatarMoeda(custo)}/${l.unidadeProduto}` : "—"}
                     </td>
                   </tr>
                 );

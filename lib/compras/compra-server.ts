@@ -5,6 +5,7 @@
 import type { FormaPagamento, Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { aplicarMedidas, medidaNoCreate, type ComMedida } from "@/lib/compras/item-medida-server";
 import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
 import { categoriaParaGravar, respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
@@ -68,10 +69,10 @@ export function colunasDaCompra(d: CompraEscolhida) {
 /** Salvar como Compra: recebe tudo o que falta, com a data, os custos e as parcelas da tela */
 export async function corpoParaReceberTudo(tx: Tx, pedidoId: string, d: CompraEscolhida, recemGravados?: readonly ItemRecemGravado[]): Promise<CorpoRecebimento> {
   // O pedido que nasceu nesta mesma transação já devolveu os itens, e nada dele foi recebido ainda: não lê de novo
-  const itens = recemGravados ? recemGravados.map((i) => ({ ...i, vinculos: [], recebimentos: [] })).sort((x, y) => (x.id < y.id ? -1 : 1)) : await tx.pedidoCompraItem.findMany({
+  const itens = recemGravados ? recemGravados.map((i) => ({ ...i, vinculos: [], recebimentos: [] })).sort((x, y) => (x.id < y.id ? -1 : 1)) : await aplicarMedidas(tx, await tx.pedidoCompraItem.findMany({
     where: { pedidoId }, orderBy: { id: "asc" },
     select: { id: true, quantidade: true, valorEstimado: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } },
-  });
+  }));
   return {
     itens: itens.map((i) => ({
       pedidoItemId: i.id, quantidade: Math.max(0, Math.round((Number(i.quantidade) - recebidoDoItem(i)) * 10_000) / 10_000), valorUnitario: Number(i.valorEstimado ?? 0),
@@ -96,7 +97,7 @@ export async function criarRepeticao(tx: Tx, p: { empresaId: string; usuarioId: 
       fornecedorId: p.fornecedorId, compradorId: p.dados.compradorId || null, solicitanteId: p.usuarioId, criadoPorId: p.usuarioId,
       motivo: p.dados.motivo?.trim() || null, observacao: p.dados.observacao?.trim() || null, frequencia: r.frequencia, intervalo: r.intervalo,
       proximaEm: diaCivilDeChave(r.proximaEm)!, diaBase: diaBaseDaRegra(r.proximaEm, null), fimEm: diaCivilDeChave(r.fimEm ?? null),
-      itens: { create: p.dados.itens.map((i, ordem) => ({ empresaId: p.empresaId, produtoId: i.produtoId || null, descricao: i.descricao, quantidade: i.quantidade, unidade: i.unidade, valorEstimado: i.valorEstimado ?? null, ordem })) },
+      itens: { create: p.dados.itens.map((i, ordem) => ({ empresaId: p.empresaId, produtoId: i.produtoId || null, descricao: i.descricao, quantidade: i.quantidade, unidade: i.unidade, valorEstimado: i.valorEstimado ?? null, ordem, ...medidaNoCreate(p.empresaId, (i as ComMedida).medida) })) },
     },
     select: { id: true },
   });
@@ -193,8 +194,9 @@ export async function recusarCompraRepetida(tx: Tx, p: { empresaId: string; dado
   const { movimento, dataCompra, codigoReferencia } = colunasDaCompra(p.dados);
   const recentes = await tx.pedidoCompraInterno.findMany({
     where: { empresaId: p.empresaId, fornecedorId: p.fornecedorId, movimento, dataCompra, codigoReferencia, status: { not: "CANCELADO" }, criadoEm: { gte: new Date(Date.now() - JANELA_DINHEIRO_MS) } },
-    orderBy: { criadoEm: "desc" }, select: { numero: true, criadoEm: true, solicitante: { select: { nome: true } }, itens: { select: { produtoId: true, descricao: true, quantidade: true, valorEstimado: true } } },
+    orderBy: { criadoEm: "desc" }, select: { numero: true, criadoEm: true, solicitante: { select: { nome: true } }, itens: { select: { id: true, produtoId: true, descricao: true, quantidade: true, valorEstimado: true } } },
   });
+  await aplicarMedidas(tx, recentes.flatMap((r) => r.itens));
   const chave = (l: readonly ItemDaCompra[]) => JSON.stringify(l.map((i) => [i.produtoId || i.descricao.trim(), Number(i.quantidade), Number(i.valorEstimado ?? 0)].join("|")).sort());
   const igual = recentes.find((r) => chave(r.itens) === chave(p.itens));
   if (igual) throw new ErroRecebimento(409, msgRepetida(`${LABEL_MOVIMENTO[p.dados.movimento]} ${igual.numero}`, igual.solicitante?.nome, igual.criadoEm), true);
