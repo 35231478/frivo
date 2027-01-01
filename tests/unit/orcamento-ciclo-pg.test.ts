@@ -149,6 +149,10 @@ describe.skipIf(!URL_PG)("Ciclo do orçamento: link público, aceite/recusa, env
       }
       expect(JSON.stringify(r.json)).not.toContain("Margem apertada");
       expect(r.json.codigo).toBe(o.codigo);
+      // O documento e o contato do cliente não vão nos dados soltos do link: nenhuma tela usa
+      expect(r.json.cliente.nome).toBe("Hospital Santa Clara S/A");
+      for (const k of ["cpfCnpj", "email", "telefone"]) expect(r.json.cliente, k).not.toHaveProperty(k);
+      expect(JSON.stringify(r.json)).not.toMatch(/22101333000111|geral@hsc/);
       expect(r.json.etapa).toBe("ENVIADO"); // a etapa de quando abriu (a 1ª visualização grava em seguida)
     });
 
