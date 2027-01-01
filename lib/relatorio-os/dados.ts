@@ -45,7 +45,10 @@ import { fotoNoRelatorio, limitarFotosPorEquipamento, semAntesDepois } from "@/l
 import { montarConteudoAtividade, type ConteudoAtividade } from "@/lib/relatorio-os/conteudo-atividade";
 import { higienizacaoSalva, modeloEmUso, type DadosHigienizacao, type MaterialComRegistro } from "@/lib/relatorio-os/modelos";
 import type { ConfigRelatorioOs } from "@/lib/relatorio-os/config";
-import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
+import { comTiposAplicados, configDaOs } from "@/lib/relatorio-os/modelo-server";
+import { revisaoRtDaOs } from "@/lib/relatorio-os/revisao-rt-server";
+import type { AssinaturaRt } from "@/lib/relatorio-os/revisao-rt";
+import { blocoConformeModelo, type ItensDoModelo } from "@/lib/relatorio-os/modelo-empresa";
 import { quemAtendeuNaOs, type PresentesDaAtividade } from "@/lib/relatorio-os/executado-por-server";
 import { iconeDoTipo, type IconeEquipamento } from "@/lib/equipamento/icones";
 import { totaisDaOs, type LinhaTotal, type TotaisRelatorio } from "@/lib/relatorio-os/totais";
@@ -133,6 +136,7 @@ export interface AtendimentoRelatorio {
  * informação de atendimento, os equipamentos atendidos nela, os adicionais, o formulário da atividade e as
  * assinaturas colhidas nela.
  */
+export interface MaterialDaVisita { id: string; descricao: string; quantidade: number; unidade: string; equipamento: string | null }
 export interface SecaoAtividadeRelatorio {
   numero: number;
   atividadeId: string;
@@ -149,6 +153,8 @@ export interface SecaoAtividadeRelatorio {
   acompanhante: ConteudoAtividade["acompanhante"];
   higienizacao: ConteudoAtividade["higienizacao"];
   conclusao: ConteudoAtividade["conclusao"];
+  /** Os materiais lançados na visita, sem valores (modelos da empresa: lib/relatorio-os/modelo-empresa). Vazio: a seção não aparece */
+  materiais: MaterialDaVisita[];
   /** "Foto de quem atendeu": os presentes na visita, com a foto de perfil de quem tem (sem foto, as iniciais) */
   quem: { pessoas: { tecnicoId: string; nome: string; foto: FotoRelatorio | null }[]; fotoEquipe: FotoRelatorio | null } | null;
 }
@@ -159,6 +165,9 @@ export interface OpcoesMontagem {
   config?: ConfigRelatorioOs;
   higienizacaoPadrao?: DadosHigienizacao | null;
   presentes?: Map<string, PresentesDaAtividade>;
+  /** O modelo da empresa que vale para a OS (null = o padrão) e se os materiais aparecem */
+  modelo?: ItensDoModelo | null;
+  materiais?: boolean;
 }
 
 export interface RelatorioOsDados {
@@ -208,7 +217,7 @@ export interface RelatorioOsDados {
   pausas: { atividade: string; motivo: string; impedimento: boolean; inicio: Date; fim: Date | null; naoConcluida: boolean; observacao: string | null }[];
   observacoes: string[];
   /** responsavel: o RT e a ART da regra única (lib/pmoc-rt-relatorio): do PMOC quando a OS veio de um plano; senão, do contrato */
-  assinaturas: { coletadas: AssinaturaColetada[]; responsavel: RtRelatorio | null; clienteNome: string };
+  assinaturas: { coletadas: AssinaturaColetada[]; responsavel: RtRelatorio | null; clienteNome: string; /** O modelo exige e o RT já revisou e assinou */ revisao?: AssinaturaRt | null };
   /** O aceite do cliente, quando ele já confirmou (null = sem aceite ou ainda pendente) */
   aceite: AceiteRelatorio | null;
   /** Para o botão "Enviar" do link público (e-mail/WhatsApp de faturamento do cliente) */
@@ -239,7 +248,7 @@ type Atividade = {
   acompanhanteNome?: string | null; acompanhanteFuncao?: string | null; relatorioConclusao?: string | null; relatorioProximoPasso?: string | null;
   higienizacaoProduto?: string | null; higienizacaoFabricante?: string | null; higienizacaoRegistro?: string | null; higienizacaoMetodo?: string | null;
   /** A17: os materiais lançados na atividade, com o registro do produto (o "Produto aplicado") */
-  materiaisCampo?: { produto: MaterialComRegistro | null }[];
+  materiaisCampo?: (MaterialLancado & { produto: MaterialComRegistro | null })[];
   tipoOs?: { nome: string; modeloRelatorio?: string | null; relatorioFotosPorEquipamento?: number | null } | null; tecnico?: { nome: string; especialidades?: string[] } | null; equipe?: { nome: string } | null;
   tecnicosEquipe?: { tecnico: { nome: string; especialidades?: string[] } }[];
   veiculo?: { placa: string; modelo: string; marca: string | null } | null;
@@ -510,6 +519,18 @@ export function blocosAtendidos(ativs: Atividade[], unidade: string | null, prin
 // A contagem dos atendidos é regra pura (também usada na tela): mora em lib/os/equipamentos-atendidos
 export { contarEquipamentosAtendidos } from "@/lib/os/equipamentos-atendidos";
 
+type MaterialLancado = { id?: string; descricao?: string; quantidade?: { toNumber(): number } | number; unidade?: string; equipamento?: { nome: string | null; modelo: string } | null };
+/** Os materiais lançados, sem valores (o relatório vai para o cliente) */
+export const materiaisDaVisita = (ms: MaterialLancado[]): MaterialDaVisita[] => ms.map((m, i) => ({
+  id: m.id ?? String(i), descricao: m.descricao ?? "", quantidade: typeof m.quantidade === "object" ? m.quantidade.toNumber() : m.quantidade ?? 0,
+  unidade: m.unidade ?? "", equipamento: m.equipamento ? m.equipamento.nome || m.equipamento.modelo : null,
+}));
+/** O material lançado em campo; o produto com fabricante e registro é o "Produto aplicado" da higienização (A17) */
+export const SELECT_MATERIAL_CAMPO = {
+  id: true, descricao: true, quantidade: true, unidade: true, equipamento: { select: { nome: true, modelo: true } },
+  produto: { select: { nome: true, fabricante: true, registro: true } },
+} as const;
+
 export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef | null, op: OpcoesMontagem = {}): RelatorioOsDados {
   const unidade = os.unidade?.nome ?? null;
   const ativs = os.atividades;
@@ -586,10 +607,12 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
     const presentes = op.presentes?.get(a.id);
     return [{
       numero: i + 1, atividadeId: a.id, atendimento: atendimentoDe(a),
-      equipamentos: atendidosNela.map((b) => ({
+      // O modelo da empresa tira o checklist ou as leituras daqui; o topo (d.equipamentos) segue com a situação inteira
+      equipamentos: atendidosNela.map((b) => blocoConformeModelo({
         ...b, fotos: limitarFotosPorEquipamento(modelo && !modelo.antesDepois ? semAntesDepois(b.fotos) : b.fotos, a.tipoOs?.relatorioFotosPorEquipamento),
-      })),
+      }, op.modelo ?? null)),
       acompanhante: conteudo.acompanhante, higienizacao: conteudo.higienizacao, conclusao,
+      materiais: op.materiais ? materiaisDaVisita(a.materiaisCampo ?? []) : [],
       quem: presentes?.pessoas.length ? {
         pessoas: presentes.pessoas.map((p) => ({ tecnicoId: p.tecnicoId, nome: p.nome, foto: p.foto ? { url: "", legenda: p.nome, ref: refFoto("tc", p.tecnicoId) } : null })),
         fotoEquipe: presentes.equipeComFoto ? { url: "", legenda: "", ref: refFoto("tm", presentes.equipeComFoto) } : null,
@@ -797,7 +820,7 @@ export async function carregarOsParaRelatorio(osId: string, empresaId: string, o
           // D1: as pausas (só a versão interna mostra)
           pausas: { orderBy: { inicio: "asc" }, select: { motivo: true, impedimento: true, inicio: true, fim: true, naoConcluida: true, observacao: true } },
           tipoOs: { select: { nome: true, modeloRelatorio: true, relatorioFotosPorEquipamento: true } },
-          materiaisCampo: { where: { removidoEm: null }, orderBy: { criadoEm: "asc" }, select: { produto: { select: { nome: true, fabricante: true, registro: true } } } },
+          materiaisCampo: { where: { removidoEm: null }, orderBy: { criadoEm: "asc" }, select: SELECT_MATERIAL_CAMPO },
           tecnico: { select: { nome: true, especialidades: true } },
           equipe: { select: { nome: true } },
           tecnicosEquipe: { select: { tecnico: { select: { nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
@@ -824,14 +847,17 @@ export async function mostrarEspecialidades(empresaId: string): Promise<boolean>
   return c?.mostrarEspecialidadesTecnico ?? true;
 }
 
-/** O que a empresa configurou para o relatório e quem esteve em cada visita: o mesmo que o PDF usa */
-async function opcoesDaMontagem(osId: string, empresaId: string): Promise<OpcoesMontagem> {
-  const [especialidades, config, cfg, presentes] = await Promise.all([
-    mostrarEspecialidades(empresaId), getConfigRelatorio(empresaId),
-    prisma.configuracao.findUnique({ where: { empresaId }, select: { relatorioHigienizacao: true } }),
-    quemAtendeuNaOs(osId, empresaId),
-  ]);
-  return { especialidades, config, higienizacaoPadrao: higienizacaoSalva(cfg?.relatorioHigienizacao), presentes };
+/** A OS com o formato dos tipos da emissão, o que a empresa configurou e quem esteve em cada visita: o mesmo que o PDF usa */
+async function montar(os: OsParaRelatorio, rel: RelatorioRef | null, osId: string, empresaId: string) {
+  const [c, presentes] = await Promise.all([configDaOs(osId, empresaId), quemAtendeuNaOs(osId, empresaId)]);
+  const dados = montarRelatorioOs({ ...os, atividades: comTiposAplicados(os.atividades, c.tipos) }, rel, {
+    especialidades: c.especialidades, config: c.config, higienizacaoPadrao: c.higienizacaoPadrao, presentes, modelo: c.modelo, materiais: c.materiais,
+  });
+  // Modelo sem assinatura: nenhuma sai, nem a do aceite (quem confirmou e quando continuam)
+  if (c.modelo && !c.modelo.assinatura && dados.aceite) dados.aceite = { ...dados.aceite, assinatura: null };
+  const rt = c.modelo?.exigeRt ? await revisaoRtDaOs(osId, empresaId) : null;
+  if (rt?.situacao === "ASSINADO") dados.assinaturas.revisao = rt.assinatura;
+  return { dados, config: c.config, rt };
 }
 
 const SELECT_REL = { numero: true, observacao: true, assinaturaUrl: true, assinadoPor: true, assinadoEm: true } as const;
@@ -849,7 +875,7 @@ export async function relatorioInterno(osId: string, empresaId: string, op: { fo
   // Relatório único (decisão do Edione, 21/12): o formulário Privado não entra no relatório para ninguém (continua na OS)
   const os = semFormulariosPrivados(carregada, await chavesPrivadas(osId, empresaId));
   const rel = await prisma.relatorioOs.findFirst({ where: { ordemServicoId: osId, empresaId, escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, select: SELECT_REL });
-  return { empresaId, dados: montarRelatorioOs(os, rel, await opcoesDaMontagem(osId, empresaId)) };
+  return { empresaId, ...(await montar(os, rel, osId, empresaId)) };
 }
 
 /**
@@ -874,7 +900,7 @@ export async function relatorioPorToken(token: string, op: { fotos?: CargaFotos;
   const carregada = await carregarOsParaRelatorio(rel.ordemServicoId, rel.empresaId, op);
   if (!carregada) return null;
   const os = semFormulariosPrivados(carregada, await chavesPrivadas(rel.ordemServicoId, rel.empresaId));
-  return { empresaId: rel.empresaId, osId: rel.ordemServicoId, dados: montarRelatorioOs(os, rel, await opcoesDaMontagem(rel.ordemServicoId, rel.empresaId)) };
+  return { empresaId: rel.empresaId, osId: rel.ordemServicoId, ...(await montar(os, rel, rel.ordemServicoId, rel.empresaId)) };
 }
 
 /** A data mais cedo da lista (null quando não há nenhuma) */

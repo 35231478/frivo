@@ -1,0 +1,219 @@
+/**
+ * Frivo IA, "Orçamento pela conversa", no PostgreSQL real: a frase vira o cartão, cada preço diz de onde veio, nada é
+ * gravado antes do Confirmar, e o Confirmar grava em rascunho pela rota da tela, com o total que o cartão mostrou.
+ *   PG_TESTE_URL="postgresql://…" npx vitest run tests/unit/frivo-ia-orcar-pg
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { NextRequest } from "next/server";
+import { type Permissoes } from "@/lib/permissoes";
+import { montarEdicaoOrcar, type EdicaoOrcar, type FormularioOrcar } from "@/lib/ia/orcar";
+import { AGORA, PESSOAS, ctxDe, semear, type Persona } from "./helpers/prova-ia/semente";
+import { semearOrcar } from "./helpers/prova-ia/semente-orcar";
+import { modeloSimulado } from "./helpers/prova-ia/modelo-simulado";
+
+const URL_PG = process.env.PG_TESTE_URL;
+const SCHEMA = `teste_ia_orcar_${process.pid}`;
+const RAIZ = path.resolve(__dirname, "../..");
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 180_000 });
+const sessao = vi.hoisted(() => ({ atual: null as any }));
+vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
+const limpa = (s: string) => s.replace(/\u00a0/g, " ");
+const FRASE = "instalação de 3 splits de 12 mil na clínica do Dr. João, 5 metros de linha cada";
+
+describe.skipIf(!URL_PG)("Frivo IA: orçamento pela conversa (PostgreSQL real)", () => {
+  let prisma: any;
+  const segredoAntes = process.env.AUTH_SECRET;
+  const entrar = (p: Persona, permissoes: Permissoes = PESSOAS[p].permissoes, role = PESSOAS[p].role, id = PESSOAS[p].usuarioId, empresaId = "e1") => {
+    sessao.atual = { user: { id, name: PESSOAS[p].nome, email: "x@x.exemplo", empresaId, role, permissoes } };
+  };
+  const foto = async () => JSON.stringify(await Promise.all(["orcamento", "servicoOrcamento", "cliente", "servico", "produto", "ordemServico", "contaReceber"].map((t) => prisma[t]?.findMany({ orderBy: { id: "asc" } }))));
+  async function pedir(pergunta: string, entrada: Record<string, unknown>, ctx = ctxDe("dono")) {
+    const { responderPergunta } = await import("@/lib/ia/assistente");
+    const antes = await foto();
+    const { cliente, pedidos } = modeloSimulado([{ ferramenta: "preparar_orcamento", entrada }]);
+    const r = await responderPergunta({ pergunta, ctx, cliente });
+    expect(JSON.stringify([r, pedidos])).not.toContain("SIGILOSO");
+    expect(await foto(), "o cartão não grava").toBe(antes);
+    return { ...r, texto: limpa(r.resposta), p: r.propostas?.[0], pedidos };
+  }
+  async function confirmar(token: string, orcar?: EdicaoOrcar | Record<string, unknown>) {
+    const mod = await import("@/app/api/ia/acoes/route");
+    const res = await mod.POST(new NextRequest("http://localhost/api/ia/acoes", { method: "POST", body: JSON.stringify({ token, orcar }), headers: { "content-type": "application/json" } }));
+    const json = await res.json().catch(() => null);
+    return { status: res.status, json, texto: limpa(json?.feito?.texto ?? json?.erro ?? ""), linhas: (json?.feito?.linhas ?? []).map(limpa) };
+  }
+  const itemDe = (f: FormularioOrcar, k = 0) => { const i = f.itens[k]; return [i.nome, i.quantidade, i.preco, i.origem]; };
+  const frase = () => pedir(FRASE, { cliente: "clínica do Dr. João", itens: [{ descricao: "instalação de split de 12 mil", quantidade: 3, metros: 5 }] });
+  const novo = () => prisma.orcamento.findFirst({ where: { empresaId: "e1" }, orderBy: { criadoEm: "desc" }, include: { servicos: { include: { materiais: true }, orderBy: { ordem: "asc" } }, produtos: { orderBy: { ordem: "asc" } } } });
+
+  beforeAll(async () => {
+    process.env.AUTH_SECRET = "segredo-de-teste";
+    const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=10`;
+    execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
+    process.env.DATABASE_URL = url;
+    (globalThis as any).prisma = undefined;
+    prisma = (await import("@/lib/prisma")).prisma;
+    await import("@/app/api/ia/acoes/route");
+  });
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: AGORA });
+    await prisma.$executeRawUnsafe(`TRUNCATE "${SCHEMA}".empresas CASCADE`);
+    await semear(prisma);
+    await semearOrcar(prisma);
+    entrar("dono");
+  });
+  afterAll(async () => {
+    vi.useRealTimers();
+    if (segredoAntes === undefined) delete process.env.AUTH_SECRET; else process.env.AUTH_SECRET = segredoAntes;
+    await prisma?.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`).catch(() => {});
+    await prisma?.$disconnect();
+  });
+
+  it("a frase do Edione: cliente, item, quantidade, metros e preço do cadastro no cartão", async () => {
+    const r = await frase();
+    expect(r.texto).toBe("Preparei: Novo orçamento. O cartão está abaixo para conferir e confirmar.");
+    const f = r.p!.orcar!;
+    expect([f.cliente.nome, f.unidadeId, itemDe(f), f.itens[0].metros]).toEqual(["Clínica do Dr. João", "unj", ["Instalação de split hi-wall 12.000 BTU/h", 3, 650, "CADASTRO"], { linha: 5, padrao: 3, valor: 80 }]);
+    expect(r.p!.linhas.map(limpa)).toEqual(["Cliente: Clínica do Dr. João", "Local: Consultórios", "Instalação de split hi-wall 12.000 BTU/h (5 m de linha): 3 x R$ 650,00", "Total: R$ 2.430,00"]);
+    // O modelo não recebe o cartão nem o selo
+    expect(JSON.stringify(r.pedidos)).not.toMatch(/opcoes|valorVendaUnit/);
+    expect(JSON.stringify(r.pedidos)).not.toContain(r.p!.token);
+  });
+
+  it("Confirmar grava em rascunho com o que está no cartão, e o total é o que ele mostrou", async () => {
+    const { p } = await frase();
+    const edicao = montarEdicaoOrcar({ ...p!.orcar!, prazo: "5 dias úteis", garantiaServico: "90 dias", descricao: "Três consultórios" })!;
+    const r = await confirmar(p!.token, edicao);
+    expect(r.status, r.texto).toBe(200);
+    const o = await novo();
+    expect([o.status, o.enviadoEm, Number(o.totalGeral), o.clienteId, o.unidadeId, o.prazoExecucao, o.garantiaServico, o.descricao]).toEqual(["RASCUNHO", null, edicao.total, "cj", "unj", "5 dias úteis", "90 dias", "Três consultórios"]);
+    const s = o.servicos[0];
+    expect([s.descricao, Number(s.quantidade), Number(s.valorTotal), Number(s.metrosLinha), s.materiais.length]).toEqual(["Instalação de split hi-wall 12.000 BTU/h — Inclui vácuo e teste", 3, 2430, 5, 2]);
+    expect(Number(s.materiais.find((m: any) => m.produtoId === "ptubo").quantidade)).toBe(15); // 5 m em cada um dos 3
+    expect(r.linhas).toEqual(expect.arrayContaining(["Cliente: Clínica do Dr. João", "Total: R$ 2.430,00", "Prazo de execução: 5 dias úteis"]));
+    // O selo vale uma vez
+    expect((await confirmar(p!.token, edicao)).status).not.toBe(200);
+    expect(await prisma.orcamento.count({ where: { empresaId: "e1" } })).toBe(1);
+  });
+
+  it("peça cobrada à parte acompanha a quantidade: o total do cartão é o que o orçamento grava", async () => {
+    await prisma.servicoMaterial.create({ data: { servicoId: "s9", produtoId: "psup", quantidade: 1, comportamento: "VENDA_A_PARTE" } });
+    const r = await pedir("orçamento pro dr. joão de 3 instalações de split de 9 mil, faz um orçamento", { cliente: "clínica do Dr. João", itens: [{ descricao: "instalação de split de 9 mil", quantidade: 3 }] });
+    const edicao = montarEdicaoOrcar(r.p!.orcar!)!;
+    expect(edicao.total).toBe(1980); // 3 × 600 + 3 suportes × 60
+    const c = await confirmar(r.p!.token, edicao);
+    expect([c.status, c.texto.includes("mudou")]).toEqual([200, false]);
+    const o = await novo();
+    expect([Number(o.totalGeral), Number(o.produtos[0].quantidade)]).toEqual([1980, 3]);
+    // Outra quantidade no cartão: a peça acompanha
+    const r2 = await pedir("faz um orçamento pro dr. joão de 3 instalações de split de 9 mil", { cliente: "clínica do Dr. João", itens: [{ descricao: "instalação de split de 9 mil", quantidade: 3 }] });
+    const f = r2.p!.orcar!, e2 = montarEdicaoOrcar({ ...f, itens: [{ ...f.itens[0], quantidade: 2 }] })!;
+    expect(e2.total).toBe(1320);
+    expect((await confirmar(r2.p!.token, e2)).status).toBe(200);
+  });
+
+  it("o preço: dito, da tabela do cliente, do cadastro ou em branco, e cada item diz qual", async () => {
+    const r = await pedir("faz um orçamento pro hospital: instalação de split 18 mil por 900, higienização de split, higienização de cassete e pintura da casa de máquinas", {
+      cliente: "Hospital Santa Clara", itens: [{ descricao: "instalação de split 18 mil", valor: 900 }, { descricao: "higienização de split" }, { descricao: "higienização de cassete" }, { descricao: "pintura da casa de máquinas" }],
+    });
+    const f = r.p!.orcar!;
+    expect(f.itens.map((_, k) => itemDe(f, k))).toEqual([
+      ["Instalação de split hi-wall 18.000 BTU/h", 1, 900, "DITO"], ["Higienização de split hi-wall", 1, 150, "TABELA"], ["Higienização de cassete", 1, null, "SEM"], ["Pintura da casa de máquinas", 1, null, "SEM"],
+    ]);
+    expect(r.p!.linhas.map(limpa).at(-1)).toBe("Total: R$ 1.050,00, sem os 2 itens sem preço");
+    expect(r.p!.avisos).toContain("Sem local: o cliente tem 2. Escolha no cartão.");
+    // Em branco não grava, nem sem o cartão nem com zero
+    expect((await confirmar(r.p!.token)).status).toBe(400);
+    expect(await prisma.orcamento.count({ where: { empresaId: "e1" } })).toBe(0);
+  });
+
+  it("preço zero no cadastro conta como sem preço", async () => {
+    const r = await pedir("faz um orçamento pro Bom Preço de carga de fluido refrigerante", { cliente: "Bom Preço", itens: [{ descricao: "carga de fluido refrigerante" }] });
+    expect(itemDe(r.p!.orcar!)).toEqual(["Carga de fluido refrigerante", 1, null, "SEM"]);
+  });
+
+  it("dois clientes parecidos: pergunta, sem cartão", async () => {
+    const r = await pedir("instalação de um split de 12 mil na clínica vida", { cliente: "clínica vida", itens: [{ descricao: "instalação de split de 12 mil" }] });
+    expect(r.propostas ?? []).toEqual([]);
+    expect(r.opcoes?.map((o) => o.rotulo)).toEqual([expect.stringMatching(/^Clínica Vida Norte/), expect.stringMatching(/^Clínica Vida Sul/)]);
+  });
+
+  it("serviço sem a capacidade: os parecidos vão no cartão e o preço fica em branco", async () => {
+    const i = (await pedir("instalação de 2 splits na clínica do Dr. João", { cliente: "clínica do Dr. João", itens: [{ descricao: "instalação de split", quantidade: 2 }] })).p!.orcar!.itens[0];
+    expect([i.catalogoId, i.preco, i.opcoes.map((o) => o.id).sort()]).toEqual([null, null, ["s12", "s18", "s9"]]);
+  });
+
+  it("aparelho à venda é produto", async () => {
+    const { p } = await pedir("faz um orçamento pro Bom Preço de 2 splits de 12 mil", { cliente: "Bom Preço", itens: [{ descricao: "split de 12 mil", quantidade: 2, produto: true }] });
+    expect(itemDe(p!.orcar!)).toEqual(["Split hi-wall inverter 12.000 BTU/h", 2, 2300, "CADASTRO"]);
+    expect((await confirmar(p!.token, montarEdicaoOrcar(p!.orcar!)!)).status).toBe(200);
+    const o = await novo();
+    expect([o.servicos.length, o.produtos.map((x: any) => [x.produtoId, Number(x.quantidade), Number(x.valorTotal)])]).toEqual([0, [["pap", 2, 4600]]]);
+  });
+
+  it("os metros sem kit no serviço não somam: o cartão avisa e a linha guarda", async () => {
+    const { p } = await pedir("instalação de um split de 18 mil na clínica do Dr. João com 7 metros de linha", { cliente: "clínica do Dr. João", itens: [{ descricao: "instalação de split de 18 mil", metros: 7 }] });
+    expect(p!.avisos[0]).toBe("Instalação de split hi-wall 18.000 BTU/h: metro a mais sem preço no cadastro. Confira o valor para 7 m.");
+    expect((await confirmar(p!.token, montarEdicaoOrcar(p!.orcar!)!)).status).toBe(200);
+    expect((await novo()).servicos[0].observacao).toBe("Linha de 7 m por unidade.");
+  });
+
+  // Soma do Pacote BK. À mão: 3 x 650,00 = 1.950,00; tubo 3 x 5 m x 45,00 = 675,00; suporte 3 x 60,00 = 180,00
+  it("material cobrado à parte acompanha a quantidade: o total do cartão é o que se grava", async () => {
+    await prisma.configuracao.upsert({ where: { empresaId: "e1" }, create: { empresaId: "e1", orcamentoCobrancaMateriais: "A_PARTE" }, update: { orcamentoCobrancaMateriais: "A_PARTE" } });
+    const { p } = await frase();
+    expect(limpa(p!.linhas.at(-1)!)).toBe("Total: R$ 2.805,00");
+    const r = await confirmar(p!.token, montarEdicaoOrcar(p!.orcar!)!);
+    expect(r.status, r.texto).toBe(200);
+    const o = await novo();
+    expect([Number(o.totalGeral), o.produtos.map((x: any) => [Number(x.quantidade), Number(x.valorTotal)])]).toEqual([2805, [[15, 675], [3, 180]]]);
+  });
+
+  it("o cadastro que mudou depois do cartão: nada é gravado", async () => {
+    const { p } = await frase();
+    const edicao = montarEdicaoOrcar(p!.orcar!)!;
+    await prisma.kitMaterial.update({ where: { id: "kit12" }, data: { valorMetroAdicional: 100 } });
+    const r = await confirmar(p!.token, edicao);
+    expect([r.status, r.texto]).toEqual([409, "O valor mudou depois que o cartão foi preparado. Peça o orçamento de novo."]);
+    await prisma.kitMaterial.update({ where: { id: "kit12" }, data: { valorMetroAdicional: 80 } });
+    await prisma.servico.update({ where: { id: "s12" }, data: { ativo: false } });
+    expect((await confirmar((await frase()).p!.token, edicao)).status).toBe(409);
+    expect(await prisma.orcamento.count({ where: { empresaId: "e1" } })).toBe(0);
+  });
+
+  it("edição adulterada não passa: item de outra empresa, local de outro cliente, total falso, campo a mais", async () => {
+    const { p } = await frase();
+    const e = montarEdicaoOrcar(p!.orcar!)!;
+    for (const [x, status] of [
+      [{ ...e, itens: [{ ...e.itens[0], catalogoId: "sx" }] }, 409], [{ ...e, total: 1 }, 409], [{ ...e, empresaId: "e2" }, 400], [{ ...e, itens: [{ ...e.itens[0], preco: 0 }] }, 400],
+    ] as const) expect((await confirmar(p!.token, x)).status).toBe(status);
+    expect((await confirmar(p!.token, { ...e, unidadeId: "un1" })).status).toBeGreaterThanOrEqual(400);
+    expect(await prisma.orcamento.count({ where: { empresaId: "e1" } })).toBe(0);
+  });
+
+  it("tabela do cliente: sem a permissão o preço não muda; com ela, pede o motivo", async () => {
+    const semTabela = { ...PESSOAS.gestor.permissoes, orcamentos: { ...(PESSOAS.gestor.permissoes as any).orcamentos, visualizar: true, criar: true, verValores: true } } as Permissoes;
+    const ctx = { ...ctxDe("gestor"), permissoes: semTabela, role: "OPERADOR" };
+    const entrada = { cliente: "Hospital Santa Clara", local: "Sede", itens: [{ descricao: "higienização de split", valor: 120 }] };
+    const fala = "faz um orçamento pro hospital santa clara, sede, higienização de split por 120";
+    const r = await pedir(fala, entrada, ctx as any);
+    expect([itemDe(r.p!.orcar!), r.p!.orcar!.podeAlterarTabela]).toEqual([["Higienização de split hi-wall", 1, 150, "TABELA"], false]);
+    expect(r.p!.avisos[0]).toBe("Higienização de split hi-wall: vale o preço da tabela do cliente. O perfil não altera esse preço.");
+    const dono = await pedir(fala, entrada);
+    const f = dono.p!.orcar!;
+    expect([itemDe(f), montarEdicaoOrcar(f)]).toEqual([["Higienização de split hi-wall", 1, 120, "DITO"], null]);
+    expect((await confirmar(dono.p!.token, montarEdicaoOrcar({ ...f, motivoTabela: "Negociado com a direção" })!)).status).toBe(200);
+  });
+
+  it("sem a permissão de criar orçamento a ferramenta nem chega, e o Confirmar de quem perdeu não grava", async () => {
+    const { FERRAMENTAS } = await import("@/lib/ia/ferramentas");
+    expect(FERRAMENTAS.find((x) => x.nome === "preparar_orcamento")!.exige).toEqual([["orcamentos", "criar"]]);
+    const { p } = await frase();
+    entrar("dono", PESSOAS.tecnico.permissoes, "TECNICO");
+    expect((await confirmar(p!.token, montarEdicaoOrcar(p!.orcar!)!)).status).toBe(403);
+    expect(await prisma.orcamento.count({ where: { empresaId: "e1" } })).toBe(0);
+  });
+});

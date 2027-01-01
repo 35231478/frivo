@@ -5,7 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { ambienteEquipamento, nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { SITUACOES_EQUIPAMENTO, situacaoValida } from "@/lib/relatorio-os/situacao";
-import { MAX_METODO_HIGIENIZACAO, MAX_TEXTO_HIGIENIZACAO, higienizacaoSalva, modeloDoTipo, produtoUsadoDosMateriais } from "@/lib/relatorio-os/modelos";
+import { configDaOs } from "@/lib/relatorio-os/modelo-server";
+import { MAX_METODO_HIGIENIZACAO, MAX_TEXTO_HIGIENIZACAO, modeloDoTipo, produtoUsadoDosMateriais } from "@/lib/relatorio-os/modelos";
 import { MAX_TEXTO_RELATORIO, correcaoDoTexto } from "@/lib/relatorio-os/texto-atividade";
 import { carregarAtividade } from "@/lib/relatorio-server";
 
@@ -53,9 +54,9 @@ const SELECT_CONTEUDO = {
 const daEmpresa = (empresaId: string, ordemServicoId: string, atividadeId: string) =>
   prisma.atividadeOs.findFirst({ where: { id: atividadeId, ordemServicoId, empresaId }, select: SELECT_CONTEUDO });
 
-async function resposta(empresaId: string, a: NonNullable<Awaited<ReturnType<typeof daEmpresa>>>) {
-  const [cfg, lancados, automatica] = await Promise.all([
-    prisma.configuracao.findUnique({ where: { empresaId }, select: { relatorioHigienizacao: true } }),
+async function resposta(empresaId: string, osId: string, a: NonNullable<Awaited<ReturnType<typeof daEmpresa>>>) {
+  const [doRelatorio, lancados, automatica] = await Promise.all([
+    configDaOs(osId, empresaId),
     // A17: os produtos lançados nesta atividade (o "Produto usado" sai dos que têm registro)
     prisma.atividadeMaterial.findMany({
       where: { empresaId, atividadeId: a.id, removidoEm: null, produtoId: { not: null } }, orderBy: { criadoEm: "asc" },
@@ -71,7 +72,7 @@ async function resposta(empresaId: string, a: NonNullable<Awaited<ReturnType<typ
   return {
     ...campos,
     modelo: modeloDoTipo(tipoOs?.modeloRelatorio)?.id ?? null,
-    higienizacaoPadrao: higienizacaoSalva(cfg?.relatorioHigienizacao),
+    higienizacaoPadrao: doRelatorio.higienizacaoPadrao,
     higienizacaoDosMateriais: produtoUsadoDosMateriais(lancados.flatMap((l) => (l.produto ? [l.produto] : []))),
     conclusaoAutomatica: automatica,
     equipamentos: equipamentos.map((e) => {
@@ -100,7 +101,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
   const a = await daEmpresa(empresaId, id, atividadeId);
   if (!a) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
-  return NextResponse.json(await resposta(empresaId, a));
+  return NextResponse.json(await resposta(empresaId, id, a));
 }
 
 export async function PUT(req: NextRequest, { params }: Params) {
@@ -141,5 +142,5 @@ export async function PUT(req: NextRequest, { params }: Params) {
     })),
   ]);
   const depois = await daEmpresa(empresaId, id, atividadeId);
-  return NextResponse.json(await resposta(empresaId, depois!));
+  return NextResponse.json(await resposta(empresaId, id, depois!));
 }

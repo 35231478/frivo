@@ -10,6 +10,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { erroNoCampo } from "@/lib/forms/erros-server";
 import { Prioridade, StatusOS } from "@prisma/client";
 import { erroDoLocalDaOs, erroDoResponsavelDaOs } from "@/lib/os/vinculos-os";
+import { refazerModeloDaOs } from "@/lib/relatorio-os/modelo-server";
 import { ErroTrocaDeCliente, motivoNaoTrocarCliente, soltarDoClienteAntigo } from "@/lib/os/trocar-cliente-server";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { fixarLimitesDaOs } from "@/lib/atendimento/prazo-server";
@@ -410,6 +411,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     }
     if (clienteNovo) equipamentosTirados = await soltarDoClienteAntigo(tx, { empresaId, usuarioId, osId: id, contratoId: data.contratoId });
     const o = await tx.ordemServico.update({ where: { id }, data });
+    if (clienteNovo) await refazerModeloDaOs(id, empresaId, tx);
     if (reabrindo) await liberarDevolvidosAoReabrir(tx, id);
     // QA-38: o orçamento faturado passa a vender sem a OS (cancelada) ou volta a sair por ela (reaberta)
     if (reabrindo || (status === "CANCELADA" && existente.status !== "CANCELADA")) await acertarVendaDaOs(tx, { empresaId, usuarioId }, id);

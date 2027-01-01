@@ -89,7 +89,8 @@ export interface Ator {
 export type Registro = Record<string, unknown> & { id: string };
 /** `campos` (ERRO NO CAMPO): em qual campo do formulário o erro mora — a tela marca o campo certo */
 export type Gravacao = { ok: true; item: Record<string, unknown> } | { ok: false; status: number; erro: string; campos?: Record<string, string> };
-export interface ImpactoEspecifico { usos: { rotulo: string; total: number }[]; avisos: string[] }
+/** `doProprio`: parte do cadastro (o checklist do tipo): aparece ao inativar, mas não impede excluir */
+export interface ImpactoEspecifico { usos: { rotulo: string; total: number; doProprio?: boolean }[]; avisos: string[] }
 
 export interface RegrasCadastro {
   antesDeListar?: (empresaId: string) => Promise<void>;
@@ -400,10 +401,24 @@ const tiposEquipamento: RegrasCadastro = {
       usos: [
         { rotulo: pl(equip, "equipamento ativo", "equipamentos ativos"), total: equip },
         { rotulo: pl(forms, "formulário vinculado", "formulários vinculados"), total: forms },
-        { rotulo: pl(itens, "item de checklist", "itens de checklist"), total: itens },
+        { rotulo: pl(itens, "item de checklist", "itens de checklist"), total: itens, doProprio: true },
       ],
       avisos,
     };
+  },
+  // As marcas das visitas primeiro: elas seguram o modelo de checklist
+  async excluir(t) {
+    const empresaId = String(t.empresaId);
+    await prisma.$transaction([
+      prisma.atividadeChecklistModelo.deleteMany({ where: { empresaId, tipoEquipamentoId: t.id } }), prisma.tipoEquipamentoCustom.delete({ where: { id: t.id, empresaId } }),
+    ]);
+  },
+  async usosDoPar(t) {
+    const empresaId = String(t.empresaId), item = { tipoEquipamentoId: t.id };
+    const [respostas, fotos] = await Promise.all([prisma.checklistResposta.count({ where: { empresaId, item } }), prisma.fotoAtendimento.count({ where: { empresaId, item } })]);
+    return [
+      { rotulo: pl(respostas, "resposta de checklist", "respostas de checklist"), total: respostas }, { rotulo: pl(fotos, "foto de checklist", "fotos de checklist"), total: fotos },
+    ].filter((u) => u.total > 0);
   },
 };
 

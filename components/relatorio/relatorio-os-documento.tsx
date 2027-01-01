@@ -26,6 +26,8 @@ import { ancoraDaAtividade } from "@/lib/relatorio-os/ancora";
 import { topoDaOs } from "@/lib/relatorio-os/topo-os";
 import { ContagemDaOs, ForaDoNormal, IndiceDaOs } from "@/components/relatorio/topo-da-os";
 import { emitidoNoIdioma, moedaNoIdioma, palavraNoIdioma, resultadoNoIdioma, textosRelatorio, type IdiomaRelatorio } from "@/lib/relatorio-os/idioma";
+import type { AssinaturaRt } from "@/lib/relatorio-os/revisao-rt";
+import { numeroArt } from "@/lib/arts/rotulo";
 
 /**
  * Relatório da OS — na ordem do Field (OS igual ao Field, parte 6): o cabeçalho com a empresa e o "OS n" com o tipo;
@@ -63,7 +65,9 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
   // O RT que também executou e assinou já está em "Executado por": sem uma segunda célula, vazia, com o mesmo nome
   const rtAssinou = (nome: string) => executores.some((e) => !!e.assinatura && mesmoNome(e.nome, nome));
   const rt = d.assinaturas.responsavel, nomeRt = (rt?.nome ?? "").trim();
-  const linhaRt = nomeRt && !rtAssinou(nomeRt) ? { nome: nomeRt, registro: rt?.registro ?? null } : null;
+  // O modelo exige responsável técnico: a assinatura dele sai sempre, mesmo com a seção desligada
+  const revisao = d.assinaturas.revisao ?? null;
+  const linhaRt = !revisao && nomeRt && !rtAssinou(nomeRt) ? { nome: nomeRt, registro: rt?.registro ?? null } : null;
   const linhaCliente = !d.aceite && !d.assinaturas.coletadas.some((a) => assinaturaDoCliente(a.rotulo));
   const visitaDa = (url: string) => (d.secoes.length > 1 ? d.secoes.find((s) => s.assinaturas.some((a) => a.url === url))?.numero ?? null : null);
   const aceiteNoBloco = blocoAssinaturas && d.aceite?.assinatura ? { nome: d.aceite.nome, url: d.aceite.assinatura, data: d.aceite.confirmadoEm } : null;
@@ -231,6 +235,21 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
                     </div>
                   )}
 
+                  {/* Os materiais usados, sem valores: depois do formulário, como no PDF */}
+                  {s.materiais.length > 0 && (
+                    <div className="mt-5" style={SEM_QUEBRA} data-parte="materiais">
+                      <Titulo>{t.materiais}</Titulo>
+                      <ul className="mt-1 divide-y divide-surface-border text-sm">
+                        {s.materiais.map((m) => (
+                          <li key={m.id} className="py-1.5 flex items-start justify-between gap-3" data-material-relatorio>
+                            <span className="min-w-0 break-words text-ink">{m.descricao}{m.equipamento && <span className="block text-xs text-ink-muted">{m.equipamento}</span>}</span>
+                            <span className="shrink-0 font-semibold text-ink tabular-nums">{m.quantidade.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} {m.unidade}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
                   {/* A conclusão e o próximo passo: os do escritório; em branco, os que saem das situações (como no PDF) */}
                   {ve("conclusao") && s.conclusao && (
                     <div className="mt-5 space-y-1" style={SEM_QUEBRA} data-parte="conclusao">
@@ -310,7 +329,13 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
       )}
 
       {/* ── Assinaturas: um bloco só, todas lado a lado ── */}
-      {blocoAssinaturas && (d.assinaturas.coletadas.length > 0 || aceiteNoBloco || linhaRt || linhaCliente || executores.length > 0) && (
+      {revisao && !blocoAssinaturas && (
+        <section className="mt-8" style={SEM_QUEBRA} data-secao="assinatura-rt">
+          <Titulo>{t.assinaturas}</Titulo>
+          <div className="grid grid-cols-2 sm:grid-cols-3 print:grid-cols-3 gap-4"><AssinaturaDoRt r={revisao} idioma={idioma} /></div>
+        </section>
+      )}
+      {blocoAssinaturas && (!!revisao || d.assinaturas.coletadas.length > 0 || aceiteNoBloco || linhaRt || linhaCliente || executores.length > 0) && (
         <section className="mt-8" style={SEM_QUEBRA} data-secao="assinaturas">
           <Titulo>{t.assinaturas}</Titulo>
           <div className="grid grid-cols-2 sm:grid-cols-3 print:grid-cols-3 gap-4" data-lista-assinaturas>
@@ -319,6 +344,7 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
               return <Assinatura key={a.url} a={a} idioma={idioma} detalhe={visita ? `${t.atividade} ${visita}` : null} />;
             })}
             {aceiteNoBloco && <div data-aceite-relatorio-assinatura><Assinatura a={{ ...aceiteNoBloco, rotulo: t.aceite }} idioma={idioma} /></div>}
+            {revisao && <AssinaturaDoRt r={revisao} idioma={idioma} />}
             {linhaRt && (
               <LinhaParaAssinar nome={linhaRt.nome} atributos={{ "data-assinatura-rt": true }}>{linhaRt.registro}</LinhaParaAssinar>
             )}
@@ -366,6 +392,16 @@ function Assinatura({ a, idioma, detalhe }: { a: { url: string; rotulo: string; 
     </figure>
   );
 }
+
+/** O responsável técnico que revisou o relatório: o registro, a ART e quando assinou */
+function AssinaturaDoRt({ r, idioma }: { r: AssinaturaRt; idioma: IdiomaRelatorio }) {
+  return (
+    <div data-assinatura-rt-revisao>
+      <Assinatura a={{ url: r.url, nome: r.nome, rotulo: RESPONSAVEL_TECNICO[idioma], data: r.em }} idioma={idioma} detalhe={[r.registro, r.art && `ART ${numeroArt(r.art)}`].filter(Boolean).join(" · ") || null} />
+    </div>
+  );
+}
+const RESPONSAVEL_TECNICO: Record<IdiomaRelatorio, string> = { pt: "Responsável técnico", en: "Technical supervisor", es: "Responsable técnico" };
 
 /** Quem ainda não assinou: a linha, na mesma altura dos quadros, com o nome embaixo */
 function LinhaParaAssinar({ nome, children, atributos }: { nome: string; children?: React.ReactNode; atributos: Record<string, boolean> }) {

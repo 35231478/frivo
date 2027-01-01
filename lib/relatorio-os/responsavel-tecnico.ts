@@ -16,6 +16,8 @@
 import { numeroArt } from "@/lib/arts/rotulo";
 import { rtDoRelatorio, type PmocDaOs } from "@/lib/pmoc-rt-relatorio";
 import { textoConclusaoExecutor, textoFuncaoRegistro, type ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
+import { formatarInstante } from "@/lib/utils";
+import type { AssinaturaRt } from "@/lib/relatorio-os/revisao-rt";
 
 export type ContratoDaOs = { numero: string; artNumero?: string | null; responsavelTecnico?: { nome: string; crea?: string | null } | null };
 
@@ -48,8 +50,10 @@ const chave = (t: string | null | undefined) => (t ?? "").normalize("NFD").repla
  */
 export function responsavelTecnico(x: {
   contrato?: ContratoDaOs | null; pmoc?: PmocDaOs | null; executores: readonly ExecutorRelatorio[];
-  tecnico?: { nome: string } | null; concluidaEm?: Date | string | null;
+  tecnico?: { nome: string } | null; concluidaEm?: Date | string | null; revisao?: AssinaturaRt | null;
 }): ResponsavelTecnico | null {
+  const v = x.revisao;
+  if (v) return { nome: v.nome, detalhe: [v.registro, v.art && `ART ${numeroArt(v.art)}`].filter(Boolean).join(" · ") || null, conclusao: `Revisado em ${formatarInstante(v.em, "dd/MM/yyyy 'às' HH:mm")}`, assinatura: v.url };
   const rt = rtDoRelatorio(x);
   const executor = x.executores[0] ?? null;
   const momento = executor?.concluidoEm ?? x.concluidaEm ?? null;

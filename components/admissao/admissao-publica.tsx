@@ -298,7 +298,7 @@ export function AdmissaoPublicaCliente({ token, inicial }: { token: string; inic
                   <p className="text-sm text-ink-muted" data-depois-do-contrato>Depois do contrato: {dados.fila.slice(1).map((i) => `${i.titulo} (${i.obrigatorio ? "obrigatório" : "voluntário"})`).join(", ")}.</p>
                 )}
                 <AssinaturaPorPartes leitura={dados.leitura} aoDarVisto={darVisto} aoAssinar={assinarReforcada} erro={erro}
-                  rotuloAssinar="Assinar o contrato" rotuloFoto="Foto sua, segurando o documento" />
+                  rotuloAssinar="Assinar o contrato" rotuloFoto="Foto do colaborador segurando o documento" />
               </>
             ) : dados.contrato ? (
               <>
@@ -312,7 +312,7 @@ export function AdmissaoPublicaCliente({ token, inicial }: { token: string; inic
 
                 <CapturaFoto
                   valor={selfie} onValor={setSelfie} onErro={setErro}
-                  rotulo="Foto sua, segurando o documento" obrigatorio
+                  rotulo="Foto do colaborador segurando o documento" obrigatorio
                 />
 
                 <p className="flex items-start gap-1.5 text-xs text-ink-muted">

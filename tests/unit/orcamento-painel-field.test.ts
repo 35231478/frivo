@@ -29,6 +29,15 @@ describe("abas e rota", () => {
     expect(fecharPainelOrcamento("sobre-lista", false)).toBe("ir-para-lista");
   });
 
+  it("aprovado: o contrato e o plano de manutenção (o próximo passo) vêm antes dos dados do orçamento", () => {
+    const p = ler("app/(dashboard)/orcamentos/[id]/page.tsx");
+    const dados = p.indexOf("data-dados-orcamento>");
+    for (const passo of ["<ConverterContrato", "<GerarContrato", "data-contrato-do-orcamento", "<PlanosDaProposta"]) {
+      expect(p.indexOf(passo), passo).toBeGreaterThan(0);
+      expect(p.indexOf(passo), passo).toBeLessThan(dados);
+    }
+  });
+
   it("CO-01: salvar troca o formulário pelo orçamento no histórico (replace, não push)", () => {
     const f = ler("components/forms/orcamento-form.tsx");
     expect(f).toContain("abrirFichaCriada(registro, { substituir: true })");

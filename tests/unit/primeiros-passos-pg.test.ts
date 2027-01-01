@@ -82,6 +82,79 @@ describe.skipIf(!URL_PG)("Empresa nova (PostgreSQL real)", () => {
     }
   });
 
+  it("nasce com os tipos de equipamento de fábrica, cada um com o checklist da preventiva, editável e excluível", async () => {
+    const { TIPOS_DE_FABRICA, ITEM_FLUIDO } = await import("@/lib/checklist/padrao");
+    const { modelosDaAtividade, SEM_CHECKLIST } = await import("@/lib/checklist/modelos-server");
+    const { itensDoChecklist } = await import("@/lib/formularios/checklist-novo");
+    const { resolverTipoEquipamentoId } = await import("@/lib/tipo-equipamento");
+    const rota = await import("@/app/api/tipos-equipamento/[id]/checklist/route");
+    const tipos = await prisma.tipoEquipamentoCustom.findMany({ where: { empresaId }, include: { checklistItens: { orderBy: { ordem: "asc" } } } });
+    expect(tipos.map((t: any) => t.nome).sort()).toEqual(TIPOS_DE_FABRICA.map((t) => t.nome).sort());
+    for (const f of TIPOS_DE_FABRICA) {
+      const t = tipos.find((x: any) => x.chaveEnum === f.chave);
+      expect(t.checklistItens.map((i: any) => i.texto)).toEqual(f.itens.map((i) => (/gás refrigerante/.test(i.texto) ? ITEM_FLUIDO.texto : i.texto)));
+      expect(t.checklistItens.every((i: any) => i.modeloId === null && i.ativo && (i.tipoResposta !== "MEDICAO" || i.unidade))).toBe(true);
+    }
+    const split = tipos.find((t: any) => t.chaveEnum === "AR_CONDICIONADO_SPLIT");
+    expect(split.checklistItens.find((i: any) => i.texto === "Pressão de sucção")).toMatchObject({ unidade: "psi", grandeza: "SUCCAO" });
+    // O equipamento novo usa o tipo que já nasceu, sem criar outro
+    expect(await resolverTipoEquipamentoId(empresaId, "AR_CONDICIONADO_SPLIT")).toBe(split.id);
+
+    // Só a manutenção programada responde: a instalação e a corretiva seguem sem checklist
+    const doApp = async (nome: string) => {
+      const tipoOs = await prisma.tipoOs.findFirst({ where: { empresaId, nome } });
+      const m = await modelosDaAtividade({ id: "x", empresaId, tipoOsId: tipoOs.id, status: "AGENDADA" }, [split.id]);
+      return m.get(split.id) === SEM_CHECKLIST ? null : (await itensDoChecklist(empresaId, m)).length;
+    };
+    for (const nome of ["Manutenção Preventiva", "PMOC"]) expect(await doApp(nome), nome).toBe(split.checklistItens.length);
+    for (const nome of ["Instalação", "Manutenção Corretiva", "Visita Técnica", "Orçamento/Vistoria"]) expect(await doApp(nome), nome).toBeNull();
+
+    // A empresa edita e exclui: é dela
+    const p = { params: Promise.resolve({ id: split.id }) };
+    const gravar = (itens: any[]) => rota.PUT(new NextRequest(`http://localhost/api/tipos-equipamento/${split.id}/checklist`, { method: "PUT", body: JSON.stringify({ itens }) }), p);
+    const r = await gravar([{ id: split.checklistItens[0].id, texto: "Filtros lavados", tipoResposta: "OK_ATENCAO_NA", pedirFoto: false, pedirObservacao: false }]);
+    expect(r.status).toBe(200);
+    expect((await r.json()).itens.map((i: any) => i.texto)).toEqual(["Filtros lavados"]);
+    expect((await (await gravar([])).json()).itens).toEqual([]);
+    expect(await doApp("Manutenção Preventiva")).toBe(0);
+  });
+
+  it("o tipo que nasceu pronto sai com o checklist dele; com equipamento ou resposta gravada, não", async () => {
+    const { excluirCadastro } = await import("@/lib/cadastros/servidor");
+    const tipo = async (chaveEnum: any) => (await prisma.tipoEquipamentoCustom.findFirst({ where: { empresaId, chaveEnum }, include: { checklistItens: true } }))!;
+    const excluir = (id: string) => excluirCadastro("tipos-equipamento", id, empresaId);
+
+    const livre = await tipo("CHILLER");
+    expect(await excluir(livre.id)).toEqual({ ok: true });
+    expect(await prisma.checklistTipoItem.count({ where: { tipoEquipamentoId: livre.id } })).toBe(0);
+
+    // Equipamento que já foi do tipo e respondeu: a resposta é histórico e segura o tipo
+    const split = await tipo("AR_CONDICIONADO_SPLIT"), cassete = await tipo("CASSETE");
+    const u = await prisma.usuario.create({ data: { empresaId, nome: "Lia Prado", email: "lia@tipos.exemplo", senha: "x", role: "ADMIN" } });
+    const c = await prisma.cliente.create({ data: { empresaId, nome: "Mercado Fictício", unidades: { create: { empresaId, nome: "Loja" } } }, include: { unidades: true } });
+    const eq = await prisma.equipamento.create({ data: { empresaId, unidadeId: c.unidades[0].id, tipo: "AR_CONDICIONADO_SPLIT", tipoEquipamentoId: split.id, marca: "", modelo: "" } });
+    expect(await excluir(split.id)).toMatchObject({ ok: false, status: 409, erro: expect.stringContaining("Em uso: 1 equipamento ativo") });
+    const os = await prisma.ordemServico.create({ data: { empresaId, numero: "OS-9", clienteId: c.id, descricao: "Preventiva", criadoPorId: u.id, atividades: { create: { empresaId, titulo: "Preventiva" } } }, include: { atividades: true } });
+    await prisma.checklistResposta.create({ data: { empresaId, atividadeId: os.atividades[0].id, equipamentoId: eq.id, itemId: split.checklistItens[0].id, textoItem: split.checklistItens[0].texto, status: "OK" } });
+    // Iniciar a visita guarda o checklist de todos os tipos: a marca, com modelo próprio ou não, não segura o tipo que ninguém usa
+    const vrf = await tipo("VRF");
+    const modelo = await prisma.checklistModelo.create({ data: { empresaId, tipoEquipamentoId: vrf.id, nome: "Semestral" } });
+    await prisma.atividadeChecklistModelo.create({ data: { empresaId, atividadeId: os.atividades[0].id, tipoEquipamentoId: vrf.id, modeloId: modelo.id } });
+    expect(await excluir(vrf.id)).toEqual({ ok: true });
+    await prisma.equipamento.update({ where: { id: eq.id }, data: { tipoEquipamentoId: cassete.id } });
+    expect(await excluir(split.id)).toMatchObject({ ok: false, status: 409, erro: expect.stringContaining("resposta de checklist") });
+    expect(await prisma.checklistTipoItem.count({ where: { tipoEquipamentoId: split.id } })).toBe(split.checklistItens.length);
+  });
+
+  it("empresa que já existe não ganha tipo nem checklist (nem ao completar os tipos de OS)", async () => {
+    const { completarPadroesDaEmpresa } = await import("@/lib/empresa/criar-empresa");
+    const outra = await prisma.empresa.create({ data: { nome: "Antiga Teste", cnpj: "11444777000161", email: "a@antiga.exemplo" } });
+    await completarPadroesDaEmpresa(prisma, outra.id);
+    expect(await prisma.tipoEquipamentoCustom.count({ where: { empresaId: outra.id } })).toBe(0);
+    expect(await prisma.checklistTipoItem.count({ where: { empresaId: outra.id } })).toBe(0);
+    expect(await prisma.tipoOs.count({ where: { empresaId: outra.id, checklistGeral: false } })).toBe(0);
+  });
+
   it("a primeira conta corrente vira a padrão na empresa nova; na que já existia, a escolha fica", async () => {
     const criar = async (nome: string) => {
       const r = await rotaCadastro.POST(new NextRequest("http://localhost/api/cadastros/contas-bancarias", { method: "POST", body: JSON.stringify({ nome, tipo: "CORRENTE", codigoBanco: "077", agencia: "0001", conta: "12345-6", modalidade: "PJ", saldoInicial: 0, saldoInicialEm: "2026-12-01" }) }), { params: Promise.resolve({ entidade: "contas-bancarias" }) });
@@ -158,6 +231,9 @@ describe.skipIf(!URL_PG)("Empresa nova (PostgreSQL real)", () => {
     await corte(DEPOIS);
     expect(await criar("52998224725")).toBe(tipos);
     expect(await criar("11144477735", { competenciaIds: [] })).toBe(0); // desmarcou na ficha: vale a escolha
+    // Cadastrado dentro da OS (manda só o tipo dela): na empresa nova, nasce habilitado em todos
+    const um = (await prisma.tipoOs.findFirst({ where: { empresaId, ativo: true } })).id;
+    expect(await criar("12345678909", { competenciaIds: [um], cadastroCurto: true })).toBe(tipos);
     await corte(ANTES);
     expect(await criar("39053344705")).toBe(0);
   });

@@ -592,6 +592,15 @@ describe.skipIf(!URL_PG)("Frivo IA: Fechar a OS falando (PostgreSQL real)", () =
     expect((await contasDe("os-1")).filter((c: any) => c.status !== "PARCELADO").map((c: any) => [Number(c.valor), dia(c.dataVencimento), c.formaPagamento])).toEqual([[116.68, HOJE, "PIX"], [116.66, "2027-01-15", "PIX"], [116.66, "2027-02-15", "PIX"]]);
   });
 
+  it("dito na frase, colado ao número da OS: 2x, entrada e 30 dias grava hoje e o mês seguinte, e não 30 e 60 dias", async () => {
+    await os({ id: "os-1" });
+    const { token, f } = await falar("fecha a os 1, 2x no pix, entrada e 30 dias", { os: "1", passos: ["faturar"] });
+    expect([f.parcelas, f.vencimento, f.cobranca?.formaPagamento]).toEqual([2, HOJE, "PIX"]);
+    expect((await confirmar(token, escolhas(f))).status).toBe(200);
+    // 350,00 em 2x
+    expect((await contasDe("os-1")).filter((c: any) => c.status !== "PARCELADO").map((c: any) => [Number(c.valor), dia(c.dataVencimento)])).toEqual([[175, HOJE], [175, "2027-01-15"]]);
+  });
+
   it("dito na frase: o prazo em dias vale sobre a data do modelo; o que não foi dito fica no padrão", async () => {
     await os({ id: "os-1" });
     const { f } = await falar("fecha a os 1 e manda o boleto para 20 dias", { os: "1", passos: ["boleto"], vencimento: "2027-03-03" });
@@ -681,5 +690,52 @@ describe.skipIf(!URL_PG)("Frivo IA: Fechar a OS falando (PostgreSQL real)", () =
     const { parcelas: _p, cobranca: _c, ...antigo } = escolhas(f);
     expect((await confirmar(token, antigo)).status).toBe(200);
     expect((await contasDe("os-1")).map((c: any) => [c.categoriaId, c.formaPagamento])).toEqual([["k-serv", null]]);
+  });
+
+  /*
+   * O imposto retido, conferido à mão. A retenção é só do serviço; o material entra na fatura e não na base:
+   *  - ISS 5% e INSS 11% do serviço: 1.000,00 → 50,00 + 110,00 = 160,00; fatura 1.065,00, a pagar 905,00;
+   *  - regra automática (IR 1,5%, PIS 0,65%, COFINS 3%, CSLL 1%): 1.333,33 → 20,00 + 8,67 + 40,00 + 13,33 = 82,00; a pagar 1.259,33;
+   *  - só um dos dois serviços retém ISS e INSS: 999,99 → 50,00 + 110,00 = 160,00; fatura 1.208,09, a pagar 1.048,09.
+   */
+  const RETIDOS = [
+    { nome: "o serviço retém ISS e INSS", valor: 1000, material: { nome: "tubo", quantidade: 2, unidade: "m" }, fatura: 1065, retido: 160, aPagar: 905,
+      preparo: () => prisma.servico.update({ where: { id: "s-man" }, data: { issRetido: true, retInss: true, aliquotaINSS: 11 } }) },
+    { nome: "regra automática pelo regime do cliente", valor: 1333.33, material: { nome: "fita", quantidade: 1 }, fatura: 1341.33, retido: 82, aPagar: 1259.33,
+      preparo: async () => {
+        const { REGRA_PADRAO } = await import("@/lib/financeiro/regra-retencao");
+        await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { regraRetencao: { ...REGRA_PADRAO, ativa: true } } });
+      } },
+    { nome: "só um dos dois serviços retém", valor: 999.99, segundo: 200.1, material: { nome: "fita", quantidade: 1 }, fatura: 1208.09, retido: 160, aPagar: 1048.09,
+      preparo: async () => {
+        await prisma.servico.update({ where: { id: "s-man" }, data: { issRetido: true, retInss: true, aliquotaINSS: 11 } });
+        await prisma.servico.create({ data: { id: "s-visita", empresaId: "e1", nome: "Visita", codigoLc116: "14.01", codigoMunicipal: "140101", aliquotaISS: 5 } });
+      } },
+  ];
+  it.each(RETIDOS)("imposto retido na fatura: $nome", async (c) => {
+    await c.preparo();
+    await os({ id: "os-1", valor: c.valor });
+    if (c.segundo) await prisma.osItemOrcamento.create({ data: { ordemServicoId: "os-1", tipo: "SERVICO", servicoId: "s-visita", descricao: "Visita", quantidade: 1, valorUnitario: c.segundo, valorTotal: c.segundo, ordem: 1 } });
+    const { token, f } = await cartao({ os: "OS-1", materiais: [c.material], passos: ["faturar", "nota"], vencimento: "2027-01-10" });
+    expect((await confirmar(token, escolhas(f))).status).toBe(200);
+    const conferir = async () => {
+      const faturas = await faturaDa("os-1");
+      expect(faturas).toHaveLength(1);
+      expect([Number(faturas[0].valorLiquido), Number(faturas[0].valorRetencoes), faturas[0].contasReceber.map((x: any) => Number(x.valor))]).toEqual([c.fatura, c.retido, [c.aPagar]]);
+    };
+    await conferir();
+    // A nota leva o serviço cheio e o mesmo imposto retido (o ISS vai pela alíquota)
+    const servicos = pn.envios.flatMap((n: any) => n.servico);
+    const doIss = servicos.reduce((s: number, x: any) => s + (x.iss.retido ? Math.round(x.valor.servico * x.iss.aliquota) : 0), 0);
+    const federais = servicos.flatMap((x: any) => Object.values(x.retencao ?? {})).reduce((s: number, x: any) => s + Math.round(x.valor * 100), 0);
+    expect((doIss + federais) / 100).toBe(c.retido);
+    // Repetir o Confirmar não fatura de novo
+    expect((await confirmar(token, escolhas(f))).status).toBe(409);
+    await conferir();
+    if (c.segundo) return; // duas notas: o boleto espera as duas
+    await autorizarNota("os-1");
+    const boleto = await cartao({ os: "OS-1", passos: ["boleto"] });
+    expect((await confirmar(boleto.token, escolhas(boleto.f))).status).toBe(200);
+    expect(inter.emitidos.map((b: any) => b.valorNominal)).toEqual([c.aPagar]);
   });
 });

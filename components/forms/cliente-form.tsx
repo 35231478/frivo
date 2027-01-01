@@ -50,6 +50,7 @@ import { AnexosLocal, type AnexoLocal } from "@/components/forms/anexos-local";
 import { LogoUpload } from "@/components/forms/logo-upload";
 import { ContatosManager } from "@/components/forms/contatos-manager";
 import { ContatosLocal, novoContatoLocal, type ContatoLocal } from "@/components/forms/contatos-local";
+import { PADRAO_DA_EMPRESA } from "@/lib/relatorio-os/modelo-empresa";
 import { ComunicacaoPreferencias } from "@/components/forms/comunicacao-preferencias";
 import { PortalContatos } from "@/components/forms/portal-contatos";
 import { PortalOrcamentoLocal } from "@/components/forms/portal-orcamento-local";
@@ -109,6 +110,7 @@ interface ClienteFormProps {
     /** Frente F, item 5: o fornecedor ligado (etiqueta Fornecedor do cadastro único) */
     fornecedor?: ({ id: string; nome: string; perfilFornecedor?: boolean; categoriaPadraoId?: string | null; centroCustoPadraoId?: string | null } & PadraoDaFicha) | null;
     marcadores?: { marcador: Marcador }[] | null;
+    relatorioModelo?: { id: string; nome: string } | null;
   };
   /**
    * Tela única (22/12): o cadastro de quem existe só como fornecedor (sem cliente ligado) abre neste mesmo formulário.
@@ -160,7 +162,7 @@ const DICA_LOCAIS = "Onde o serviço acontece: cada local tem seus equipamentos,
 // Cada campo na sua seção: o ponto vermelho no título e o "abre a seção sozinha" (ERRO NO CAMPO)
 const CAMPOS_DA_SECAO: Record<string, string[]> = {
   geral: ["tipoPessoa", "cpfCnpj", "pais", "perfis", "nomeFantasia", "codigo", "email", "telefone", "celular", "contato", "statusFinanceiro", "ativo"],
-  adicionais: ["rg", "dataNascimento", "segmento"],
+  adicionais: ["rg", "dataNascimento", "segmento", "relatorioModeloId"],
   fiscais: ["razaoSocial", "inscricaoEstadual", "optanteSimples", "orgaoPublico", "indicadorInscricaoEstadual", "inscricaoMunicipal", "inscricaoSuframa"],
   endereco: ["cep", "endereco", "numero", "complemento", "bairro", "cidade", "estado"],
   cobranca: ["emailsFaturamento", "whatsappFaturamento", "comprasNome", "comprasEmail", "comprasTelefone"],
@@ -243,6 +245,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   // managers (abrem o formulário já preenchido ao clicar em "Novo"); o nonce dispara o efeito.
   const [sugestaoContato, setSugestaoContato] = useState<ContatoConsulta | null>(null);
   const [consultaNonce, setConsultaNonce] = useState(0);
+  // Os modelos de relatório da empresa; o do cliente já entra na lista, sem esperar a carga
+  const [modelosRelatorio, setModelosRelatorio] = useState<{ id: string; nome: string }[]>(initialData?.relatorioModelo ? [initialData.relatorioModelo] : []);
   const [config, setConfig] = useState<Partial<Configuracao>>({});
 
   // Abas
@@ -319,6 +323,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
 
   useEffect(() => {
     fetch("/api/configuracoes").then((r) => r.json()).then(setConfig).catch(() => {});
+    if (!consulta) fetch("/api/configuracoes/modelos-relatorio").then((r) => (r.ok ? r.json() : null)).then((j) => { if (Array.isArray(j?.modelos)) setModelosRelatorio(j.modelos); }).catch(() => {});
   }, []);
 
   const {
@@ -344,6 +349,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           email: initialData.email ?? "", telefone: initialData.telefone ?? "",
           celular: initialData.celular ?? "", contato: initialData.contato ?? "",
           segmento: (initialData.segmento ?? "") as any,
+          relatorioModeloId: initialData.relatorioModeloId ?? "",
           // CLI-01: o contato de compras carrega na edição (antes ia vazio e o salvar apagava o gravado)
           comprasNome: initialData.comprasNome ?? "", comprasEmail: initialData.comprasEmail ?? "",
           comprasTelefone: initialData.comprasTelefone ?? "",
@@ -893,6 +899,14 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               <FormField label="Segmento" name="segmento">
                 <Select {...register("segmento")} placeholder="Sem segmento" data-segmento-cliente>
                   {Object.entries(LABELS_SEGMENTO).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
+                </Select>
+              </FormField>
+            )}
+            {perfis.cliente && (
+              <FormField label="Modelo de relatório" name="relatorioModeloId" dica="O que aparece no relatório da OS deste cliente. Sem escolha, vale o modelo do tipo de OS; sem ele, o padrão da empresa.">
+                <Select value={watch("relatorioModeloId") ?? ""} onChange={(e) => setValue("relatorioModeloId", e.target.value, { shouldDirty: true })} data-modelo-relatorio-cliente>
+                  <option value="">{PADRAO_DA_EMPRESA}</option>
+                  {modelosRelatorio.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
                 </Select>
               </FormField>
             )}

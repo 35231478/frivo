@@ -130,5 +130,7 @@ describe("206 a 208: a Nova conta", () => {
     expect(pedidos[1].corpo.contaId).toBe("nova");
     expect(onSalvo).toHaveBeenCalled();
     expect(nav.push).toHaveBeenCalledWith("/financeiro/contas-financeiras/nova?aba=pendentes&mes=2026-12");
+    // O push vem antes do aviso a quem abriu: o refresh da lista, chamado antes, era descartado e prendia a navegação
+    expect(nav.push.mock.invocationCallOrder[0]).toBeLessThan(onSalvo.mock.invocationCallOrder[0]);
   });
 });

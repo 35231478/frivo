@@ -154,7 +154,7 @@ export function FormularioAbrirOs({ valor, onChange, montar, aoFicarPronto, trav
   useEffect(() => { if (!opcoes.carregando) aoFicarPronto(); }, [opcoes.carregando]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const podeAvisar = valor.podeAvisarCliente && !!quando;
-  const motivoSemAviso = !valor.podeAvisarCliente ? "O seu perfil não envia aviso ao cliente." : !quando ? "Informe a data e a hora para avisar o cliente." : null;
+  const motivoSemAviso = !valor.podeAvisarCliente ? "Este perfil não envia aviso ao cliente." : !quando ? "Informe a data e a hora para avisar o cliente." : null;
   const tiposAtivos = tipos.filter((t) => t.ativo !== false || t.id === valor.tipoOsId);
 
   return (

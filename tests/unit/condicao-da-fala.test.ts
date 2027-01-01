@@ -5,6 +5,8 @@ import { falaPede } from "@/lib/ia/falhas";
 /** A regra que lê o parcelamento, o vencimento e a forma de pagamento nas palavras da pessoa. Hoje: 15/12/2026 */
 const HOJE = "2026-12-15", D30 = "2027-01-14";
 const ler = (...falas: string[]) => condicaoDaFala(falas, HOJE, (x) => falaPede("preparar_fechamento_os", x));
+const UTEIS = "Prazo em dias úteis não é calculado. Confira o vencimento.";
+const PROPRIO = "Entrada com valor próprio não cabe no cartão, que divide em partes iguais. Divida na tela da conta.";
 /** Só o que foi lido, sem os avisos vazios */
 const lido = (fala: string) => { const { avisos, ...r } = ler(`fecha a os 201 ${fala}`); return avisos.length ? { ...r, avisos } : r; };
 
@@ -84,6 +86,46 @@ describe("a condição de pagamento dita na frase", () => {
     ["fatura em 4x a cada 15 dias", { avisos: ["O cartão divide por mês. Para outro intervalo, divida na tela da conta."] }],
     ["fatura em 60x", { avisos: ["O parcelamento vai até 48x."] }],
   ])("na dúvida, ou se não cabe, fica no padrão com aviso: %s", (fala, certo) => expect(lido(fala)).toEqual(certo));
+
+  /** A frase inteira: aqui o que vem colado ao número da OS importa */
+  it.each([
+    ["fecha a os 1, 3x no pix", { parcelas: 3, forma: "PIX" }],
+    ["fecha a os 201, 2x no boleto", { parcelas: 2, forma: "BOLETO" }],
+    ["fecha a 201, 3 vezes no cartão", { parcelas: 3, forma: "CARTAO" }],
+    ["fecha a os 201 3x no pix", { parcelas: 3, forma: "PIX" }],
+    ["fecha a os 1, 30/60 no boleto", { parcelas: 2, vencimento: D30, forma: "BOLETO" }],
+    ["fecha a os 1, 30/60/90", { parcelas: 3, vencimento: D30 }],
+    ["fecha a os 201, 30/60 trocado", {}],
+    ["fecha a os 201, filtro 20, 30/60", {}],
+    ["fecha a os 201, usei 1,5 m de tubo e fatura no pix", { forma: "PIX" }],
+    ["fecha a os 201, filtro 20, 20x5 e fatura", {}],
+  ])("depois do número da OS: %s", (fala, certo) => expect(ler(fala)).toEqual({ ...certo, avisos: [] }));
+
+  it.each([
+    ["fatura em 2x, entrada e 30 dias", { parcelas: 2, comecaHoje: true }],
+    ["fatura em duas parcelas, entrada e 30 dias no pix", { parcelas: 2, comecaHoje: true, forma: "PIX" }],
+    ["fatura em 3x, entrada hoje", { parcelas: 3, comecaHoje: true }],
+    ["fatura em 3x a partir de hoje", { parcelas: 3, comecaHoje: true }],
+    ["fatura em 3x começando hoje", { parcelas: 3, comecaHoje: true }],
+    ["fatura em 3x, uma agora", { parcelas: 3, comecaHoje: true }],
+    ["fatura em 2x: hoje e em 30 dias", { parcelas: 2, comecaHoje: true }],
+    ["fatura metade na entrega e metade em 30 dias", { parcelas: 2, comecaHoje: true }],
+    ["fatura 50% de entrada e 50% em 30 dias", { parcelas: 2, comecaHoje: true }],
+    ["fatura em 3x de R$ 200,00", { parcelas: 3 }],
+    ["fatura em 3x com entrada e o resto no boleto", { parcelas: 3, comecaHoje: true, forma: "BOLETO" }],
+    // O serviço que começou hoje e a entrada de ar do aparelho não são pagamento
+    ["comecei hoje, fatura em 3x", { parcelas: 3 }],
+    ["voltei hoje e em 30 dias volto, fatura em 2x", { parcelas: 2 }],
+    ["limpei a entrada de ar e fatura em 3x", { parcelas: 3 }],
+    ["limpei a entrada e a saída, fatura em 3x para 30 dias", { parcelas: 3, vencimento: D30 }],
+    ["fatura em 3x, a primeira para 30 dias, volto hoje", { parcelas: 3, vencimento: D30 }],
+  ])("quando vence a primeira: %s", (fala, certo) => expect(lido(fala)).toEqual(certo));
+
+  it.each([
+    ["boleto para 5 dias úteis", { forma: "BOLETO", avisos: [UTEIS] }],
+    ["fatura para 10 dias uteis", { avisos: [UTEIS] }],
+    ["fatura com entrada de 50% e o resto em 2x", { avisos: [PROPRIO] }],
+  ])("não vira outra conta em silêncio: %s", (fala, certo) => expect(lido(fala)).toEqual(certo));
 
   it("a negada não conta: sem boleto, no pix", () => expect(lido("fatura sem boleto, no pix")).toEqual({ forma: "PIX" }));
 

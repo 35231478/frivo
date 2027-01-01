@@ -64,7 +64,7 @@ describe("pré-validação", () => {
       expect(pendenciasMedicao({ ...m, status }, "Aguardando PC")).toEqual([{ area: "medicao", texto: "A fatura 1 precisa estar aprovada (e com o pedido de compra, se o cliente exige) antes da nota. Hoje está “Aguardando PC”.", link: "/financeiro/faturas/m1", rotuloLink: "Abrir a fatura" }]);
     }
     expect(textos(pendenciasMedicao({ ...m, status: "CANCELADA" }, "x"))).toEqual(["A fatura 1 está cancelada."]);
-    expect(textos(pendenciasMedicao({ ...m, nfManual: "555" }, "x"))).toEqual(["A fatura 1 já tem NF registrada à mão (nº 555): não emitimos outra."]);
+    expect(textos(pendenciasMedicao({ ...m, nfManual: "555" }, "x"))).toEqual(["A fatura 1 já tem NF registrada à mão (nº 555): outra não é emitida."]);
   });
 
   const tomador: TomadorEmissao = {

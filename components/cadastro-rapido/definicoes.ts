@@ -273,7 +273,8 @@ export const TECNICO = {
       nome: v.nome,
       cpf: formatarCpfCnpj(cpf),
       telefone: v.telefone,
-      competenciaIds: competenciaId ? [competenciaId] : [],
+      // Sem tipo, nada vai: "nenhuma habilidade" é escolha da ficha, não do cadastro curto (na empresa nova, vêm todas)
+      ...(competenciaId && { competenciaIds: [competenciaId] }), cadastroCurto: true,
     }, "Não foi possível cadastrar o colaborador. Tente de novo.");
   },
 };
@@ -326,21 +327,38 @@ export const EQUIPE = {
 };
 
 /* ───────── Responsável técnico (colaborador com CREA — o RT dos orçamentos) ───────── */
-const CAMPO_CREA: CampoRapido = { nome: "crea", label: "CREA", obrigatorio: true, colunas: 3, placeholder: "Ex: 5012345-D/SP", maxLength: 60 };
+const CAMPO_CREA: CampoRapido = { nome: "crea", label: "Registro (CREA/CFT/CRT)", obrigatorio: true, colunas: 3, placeholder: "Ex: CREA SP-5061234567", maxLength: 60 };
+/** Quem já é colaborador só ganha a função: a lista vem do cadastro, e o registro que a pessoa já tem vem junto */
+const CAMPO_QUEM_RT: CampoRapido = {
+  nome: "colaboradorId", label: "Quem", tipo: "select", placeholder: "Pessoa nova",
+  dica: "Quem já é colaborador só ganha a função de responsável técnico: continua com o app, a agenda e as habilidades.",
+  async buscarOpcoes() {
+    const l = await ler<{ id: string; nome: string; tipo: string; crea: string | null }[]>("/api/tecnicos", "Não foi possível carregar os colaboradores. Tente de novo.");
+    return (Array.isArray(l) ? l : []).filter((c) => c.tipo !== "RESPONSAVEL_TECNICO").map((c) => ({ value: c.id, label: c.nome, preenche: { crea: c.crea ?? "" } }));
+  },
+};
+const soPessoaNova = (c: CampoRapido): CampoRapido => ({ ...c, visivel: (v) => !v.colaboradorId });
 export interface OpcaoRt { id: string; nome: string; crea: string | null; ativo: boolean; formacao?: string | null; principal?: boolean }
 export const RESPONSAVEL_TECNICO = {
   entidade: { singular: "responsável técnico", plural: "responsáveis técnicos" },
   permissao: TECNICO.permissao,
   link: TECNICO.link,
-  campos: [TECNICO.campos[0], { ...TECNICO.campos[1], colunas: 3 }, CAMPO_CREA, { ...TECNICO.campos[2], colunas: 6 }] as CampoRapido[],
+  campos: [
+    CAMPO_QUEM_RT, soPessoaNova(TECNICO.campos[0]), soPessoaNova({ ...TECNICO.campos[1], colunas: 3 }), soPessoaNova({ ...TECNICO.campos[2], colunas: 3 }),
+    { ...CAMPO_CREA, colunas: 6 },
+  ] as CampoRapido[],
   camposEdicao: [TECNICO.campos[0], { ...TECNICO.campos[2], colunas: 3 }, CAMPO_CREA] as CampoRapido[],
   /** O rótulo do RT num seletor: nome, formação e registro com o conselho (lib/rt/registro) */
   rotulo: (t: Pick<OpcaoRt, "nome" | "crea" | "ativo" | "formacao">) => rotuloRt(t),
-  /** Cria o colaborador já como responsável técnico, com o CREA (POST /api/tecnicos). */
+  /** Quem já é colaborador ganha a função, só com o registro (PATCH); a pessoa nova é cadastrada já como RT (POST). */
   async criar(v: Record<string, string>): Promise<OpcaoRt> {
+    if (v.colaboradorId) {
+      const t = await alterar<OpcaoRt>(`/api/tecnicos/${v.colaboradorId}`, { rt: true, crea: (v.crea ?? "").trim() }, "Não foi possível salvar o responsável técnico. Tente de novo.");
+      return { id: t.id, nome: t.nome, crea: t.crea ?? null, formacao: t.formacao ?? null, ativo: true };
+    }
     const cpf = (v.cpf ?? "").replace(/\D/g, "");
     if (cpf.length !== 11) throw new Error("CPF deve ter 11 dígitos.");
-    if (!(v.crea ?? "").trim()) throw new Error("Informe o CREA.");
+    if (!(v.crea ?? "").trim()) throw new Error("Informe o registro.");
     const t = await postar("/api/tecnicos", {
       nome: v.nome, cpf: formatarCpfCnpj(cpf), telefone: v.telefone, tipo: "RESPONSAVEL_TECNICO", crea: v.crea.trim(),
     }, "Não foi possível cadastrar o responsável técnico. Tente de novo.");

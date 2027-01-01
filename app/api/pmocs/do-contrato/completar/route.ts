@@ -4,10 +4,11 @@ import { pode } from "@/lib/permissoes";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { completarRascunhos, ErroPublicar } from "@/lib/pmoc-publicar-server";
 
-const corpoSchema = z.object({ contratoId: z.string().min(1), artId: z.string().nullish(), responsavelTecnicoId: z.string().nullish() });
+const corpoSchema = z.object({ contratoId: z.string().min(1), artId: z.string().nullish(), responsavelTecnicoId: z.string().nullish(),
+  tecnicoPadraoId: z.string().nullish(), equipePadraoId: z.string().nullish() });
 
 /**
- * A ART e o RT informados uma vez para todos os planos em rascunho do contrato que ainda estão sem (e para o contrato,
+ * A ART, o RT e quem executa (opcional) informados uma vez para todos os planos em rascunho do contrato que ainda estão sem (e para o contrato,
  * quando a pessoa pode editá-lo). Pede PMOC › Editar; contrato de outra empresa: 404.
  */
 export async function POST(req: NextRequest) {

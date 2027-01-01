@@ -104,6 +104,12 @@ describe("Conta por foto no ⊕ do topo", () => {
 describe("toque de 44 px só no escritório", () => {
   const css = readFileSync("app/globals.css", "utf8");
   const bloco = css.slice(css.indexOf("Toque de 44 px nas telas do escritório"), css.indexOf("/* Configurações: a opção achada na busca"));
+  it("a área de toque do ordenar fica dentro do título da coluna: solta, cobria a conciliação inteira", () => {
+    const regras = css.split("\n").filter((l) => l.includes("[data-ordenar]::before"));
+    expect(regras).toHaveLength(1);
+    expect(regras[0]).toContain(" th [data-ordenar]::before");
+    expect(css).toContain("th:not(.sticky):has([data-ordenar]) { position: relative; }");
+  });
   it("as regras valem abaixo de lg e ficam presas à casca do escritório", () => {
     expect(bloco).toContain("@media (max-width: 1023.98px)");
     const seletores = bloco.split("\n").map((l) => l.trim()).filter((l) => /^[:[.]/.test(l));

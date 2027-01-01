@@ -104,9 +104,10 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Atividades do dia · Horários da equipe | `components/dashboard/horarios-equipe.tsx` | sim: “Nenhum colaborador de campo ativo.” | sem pesquisa | página | página |
 | Desempenho · Comissões do mês | `components/comissoes/relatorio-comissoes.tsx` | a mesma do período | sim | página | sim |
 | financeiro/relatorios/consulta · montado | `components/relatorios/montado-view.tsx` | a mesma do período | sim | página | página |
-| Frivo IA | `components/config/telas/frivo-ia.tsx` | sim: “Nenhuma pergunta neste mês.” | sem pesquisa | página | página |
 | Frivo IA · Formulários no Fechar a OS | `components/ia/formularios-fechar-os.tsx` | não se aplica: sem formulário, o trecho não aparece | sem pesquisa | página | não se aplica: o cartão avisa e leva à aba Formulários |
+| Frivo IA | `components/config/telas/frivo-ia.tsx` | sim: “Nenhuma pergunta neste mês.” | sem pesquisa | página | página |
 | Medição · Relatório mensal do contrato | `components/medicao/relatorio-mensal-contrato.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
+| Memória da empresa · memoria lista | `components/ia/memoria-lista.tsx` | sim: “Nenhuma regra aprendida.” | sim | página | página |
 | Meu perfil · Tela inicial | `components/inicio/preferencia-tela-inicial.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
 | Ordem de serviço · Relatório da OS | `components/os/os-relatorios.tsx` | sim: “Nenhuma atividade nesta OS.” | sem pesquisa | página | sim |
 | Painel · Operação do dia | `components/dashboard/operacao-dia.tsx` | sim: “Nenhuma atividade neste dia.” | sem pesquisa | página | página |
@@ -433,6 +434,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Várias telas · Histórico | `components/clientes/historico-cliente.tsx` | sim: “Nada registrado para este cliente.” | sim | página | sim |
 | Várias telas · Locais | `components/forms/unidades-manager.tsx` | sim: “Nenhum local cadastrado.” | sim | página | não se aplica: os locais vêm com a página; a leitura é do endereço da empresa |
 | Várias telas · Locais do cliente | `components/forms/unidades-local.tsx` | sim: “Nenhum outro local.” | sem pesquisa | página | página |
+| Várias telas · publicar e assinar | `components/pmoc/publicar-e-assinar.tsx` | não se aplica: só mostra os planos que não foram publicados | sem pesquisa | página | não se aplica: opções de um campo, com o cadastro rápido ao lado |
 | Várias telas · Retornos | `components/clientes/proxima-manutencao.tsx` | sim: “Nenhuma manutenção combinada.” | sem pesquisa | página | sim |
 
 ## Obras
@@ -542,6 +544,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Meu perfil · Avisos por e-mail | `components/perfil/notificacoes-email.tsx` | sim | sem pesquisa | página | sim |
 | Modelos de e-mail | `components/config/email-templates-client.tsx` | sim: “Nenhum modelo próprio.” | sem pesquisa | sim | sim |
 | Modelos de mensagem | `components/config/whatsapp-modelos.tsx` | sim: “Nenhum modelo cadastrado.” | sem pesquisa | página | sim |
+| modelos relatorio | `components/config/modelos-relatorio.tsx` | sim: “Nenhum modelo cadastrado. Vale o padrão da empresa.” | sem pesquisa | página | página |
 | Perfil de acesso | `components/cadastros/editores/editor-perfil.tsx` | não se aplica: os módulos aparecem sempre | sim | página | página |
 | Perfis de acesso · Adicionar perfil pronto | `components/cadastros/perfis-prontos.tsx` | não se aplica: sem perfil a adicionar, a janela diz isso | sem pesquisa | página | não se aplica: o erro aparece na janela, e abrir de novo lê outra vez |
 | Plano e faturamento · Histórico de pagamento | `components/assinatura/historico-pagamento.tsx` | sim: “Nenhum pagamento registrado.” | sem pesquisa | página | não se aplica: a cobrança vem com a página; a leitura é do link da nota, e a linha avisa |
@@ -573,7 +576,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Localizações · localizacoes lista | `components/localizacoes/localizacoes-lista.tsx` | sim: “Nenhuma localização cadastrada.” | sim | página | página |
 | notificações | `components/notificacoes/painel-notificacoes.tsx` | sim: “favoritas” | sem pesquisa | sim | sim |
 | Painel | `app/(dashboard)/dashboard/page.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
-| Produtos e Serviços · biblioteca | `components/climatizacao/biblioteca.tsx` | sim: “Nenhum serviço da biblioteca no cadastro.” | sim | página | sim |
+| Produtos e Serviços · biblioteca | `components/climatizacao/biblioteca.tsx` | sim: “cadastro” | sim | página | sim |
 | Topo do sistema · Alertas | `components/layout/header.tsx` | sim: “Nada pendente.” | sem pesquisa | página | sim |
 | Várias telas · Anexos | `components/forms/anexos-manager.tsx` | sim: “Nenhum anexo.” | sem pesquisa | página | página |
 | Várias telas · Gaveta Filtros | `components/listagem/gaveta-filtros.tsx` | sim: “Nenhum filtro salvo.” | sim | página | não se aplica: os favoritos ficam no aparelho; os filtros continuam |
