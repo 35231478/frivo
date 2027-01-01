@@ -196,7 +196,7 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     await tipo("RECORRENTE");
     await escolher($$<HTMLSelectElement>("select").find((x) => [...x.options].some((o) => o.value === "DATA"))!, "DATA");
     await digitar($("input[aria-label='Data de término']"), data);
-    await clicar($$("[data-aguardar-assinatura] button[role=switch]")[1]);
+    await clicar($("[data-mandar-proposta] button[role=switch]"));
     expect(document.body.textContent!.includes("O término em 30/06/2027 não fecha em meses inteiros")).toBe(meses === null);
     await salvar();
     expect(postOrcamento()).toMatchObject({ vigenciaMeses: meses, dataInicioContrato: inicio });
@@ -228,7 +228,7 @@ describe("Novo contrato = a Nova venda com Venda recorrente marcada", () => {
     await tipo("RECORRENTE");
     await digitar($("[aria-label='Desconto em reais']"), "50,00");
     expect($("[data-valor-do-contrato]")!.textContent).toContain("450,00");
-    await clicar($$("[data-aguardar-assinatura] button[role=switch]")[1]);
+    await clicar($("[data-mandar-proposta] button[role=switch]"));
     expect($("[data-usar-total-itens]")).toBeNull();
     await salvar();
     const o = postOrcamento();

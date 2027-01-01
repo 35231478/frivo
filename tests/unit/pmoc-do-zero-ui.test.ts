@@ -108,6 +108,10 @@ describe("PublicarEAssinar", () => {
     await tela([plano(["Responsável Técnico"])]);
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     expect(el("[data-rt-dos-planos]")!.textContent).toContain("Cadastrar");
+    // Soma do Pacote BK: quem já é colaborador vira responsável técnico ali mesmo (#2564 com #2557)
+    await clicar("[data-rt-dos-planos] button");
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(document.querySelector("[role=dialog]")?.textContent).toContain("Tomás");
     await tela([plano([])]);
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     await act(async () => { const s = el("[data-executor-dos-planos] select") as HTMLSelectElement; s.value = "t:t1"; s.dispatchEvent(new Event("change", { bubbles: true })); });

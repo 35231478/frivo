@@ -235,6 +235,21 @@ describe.skipIf(!URL_PG)("memória da empresa nos cartões (PostgreSQL real)", (
     expect(proposta(await rodar("preparar_os", { cliente: "marlene" }, "abre os da marlene")).formulario!.clienteId).toBe("c-mar");
   });
 
+  // Soma do Pacote BK: a memória no cartão (#2561) com o orçamento pela conversa (#2544)
+  it("o orçamento pela conversa usa o nome aprendido, diz qual foi e conta o uso ao confirmar", async () => {
+    await (await import("@/lib/ia/memoria-server")).gravarRegra({ empresaId: "e1", usuarioId: "u-e1" }, { tipo: "cliente", gatilho: "marlene", dito: "marlene", valor: "c-esc", situacao: "ATIVA" });
+    const pedir = () => rodar("preparar_orcamento", { cliente: "marlene", itens: [{ descricao: "manutenção corretiva", valor: 300 }] }, "orçamento de manutenção corretiva por 300 para a marlene").then(proposta);
+    const p = await pedir();
+    expect([p.orcar!.cliente.nome, p.orcar!.itens[0].preco, p.aprendidos]).toEqual(["Escola Horizonte", 300, ['"marlene" é Escola Horizonte']]);
+    const { montarEdicaoOrcar } = await import("@/lib/ia/orcar"), { propostaValida } = await import("@/lib/ia/proposta");
+    // A conversa guardada e reaberta mantém o formulário e a regra usada
+    expect(propostaValida(JSON.parse(JSON.stringify(p)))).toMatchObject({ orcar: { cliente: { nome: "Escola Horizonte" } }, aprendidos: p.aprendidos });
+    const r = await mandar("acoes", { token: p.token, orcar: montarEdicaoOrcar(p.orcar!) });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect(await prisma.orcamento.findFirstOrThrow({ where: { empresaId: "e1" }, orderBy: { criadoEm: "desc" }, select: { clienteId: true, status: true } })).toEqual({ clienteId: "c-esc", status: "RASCUNHO" });
+    expect((await regras()).map((x: any) => x.usos)).toEqual([1]);
+  });
+
   it("na rota do chat, o nome não achado e o uso da consulta ficam anotados; a pergunta sem isso não anota nada", async () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "chave-ficticia");
     const { executarFerramenta } = await import("@/lib/ia/ferramentas"), { POST } = await import("@/app/api/ia/chat/route");

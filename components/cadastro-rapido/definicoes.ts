@@ -333,7 +333,7 @@ const CAMPO_QUEM_RT: CampoRapido = {
   nome: "colaboradorId", label: "Quem", tipo: "select", placeholder: "Pessoa nova",
   dica: "Quem já é colaborador só ganha a função de responsável técnico: continua com o app, a agenda e as habilidades.",
   async buscarOpcoes() {
-    const l = await ler<{ id: string; nome: string; tipo: string; crea: string | null }[]>("/api/tecnicos", "Não foi possível carregar os colaboradores.");
+    const l = await ler<{ id: string; nome: string; tipo: string; crea: string | null }[]>("/api/tecnicos", "Não foi possível carregar os colaboradores. Tente de novo.");
     return (Array.isArray(l) ? l : []).filter((c) => c.tipo !== "RESPONSAVEL_TECNICO").map((c) => ({ value: c.id, label: c.nome, preenche: { crea: c.crea ?? "" } }));
   },
 };
