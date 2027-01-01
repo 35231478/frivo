@@ -14,7 +14,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { criptografar } from "@/lib/crypto";
 import { PRESETS, permissoesTotais, type Permissoes } from "@/lib/permissoes";
-import { montarEdicao, type EdicaoFechar, type FormularioFechar } from "@/lib/ia/fechar-os";
+import { liquidoDoBoleto, montarEdicao, valorDaFatura, type EdicaoFechar, type FormularioFechar } from "@/lib/ia/fechar-os";
 import { AGORA, novaOs, semearFecharOs, type NovaOs } from "./helpers/prova-ia/semente-fechar-os";
 import { modeloSimulado } from "./helpers/prova-ia/modelo-simulado";
 
@@ -131,7 +131,7 @@ describe.skipIf(!URL_PG)("Frivo IA: Fechar a OS falando (PostgreSQL real)", () =
     await prisma.notaFiscal.update({ where: { id: nota.id }, data: { status: "CONCLUIDO", numero: "101" } });
     await (await import("@/lib/nfse/emissao-server")).aplicarEfeitosAutorizacao(nota.id, null);
   }
-  const ESPERA = "A cobrança só libera com a nota autorizada. Peça o boleto depois dela.";
+  const SEM_NOTA = "A nota ainda não foi emitida.";
 
   const TUDO = { cliente: "santa clara", materiais: [{ nome: "tubo", quantidade: 2, unidade: "m" }], passos: ["faturar", "boleto", "nota", "relatorio"], vencimento: "2027-01-10", enviarBoleto: true };
 
@@ -143,9 +143,9 @@ describe.skipIf(!URL_PG)("Frivo IA: Fechar a OS falando (PostgreSQL real)", () =
     const r = await responderPergunta({ pergunta: "fecha a OS do santa clara, usei 2 m de tubo, manda o relatório e o boleto para o dia 10", ctx: await contexto(), cliente, historico: [] });
     expect(r.propostas).toHaveLength(1);
     const f = r.propostas![0].fechamento!;
-    // A fatura entra com o boleto, já com o vencimento dito. O boleto espera a nota, que aparece sem marca: ninguém a pediu
-    expect(situacoes(f)).toEqual(["materiais pronto x", "concluir pronto x", "faturar pronto x", "nota pronto", "boleto falta", "relatorio pronto x"]);
-    expect(passo(f, "boleto")!.falta).toEqual([ESPERA]);
+    // A fatura entra com o boleto, já com o vencimento dito. A nota aparece sem marca: ninguém a pediu, e o boleto avisa
+    expect(situacoes(f)).toEqual(["materiais pronto x", "concluir pronto x", "faturar pronto x", "nota pronto", "boleto pronto x", "relatorio pronto x"]);
+    expect(passo(f, "boleto")).toMatchObject({ falta: [], avisos: [SEM_NOTA], precisa: ["faturar"] });
     expect([f.vencimento, f.valorBase, f.parcelas]).toEqual(["2027-01-10", 350, 1]);
     expect(f.os).toEqual({ numero: "OS-1", cliente: "Santa Clara", id: "os-1", local: expect.any(String), tipo: expect.any(String), descricao: "Split sem gelar" });
     // Os padrões da conta: hoje, a categoria da medição e a conta padrão; o boleto foi dito
@@ -176,13 +176,13 @@ describe.skipIf(!URL_PG)("Frivo IA: Fechar a OS falando (PostgreSQL real)", () =
     expect([await saldo("p-tubo"), await saldo("p-gas"), Number((await faturaDa("os-1"))[0].valorTotal)]).toEqual([44, 10.3, 657.5]);
   });
 
-  it("Confirmar tudo: material, conclusão, fatura, nota e relatório, cada um uma vez; com a nota autorizada, o boleto", async () => {
+  it("Confirmar tudo: material, conclusão, fatura, nota e relatório, cada um uma vez; o boleto não espera a nota", async () => {
     await os({ id: "os-1" });
     const { token, f } = await cartao(TUDO);
     const r = await confirmar(token, escolhas(f, { materiais: [{ chave: "m1", quantidade: 2.5 }], contatoIds: ["k-jorge"] }));
     expect(r.status, JSON.stringify(r.json)).toBe(200);
     const feito = r.json.feito;
-    expect(feito.passos.map((p: any) => `${p.passo} ${p.situacao}`), JSON.stringify(feito)).toEqual(["materiais feito", "concluir feito", "faturar feito", "nota feito", "relatorio feito"]);
+    expect(feito.passos.map((p: any) => `${p.passo} ${p.situacao}`), JSON.stringify(feito)).toEqual(["materiais feito", "concluir feito", "faturar feito", "nota feito", "boleto feito", "relatorio feito"]);
     expect([feito.href, feito.desfazer]).toEqual(["/ordens/os-1", undefined]);
 
     const o = await lida("os-1");
@@ -191,35 +191,51 @@ describe.skipIf(!URL_PG)("Frivo IA: Fechar a OS falando (PostgreSQL real)", () =
     // 50 - 2,5
     expect(await saldo("p-tubo")).toBe(47.5);
     const [fat, ...outras] = await faturaDa("os-1");
-    expect([outras.length, Number(fat.valorTotal), fat.contasReceber.map((c: any) => [Number(c.valor), c.dataVencimento.toISOString().slice(0, 10), c.status, c.boletoId])]).toEqual([0, 431.25, [[431.25, "2027-01-10", "PREVISTO", null]]]);
-    expect(inter.emitidos).toEqual([]);
+    expect([outras.length, Number(fat.valorTotal), fat.contasReceber.map((c: any) => [Number(c.valor), c.dataVencimento.toISOString().slice(0, 10), c.status, c.boletoId])]).toEqual([0, 431.25, [[431.25, "2027-01-10", "A_RECEBER", "cs-1"]]]);
+    expect([fat.status, inter.emitidos.map((b) => b.valorNominal)]).toEqual(["PC_RECEBIDO", [431.25]]);
     const notas = await prisma.notaFiscal.findMany({ where: { empresaId: "e1" } });
     expect(notas.map((n: any) => [n.medicaoId, n.ambiente, n.status])).toEqual([[fat.id, "HOMOLOGACAO", "PROCESSANDO"]]);
     expect(pn.envios).toHaveLength(1);
-    // Um relatório: a Paula foi desmarcada
-    expect(correio.enviados.map((m) => [m.to].flat().join())).toEqual(["manutencao@santaclara.exemplo"]);
+    // O boleto e um relatório: a Paula foi desmarcada
+    expect(correio.enviados.map((m) => [m.to].flat().join())).toEqual(["financeiro@santaclara.exemplo", "manutencao@santaclara.exemplo"]);
     expect(o.historico.filter((h: any) => /Frivo IA/.test(JSON.stringify(h))).length).toBeGreaterThan(0);
 
     // Confirmar de novo não repete e diz o que já saiu
     const depois = await foto();
     const de2 = await confirmar(token, escolhas(f));
-    expect([de2.status, de2.json.href, de2.json.erro]).toEqual([409, "/ordens/os-1", "Esta proposta já foi confirmada. Feito: informar o material usado, concluir a OS, faturar, emitir NFS-e, enviar o relatório da OS."]);
+    expect([de2.status, de2.json.href, de2.json.erro]).toEqual([409, "/ordens/os-1", "Esta proposta já foi confirmada. Feito: informar o material usado, concluir a OS, faturar, emitir NFS-e, emitir boleto, enviar o relatório da OS."]);
     expect(await foto()).toBe(depois);
 
-    // O boleto pedido antes da nota diz o que espera; com ela autorizada, sai com o vencimento da fatura
-    const cedo = await cartao({ os: "OS-1", passos: ["boleto"], enviarBoleto: true }).catch(() => null);
-    expect(cedo && situacoes(cedo.f)).toEqual(["concluir feito", "faturar feito", "boleto falta"]);
-    expect(passo(cedo!.f, "boleto")!.falta).toEqual([ESPERA]);
+    // A nota autorizada depois segue a fatura, e o boleto fica como saiu
     await autorizarNota("os-1");
+    const [f2] = await faturaDa("os-1");
+    expect([f2.status, f2.contasReceber.map((c: any) => [c.status, c.boletoId, Number(c.valor)])]).toEqual(["NF_EMITIDA", [["A_RECEBER", "cs-1", 431.25]]]);
+    expect(await preparar({ os: "OS-1", passos: ["boleto"] })).toMatchObject({ erro: expect.stringContaining("Nada a fazer na OS-1") });
+  });
+
+  it("fatura já feita e sem nota: o boleto sai com o aviso, uma vez só; banco fora do ar devolve a conta a prevista", async () => {
+    await os({ id: "os-1" });
+    const a = await cartao({ os: "OS-1", passos: ["faturar"], vencimento: "2027-01-10" });
+    expect((await confirmar(a.token, escolhas(a.f))).status).toBe(200);
+    expect((await faturaDa("os-1"))[0].contasReceber[0].status).toBe("PREVISTO");
+    const fora = await cartao({ os: "OS-1", passos: ["boleto"] });
+    expect(passo(fora.f, "boleto")).toMatchObject({ situacao: "pronto", avisos: [SEM_NOTA] });
+    expect(passo(fora.f, "boleto")!.linhas.join(" ")).not.toContain(SEM_NOTA);
+    inter.falha = "Banco fora do ar";
+    expect(JSON.stringify((await confirmar(fora.token, escolhas(fora.f))).json)).toContain("Banco fora do ar");
+    const [parada] = (await faturaDa("os-1"))[0].contasReceber;
+    expect([parada.status, parada.boletoId]).toEqual(["PREVISTO", null]);
+    inter.falha = null;
     const b = await cartao({ os: "OS-1", passos: ["boleto"], enviarBoleto: true });
-    expect(situacoes(b.f)).toEqual(["concluir feito", "faturar feito", "boleto pronto x"]);
+    expect(situacoes(b.f)).toEqual(["concluir feito", "faturar feito", "nota pronto", "boleto pronto x"]);
     const rb = await Promise.all([1, 2, 3].map(() => confirmar(b.token, escolhas(b.f))));
     expect(rb.map((x) => x.status).sort(), JSON.stringify(rb)).toEqual([200, 409, 409]);
     const [conta] = (await faturaDa("os-1"))[0].contasReceber;
     expect([inter.emitidos.length, conta.boletoStatus, conta.boletoId, conta.boletoVencimento.toISOString().slice(0, 10)]).toEqual([1, "EMITIDO", "cs-1", "2027-01-10"]);
-    expect(correio.enviados.map((m) => [m.to].flat().join())).toEqual(["manutencao@santaclara.exemplo", "financeiro@santaclara.exemplo"]);
-    // Com tudo feito, não há cartão
-    expect(await preparar({ os: "OS-1", passos: ["boleto"] })).toMatchObject({ erro: expect.stringContaining("Nada a fazer na OS-1") });
+    expect(correio.enviados.map((m) => [m.to].flat().join())).toEqual(["financeiro@santaclara.exemplo"]);
+    expect([conta.status, (await faturaDa("os-1"))[0].status]).toEqual(["A_RECEBER", "PC_RECEBIDO"]);
+    // De novo: o boleto consta como feito, e só a nota fica a emitir
+    expect(situacoes((await cartao({ os: "OS-1", passos: ["boleto"] })).f)).toEqual(["concluir feito", "faturar feito", "nota pronto", "boleto feito"]);
   });
 
   it("cinco toques ao mesmo tempo no mesmo cartão, e dois cartões da mesma OS: grava uma vez", async () => {
@@ -233,7 +249,7 @@ describe.skipIf(!URL_PG)("Frivo IA: Fechar a OS falando (PostgreSQL real)", () =
     const outro = venceuA ? b : a;
     const tarde = await confirmar(outro.token, escolhas(outro.f));
     expect(tarde.status).toBe(409);
-    expect([(await faturaDa("os-1")).length, correio.enviados.length, pn.envios.length, await saldo("p-tubo")]).toEqual([1, 2, 1, 48]);
+    expect([(await faturaDa("os-1")).length, correio.enviados.length, pn.envios.length, await saldo("p-tubo"), inter.emitidos.length]).toEqual([1, 3, 1, 48, 1]);
     expect((await lida("os-1")).itensOrcamento).toHaveLength(2);
   });
 
@@ -259,7 +275,7 @@ describe.skipIf(!URL_PG)("Frivo IA: Fechar a OS falando (PostgreSQL real)", () =
     pn.falha = true;
     const r = await confirmar(token, escolhas(f));
     expect(r.status, JSON.stringify(r.json)).toBe(200);
-    expect(r.json.feito.passos.map((p: any) => `${p.passo} ${p.situacao}`)).toEqual(["materiais feito", "concluir feito", "faturar feito", "nota faltou", "relatorio feito"]);
+    expect(r.json.feito.passos.map((p: any) => `${p.passo} ${p.situacao}`)).toEqual(["materiais feito", "concluir feito", "faturar feito", "nota faltou", "boleto feito", "relatorio feito"]);
     expect(r.json.feito.texto).toMatch(/faltou|não saiu/i);
     // Repetir o mesmo cartão não emite de novo, nem com a recusa resolvida
     pn.falha = false;
@@ -269,13 +285,6 @@ describe.skipIf(!URL_PG)("Frivo IA: Fechar a OS falando (PostgreSQL real)", () =
     expect(situacoes(de2.f)).toEqual(["concluir feito", "faturar feito", "nota pronto x"]);
     const r2 = await confirmar(de2.token, escolhas(de2.f));
     expect([r2.status, pn.envios.length, (await faturaDa("os-1")).length], JSON.stringify(r2.json)).toEqual([200, 1, 1]);
-    // O banco fora do ar: o boleto não sai, nada fica emitido e o cartão diz por quê
-    await autorizarNota("os-1");
-    const b = await cartao({ os: "OS-1", passos: ["boleto"] });
-    inter.falha = "Banco fora do ar";
-    const r3 = await confirmar(b.token, escolhas(b.f));
-    expect(JSON.stringify(r3.json)).toContain("Banco fora do ar");
-    expect((await faturaDa("os-1"))[0].contasReceber[0].boletoStatus).not.toBe("EMITIDO");
   });
 
   it("o relatório que não saiu por e-mail aparece como falta, com a OS concluída", async () => {
@@ -527,7 +536,7 @@ describe.skipIf(!URL_PG)("Frivo IA: Fechar a OS falando (PostgreSQL real)", () =
     const tudo = await cartao(TUDO);
     expect((await confirmar(tudo.token, escolhas(tudo.f))).status).toBe(200);
     await os({ id: "os-4" });
-    expect(situacoes((await cartao({ os: "OS-4" })).f)).toEqual(["concluir pronto x", "faturar pronto", "nota pronto", "relatorio pronto"]);
+    expect(situacoes((await cartao({ os: "OS-4" })).f)).toEqual(["concluir pronto x", "faturar pronto", "nota pronto", "boleto pronto", "relatorio pronto"]);
   });
 
   it("duas visitas: conclui as duas; a que ainda não aconteceu impede", async () => {
@@ -564,9 +573,12 @@ describe.skipIf(!URL_PG)("Frivo IA: Fechar a OS falando (PostgreSQL real)", () =
     ]);
     expect(contas.filter((c: any) => c.status === "PARCELADO")).toHaveLength(1);
     expect([(await faturaDa("os-1")).length, pn.envios.length]).toEqual([1, 1]);
-    // O próximo cartão mostra as parcelas esperando a nota, sem a conta que foi dividida
+    // O próximo cartão traz as parcelas, sem a conta que foi dividida, e um aviso só; cada uma sai com o seu boleto
+    await prisma.contaReceber.updateMany({ where: { empresaId: "e1", formaPagamento: "PIX" }, data: { contaBancariaId: "b1" } });
     const depois = await cartao({ os: "OS-1", passos: ["boleto"] });
-    expect(passo(depois.f, "boleto")).toMatchObject({ situacao: "falta", falta: [ESPERA] });
+    expect(passo(depois.f, "boleto")).toMatchObject({ situacao: "pronto", avisos: [SEM_NOTA] });
+    expect((await confirmar(depois.token, escolhas(depois.f))).status).toBe(200);
+    expect(inter.emitidos.map((b) => b.valorNominal)).toEqual([116.68, 116.66, 116.66]);
   });
 
   /** Pelo chat: a condição sai das palavras da pessoa; o modelo só manda a OS e os passos */
@@ -732,10 +744,52 @@ describe.skipIf(!URL_PG)("Frivo IA: Fechar a OS falando (PostgreSQL real)", () =
     // Repetir o Confirmar não fatura de novo
     expect((await confirmar(token, escolhas(f))).status).toBe(409);
     await conferir();
-    if (c.segundo) return; // duas notas: o boleto espera as duas
-    await autorizarNota("os-1");
+    // Sem esperar a nota, o boleto sai pelo líquido, e o aviso diz o valor
     const boleto = await cartao({ os: "OS-1", passos: ["boleto"] });
+    expect(passo(boleto.f, "boleto")!.avisos!.map(limpa)).toEqual([`${SEM_NOTA} O boleto sai pelo líquido: R$ ${c.aPagar.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}.`]);
     expect((await confirmar(boleto.token, escolhas(boleto.f))).status).toBe(200);
     expect(inter.emitidos.map((b: any) => b.valorNominal)).toEqual([c.aPagar]);
+  });
+
+  it.each(RETIDOS)("fatura e boleto no mesmo cartão, com retenção: o boleto é o líquido do aviso. $nome", async (c) => {
+    await c.preparo();
+    await os({ id: "os-1", valor: c.valor });
+    if (c.segundo) await prisma.osItemOrcamento.create({ data: { ordemServicoId: "os-1", tipo: "SERVICO", servicoId: "s-visita", descricao: "Visita", quantidade: 1, valorUnitario: c.segundo, valorTotal: c.segundo, ordem: 1 } });
+    const { token, f } = await cartao({ os: "OS-1", materiais: [c.material], passos: ["boleto"], vencimento: "2027-01-10" });
+    expect([valorDaFatura(f), f.retido, liquidoDoBoleto(f)]).toEqual([c.fatura, c.retido, c.aPagar]);
+    // O dobro de material: a retenção é a mesma, e o líquido acompanha
+    const dobro = { ...f, materiais: f.materiais.map((m) => ({ ...m, quantidade: m.quantidade! * 2 })) };
+    const esperado = Math.round((c.aPagar + f.materiais.reduce((s, m) => s + m.quantidade! * m.valorUnitario!, 0)) * 100) / 100;
+    expect(liquidoDoBoleto(dobro)).toBe(esperado);
+    const r = await confirmar(token, escolhas(dobro));
+    expect(r.json.feito?.passos.map((p: any) => `${p.passo} ${p.situacao}`), JSON.stringify(r.json)).toEqual(["materiais feito", "concluir feito", "faturar feito", "boleto feito"]);
+    expect([inter.emitidos.map((b) => b.valorNominal), pn.envios.length]).toEqual([[esperado], 0]);
+  });
+
+  it("boleto pedido pela conta: o cartão avisa da nota, só aquela parcela sai, e a fatura de contrato continua esperando", async () => {
+    await os({ id: "os-1" });
+    const a = await cartao({ os: "OS-1", passos: ["faturar"], vencimento: "2027-01-10" });
+    expect((await confirmar(a.token, escolhas(a.f, { parcelas: 2 }))).status).toBe(200);
+    const contas = (await contasDe("os-1")).filter((c: any) => c.status !== "PARCELADO");
+    const pedir = async () => (await (await import("@/lib/ia/ferramentas")).executarFerramenta("preparar_boleto", { conta: contas[1].numero }, await contexto()) as any).dados;
+    const p = (await pedir()).proposta;
+    expect(p.avisos[0]).toBe(SEM_NOTA);
+    expect((await contasDe("os-1")).some((c: any) => c.status === "A_RECEBER")).toBe(false);
+    expect((await confirmar(p.token)).status).toBe(200);
+    expect((await contasDe("os-1")).filter((c: any) => c.status !== "PARCELADO").map((c: any) => [c.status, c.boletoId])).toEqual([["PREVISTO", null], ["A_RECEBER", "cs-1"]]);
+    await prisma.medicao.updateMany({ where: { empresaId: "e1" }, data: { avulsa: false } });
+    contas[1] = contas[0];
+    expect((await pedir()).erro).toContain("Cobrança ainda prevista");
+  });
+
+  it("o boleto fica desmarcado quando ninguém o pediu, e a retenção que mudou depois do cartão não deixa sair outro valor", async () => {
+    await os({ id: "os-1", valor: 1000 });
+    const { token, f } = await cartao({ os: "OS-1", passos: ["boleto"], vencimento: "2027-01-10" });
+    await prisma.servico.update({ where: { id: "s-man" }, data: { issRetido: true } });
+    const r = await confirmar(token, escolhas(f));
+    expect(limpa(r.json.feito.passos.find((p: any) => p.passo === "boleto").texto)).toBe("O valor mudou: R$ 950,00, e não R$ 1.000,00. Emita pela fatura.");
+    expect([inter.emitidos, (await faturaDa("os-1"))[0].contasReceber[0].status]).toEqual([[], "PREVISTO"]);
+    await os({ id: "os-2" });
+    expect(passo((await cartao({ os: "OS-2", passos: ["faturar"] })).f, "boleto")?.marcado ?? false).toBe(false);
   });
 });
