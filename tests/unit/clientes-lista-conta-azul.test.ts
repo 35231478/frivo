@@ -127,6 +127,15 @@ describe("o alto da lista", () => {
     await esperar();
   };
   const links = () => [...document.querySelectorAll("[data-exportar-cadastros]")].map((a) => a.getAttribute("href"));
+  it("?importar=1 abre a importação por planilha e sai do endereço", async () => {
+    window.history.replaceState(null, "", "/clientes?importar=1&perfil=todos");
+    await abrir();
+    await vi.waitFor(async () => { await esperar(); expect(document.querySelector("[data-importacao=clientes]")).toBeTruthy(); }, { timeout: 4000 });
+    expect(window.location.search).toBe("?perfil=todos");
+    act(() => root.unmount()); caixa.remove();
+    await abrir();
+    expect(document.querySelector("[data-importacao=clientes]")).toBeNull();
+  });
   it("Exportar abre XLSX, CSV e XML; na aba Fornecedores, a planilha é a dos fornecedores", async () => {
     await abrir();
     await clicar(botao("Exportar"));

@@ -15,6 +15,9 @@ export const HREF_EU_ATENDO = "/colaboradores/novo?eu=1";
 /** Serviços já com a biblioteca de climatização aberta */
 export const HREF_BIBLIOTECA = "/servicos?biblioteca=1";
 
+/** A lista de clientes já com a importação por planilha aberta */
+export const HREF_IMPORTAR_CLIENTES = "/clientes?importar=1";
+
 export const empresaNova = (criadoEm: Date | null | undefined) => !!criadoEm && criadoEm.getTime() >= PRIMEIROS_PASSOS_DESDE.getTime();
 
 export interface ContagemPrimeirosPassos {
@@ -32,6 +35,8 @@ export interface ContagemPrimeirosPassos {
   orcamento: { id: string } | null;
   /** Já tem serviço cadastrado; ausente = não oferece a biblioteca */
   temServicos?: boolean;
+  /** Já tem cliente cadastrado; ausente = não oferece a planilha */
+  temClientes?: boolean;
   /** O orçamento que espera a resposta do cliente */
   aguardandoAprovacao: { id: string } | null;
   /** A OS aberta mais antiga, sem visita marcada */
@@ -61,7 +66,7 @@ export interface Passo {
 }
 
 /** Os itens que a pessoa pode fazer (cada um exige a permissão da tela a que leva). */
-export function montarPrimeirosPassos(c: ContagemPrimeirosPassos, pode: { equipe: boolean; /** Convidar pede Configurações › Gerenciar */ acesso?: boolean; orcamentos: boolean; ordens: boolean; financeiro: boolean; /** Abrir a fatura pede Financeiro › Faturas */ faturas?: boolean }): Passo[] {
+export function montarPrimeirosPassos(c: ContagemPrimeirosPassos, pode: { equipe: boolean; /** Convidar pede Configurações › Gerenciar */ acesso?: boolean; orcamentos: boolean; ordens: boolean; financeiro: boolean; /** A planilha de clientes pede Clientes › Criar */ clientes?: boolean; /** Abrir a fatura pede Financeiro › Faturas */ faturas?: boolean }): Passo[] {
   const p: (Passo & { ver: boolean })[] = [
     { id: "empresa", ver: true, titulo: "Conferir os dados da empresa", feito: c.dadosEmpresa, href: hrefSecaoConfig("empresa"), botao: "Conferir",
       ...(!c.dadosEmpresa && c.faltaNaEmpresa?.length && { falta: `Falta: ${c.faltaNaEmpresa.join(", ")}` }),
@@ -75,10 +80,13 @@ export function montarPrimeirosPassos(c: ContagemPrimeirosPassos, pode: { equipe
     },
     c.aguardandoAprovacao && !c.temOs
       ? { id: "orcamento", ver: pode.orcamentos, titulo: "Registrar a aprovação do orçamento", feito: false, href: `/orcamentos/${c.aguardandoAprovacao.id}`, botao: "Abrir o orçamento" }
-      : { id: "orcamento", ver: pode.orcamentos, titulo: "Fazer o primeiro orçamento", feito: !!c.orcamento || c.temOs, href: "/orcamentos/novo", botao: "Novo orçamento",
+      : // Com OS e sem orçamento o passo sai da lista: marcado, diria que existe um orçamento que ninguém fez
+      { id: "orcamento", ver: pode.orcamentos && (!!c.orcamento || !c.temOs), titulo: "Fazer o primeiro orçamento", feito: !!c.orcamento, href: "/orcamentos/novo", botao: "Novo orçamento",
         // Sem nenhum serviço, o orçamento começa do zero: a biblioteca traz os de climatização prontos
         ...(c.temServicos === false && pode.acesso !== false && { outro: { href: HREF_BIBLIOTECA, rotulo: "Importar serviços" } }) },
-    { id: "agendar", ver: pode.ordens, titulo: "Agendar a primeira visita", feito: c.temVisita, href: c.osSemVisita ? `/ordens/${c.osSemVisita.id}` : "/ordens/nova", botao: c.osSemVisita ? "Agendar" : "Nova OS" },
+    { id: "agendar", ver: pode.ordens, titulo: "Agendar a primeira visita", feito: c.temVisita, href: c.osSemVisita ? `/ordens/${c.osSemVisita.id}` : "/ordens/nova", botao: c.osSemVisita ? "Agendar" : "Nova OS",
+      // Quem já tem os clientes numa planilha não digita um por um na primeira OS
+      ...(c.temClientes === false && pode.clientes && { outro: { href: HREF_IMPORTAR_CLIENTES, rotulo: "Importar clientes" } }) },
     { id: "concluir", ver: pode.ordens, titulo: "Concluir a primeira OS pelo app", feito: c.osConcluida, href: c.euAtendo ? "/tecnico" : "/ordens", botao: c.euAtendo ? "Abrir o app" : "Ver as OS" },
     { id: "receber", ver: pode.financeiro, titulo: "Registrar o primeiro recebimento", feito: c.recebeu,
       ...(c.faturaAReceber && pode.faturas !== false
