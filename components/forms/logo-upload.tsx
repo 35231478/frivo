@@ -10,9 +10,11 @@ interface LogoUploadProps {
   logoInicial?: string | null;
   /** Variante enxuta (ao lado dos dados básicos): preview menor e dica inline. */
   compacto?: boolean;
+  /** Na ficha do cliente: a orientação e os botões ao lado da imagem, e não embaixo */
+  aoLado?: boolean;
 }
 
-export function LogoUpload({ clienteId, logoInicial, compacto }: LogoUploadProps) {
+export function LogoUpload({ clienteId, logoInicial, compacto, aoLado }: LogoUploadProps) {
   const [logo, setLogo] = useState<string | null>(logoInicial ?? null);
   const [uploading, setUploading] = useState(false);
   const [erro, setErro] = useState("");
@@ -62,9 +64,9 @@ export function LogoUpload({ clienteId, logoInicial, compacto }: LogoUploadProps
   }
 
   return (
-    <div className="space-y-2">
+    <div className={aoLado ? "flex flex-wrap items-center gap-x-4 gap-y-2" : "space-y-2"}>
       {erro && (
-        <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-xs rounded-lg px-3 py-1.5">{erro}</div>
+        <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-xs rounded-lg px-3 py-1.5 basis-full">{erro}</div>
       )}
 
       <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={handleUpload} className="hidden" />
@@ -85,7 +87,7 @@ export function LogoUpload({ clienteId, logoInicial, compacto }: LogoUploadProps
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className={`flex flex-col items-center justify-center ${compacto ? "w-16 h-16" : "w-24 h-24"} border-2 border-dashed border-surface-border rounded-lg hover:border-frivo-400 hover:bg-frivo-50/50 transition-colors cursor-pointer`}
+          className={`flex flex-col items-center justify-center ${compacto ? "w-16 h-16" : aoLado ? "w-20 h-20" : "w-24 h-24"} border-2 border-dashed border-surface-border rounded-lg hover:border-frivo-400 hover:bg-frivo-50/50 transition-colors cursor-pointer`}
         >
           {uploading ? (
             <span className="text-xs text-ink-muted">Enviando…</span>

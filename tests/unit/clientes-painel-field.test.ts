@@ -75,6 +75,16 @@ describe("cliente por cima da lista (como no Field)", () => {
     expect(geral).toMatch(/<ContatosManager/);
     expect(geral.indexOf("<ProximaManutencao")).toBeGreaterThan(geral.indexOf("<ContatosManager"));
   });
+
+  it("Geral: a imagem e os marcadores na mesma linha; Próxima manutenção na coluna dos contatos", () => {
+    const dados = fonte("components/clientes/dados-cliente-field.tsx");
+    const linha = dados.slice(dados.indexOf("data-imagem-e-marcadores"), dados.indexOf("<CamposDaGeral cliente"));
+    expect(linha).toContain("<LogoUpload aoLado");
+    expect(linha).toContain("<MarcadoresOs");
+    const form = fonte("components/forms/cliente-form.tsx");
+    expect(form.indexOf("data-manutencao-cliente")).toBeGreaterThan(form.indexOf("data-contatos-cliente"));
+    expect(form.indexOf("data-manutencao-cliente")).toBeLessThan(form.indexOf("data-outros-dados-cliente"));
+  });
 });
 
 describe("aba Atendimento: a linha do tempo", () => {
