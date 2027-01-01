@@ -185,7 +185,7 @@ const CUSTO = (extra: Record<string, unknown> = {}) => ({
   total: 6719.9,
   material: { estoque: 292.5, notas: 940, despesas: 42, semCusto: 0, itens: [] },
   maoDeObra: { horas: 36, valor: 560, horasSemCusto: 8, horasCustoDeHoje: 0, pessoas: [{ tecnicoId: "rita", nome: "Rita Campos (fictícia)", horas: 28, custoHora: 20, valor: 560 }, { tecnicoId: "bruno", nome: "Bruno Lima (fictício)", horas: 8, custoHora: null, valor: 0 }] },
-  despesas: 85.4, contas: { total: 4800, itens: [{ id: "cp1", numero: "CP-2027-0001", descricao: "Içamento (fictício)", valor: 4800 }] },
+  despesas: 85.4, servicos: 0, contas: { total: 4800, itens: [{ id: "cp1", numero: "CP-2027-0001", descricao: "Içamento (fictício)", valor: 4800 }] },
   ...extra,
 });
 const RESULTADO = { receita: 480000, origemReceita: "VALOR_FECHADO", grupos: [], custo: 1200, lucro: 478800, margem: 99.8, temCusto: true };

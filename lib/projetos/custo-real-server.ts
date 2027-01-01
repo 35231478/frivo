@@ -146,8 +146,8 @@ export async function fontesDasObras(empresaId: string, ids: readonly string[], 
   }
   const custoDosItens = await custosNaObra(empresaId, notas.map((n) => ({ notaId: n.nota_id, numeroItem: n.numero_item, valor: n.valor })), db);
   for (const [k, n] of notas.entries()) empurrar(n.projeto_id, "notas", { id: n.id, produtoId: n.produto_id, descricao: n.descricao, valor: custoDosItens[k], passouPeloEstoque: n.passou, nota: n.nota });
-  for (const c of semNota) empurrar(c.projetoId, "notas", { id: c.id, produtoId: c.produtoId, descricao: c.descricao, valor: c.valor, passouPeloEstoque: false, nota: c.compra });
-  for (const c of daOs) if (!c.naObra) empurrar(obraDaOs.get(c.osId), "notas", { id: c.id, produtoId: c.produtoId, descricao: c.descricao, valor: c.valor, passouPeloEstoque: false, nota: c.compra });
+  for (const c of semNota) empurrar(c.projetoId, "notas", { servico: c.servico, id: c.id, produtoId: c.produtoId, descricao: c.descricao, valor: c.valor, passouPeloEstoque: false, nota: c.compra });
+  for (const c of daOs) if (!c.naObra) empurrar(obraDaOs.get(c.osId), "notas", { servico: c.servico, id: c.id, produtoId: c.produtoId, descricao: c.descricao, valor: c.valor, passouPeloEstoque: false, nota: c.compra });
   for (const { atividade, horas } of await horasComCusto(db, empresaId, atividades)) {
     for (const h of horas) empurrar(obraDaOs.get(atividade.ordemServicoId), "horas", h);
   }

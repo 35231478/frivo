@@ -18,7 +18,8 @@ async function api(rota: string, metodo: string, params: Record<string, string> 
   return { s: res.status, j: await res.json().catch(() => null) as any };
 }
 const L = (...a: unknown[]) => console.log("##", ...a.map((x) => typeof x === "string" ? x : JSON.stringify(x)));
-const hojeIso = new Date().toISOString().slice(0, 10);
+// Hoje em Brasília: depois das 21h o dia do UTC já é o seguinte, e o recebimento recusa data futura
+const hojeIso = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
 const PERIODO = { de: "2026-12-01", ate: "2027-12-31" };
 describe.skipIf(!URL_PG)("A compra direta para a OS entra no custo dela (PostgreSQL real)", () => {
   let prisma: any, N: typeof import("@/lib/compras/notas"), M: typeof import("@/lib/financeiro/margem-server"), dv: (s: string) => unknown;
@@ -90,9 +91,9 @@ describe.skipIf(!URL_PG)("A compra direta para a OS entra no custo dela (Postgre
   it("o serviço de terceiro comprado para a OS entra no custo dela, e o devolvido ou desfeito sai", async () => {
     const o = await os("usinagem");
     await servico(o.id, "Usinagem do flange", 2, 125);
-    expect(await daOs(o.id)).toEqual([["material", 250]]);
+    expect(await daOs(o.id)).toEqual([["terceiros", 250]]);
     await prisma.pedidoCompraRecebimentoItem.updateMany({ where: { recebimento: { pedido: { ordemServicoId: o.id } } }, data: { quantidadeDevolvida: 1 } });
-    expect(await daOs(o.id)).toEqual([["material", 125]]);
+    expect(await daOs(o.id)).toEqual([["terceiros", 125]]);
   });
 
   it("com a nota: conta o custo do item com frete, uma vez, e a nota sem pedido não entra", async () => {

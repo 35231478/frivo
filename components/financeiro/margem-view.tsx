@@ -39,7 +39,7 @@ const DICA_VISAO: Partial<Record<VisaoMargem, string>> = {
   tecnico: "Receita, material e despesa de cada OS divididos pelas horas de quem trabalhou nela. A mão de obra é o custo da própria pessoa. A mensalidade do contrato não entra.",
 };
 /** Uma ⓘ só por título: o que vale para toda visão e, depois, o que é da visão aberta */
-const DICA_VALORES = "Receita pela competência e material pelo custo de compra na data; mão de obra são as horas concluídas × o custo por hora de quem trabalhou. Despesa de campo entra quando aprovada, e terceiros, pelas contas a pagar da obra.";
+const DICA_VALORES = "Receita pela competência e material pelo custo de compra na data; mão de obra são as horas concluídas × o custo por hora de quem trabalhou. Despesa de campo entra quando aprovada, e terceiros são os serviços comprados e as contas a pagar da obra.";
 const dicaValores = (v: VisaoMargem) => [DICA_VALORES, DICA_VISAO[v]].filter(Boolean).join(" ");
 
 /** Uma célula de valor: o custo com o sinal (como a DRE), o lucro e a margem negativos em vermelho */

@@ -27,7 +27,7 @@ import type { CustoReal } from "@/lib/projetos/custo-real";
 async function comprometidoDasObras(empresaId: string, ids: readonly string[]): Promise<Map<string, Comprometido[]>> {
   const pedidos = await prisma.pedidoCompraInterno.findMany({
     where: { empresaId, projetoId: { in: [...ids] } },
-    select: { projetoId: true, status: true, itens: { select: { id: true, produtoId: true, quantidade: true, valorEstimado: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } } },
+    select: { projetoId: true, status: true, tipoCompra: true, itens: { select: { id: true, produtoId: true, quantidade: true, valorEstimado: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } } },
   });
   const abertos = pedidos.filter((p) => !pedidoEncerrado(p.status));
   await aplicarMedidas(prisma, abertos.flatMap((p) => p.itens));
@@ -37,7 +37,7 @@ async function comprometidoDasObras(empresaId: string, ids: readonly string[]): 
   for (const p of abertos) for (const i of p.itens) {
     const q = pendenteDoItem(i.quantidade, recebidoDoItem(i));
     const unit = i.valorEstimado !== null ? Number(i.valorEstimado) : i.produtoId ? custos.get(i.produtoId) ?? 0 : 0;
-    if (q > 0 && unit > 0) out.get(p.projetoId!)!.push({ produtoId: i.produtoId, valor: r2(q * unit) });
+    if (q > 0 && unit > 0) out.get(p.projetoId!)!.push({ produtoId: i.produtoId, valor: r2(q * unit), servico: p.tipoCompra === "SERVICO" });
   }
   return out;
 }

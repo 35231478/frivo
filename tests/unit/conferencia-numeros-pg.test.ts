@@ -334,9 +334,9 @@ describe.skipIf(!URL_PG)("conferência dos números (PostgreSQL real)", () => {
     // D-13 (#1324): a perda de 250 entra na DRE por centro, no centro da conta
     expect(await tot("dre-centro-custo", "mes=2026-12")).toEqual([62.79, -2008.74, -1945.95]);
     logar("e2");
-    expect(await tot("margem", "visao=os&periodo=ano")).toEqual([999.99, -363.64, -50, -85.4, -499.04, 500.95, 50.1]);
+    expect(await tot("margem", "visao=os&periodo=ano")).toEqual([999.99, -363.64, -50, -85.4, 0, -499.04, 500.95, 50.1]);
     expect(await tot("margem", "visao=obra&periodo=ano")).toEqual([999.99, -309.09, -50, -85.4, 0, -444.49, 555.5, 55.6]);
-    expect(await tot("margem", "visao=contrato&periodo=ano")).toEqual([2537.02, 0, 0, 0, 0, 2537.02, 100]);
+    expect(await tot("margem", "visao=contrato&periodo=ano")).toEqual([2537.02, 0, 0, 0, 0, 0, 2537.02, 100]);
     logar("e1");
   });
 

@@ -210,14 +210,14 @@ export function hrefMargem(p: ParamsMargem = {}, formato?: FormatoTabela): strin
 
 export interface ColunaMargem { chave: keyof ValoresMargem; titulo: string; tipo: "valor" | "percentual"; custo?: boolean }
 
-/** As colunas de valores; Terceiros só na obra e no cliente dela (a OS e o contrato não têm conta a pagar própria) */
-export function colunasMargem(visao: VisaoMargem): ColunaMargem[] {
+/** As colunas de valores. Terceiros em todas as visões: o serviço do parceiro comprado para a OS conta nela */
+export function colunasMargem(_visao: VisaoMargem): ColunaMargem[] {
   return [
     { chave: "receita", titulo: "Receita", tipo: "valor" },
     { chave: "material", titulo: "Material", tipo: "valor", custo: true },
     { chave: "maoDeObra", titulo: "Mão de obra", tipo: "valor", custo: true },
     { chave: "despesaCampo", titulo: "Despesa de campo", tipo: "valor", custo: true },
-    ...(visao === "obra" || visao === "cliente" ? [{ chave: "terceiros", titulo: "Terceiros", tipo: "valor", custo: true } as ColunaMargem] : []),
+    { chave: "terceiros", titulo: "Terceiros", tipo: "valor", custo: true },
     { chave: "custo", titulo: "Custo total", tipo: "valor", custo: true },
     { chave: "lucro", titulo: "Lucro bruto", tipo: "valor" },
     { chave: "margem", titulo: "Margem", tipo: "percentual" },

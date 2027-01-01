@@ -266,11 +266,11 @@ describe.skipIf(!URL_PG)("Margem por OS, obra e contrato (PostgreSQL real)", () 
 
     const csv = await GET(url("formato=csv&mes=2026-03"));
     const corpo = await csv.text();
-    expect(corpo).toContain("OS-0001;Shopping Exemplo;6000,00;-159,00;-160,00;-85,40;-404,40;5595,60;93,3");
-    expect(corpo).toContain("mar/2026;12500,00;-199,00;-240,00;-85,40;-524,40;11975,60;95,8");
+    expect(corpo).toContain("OS-0001;Shopping Exemplo;6000,00;-159,00;-160,00;-85,40;0,00;-404,40;5595,60;93,3");
+    expect(corpo).toContain("mar/2026;12500,00;-199,00;-240,00;-85,40;0,00;-524,40;11975,60;95,8");
 
     // Por técnico: com Custo de pessoal sai a visão; só com o Fluxo de caixa, a por OS, sem o custo de ninguém
-    expect(await (await GET(url("formato=csv&mes=2026-03&visao=tecnico"))).text()).toContain("Rita Campos (fictícia);10000,00;-199,00;-240,00;-85,40;-524,40;9475,60;94,8");
+    expect(await (await GET(url("formato=csv&mes=2026-03&visao=tecnico"))).text()).toContain("Rita Campos (fictícia);10000,00;-199,00;-240,00;-85,40;0,00;-524,40;9475,60;94,8");
     logar("e1", montarPermissoes({ financeiro: ["visualizar", "fluxoCaixa"] }), "USUARIO");
     const semCusto = await (await GET(url("formato=csv&mes=2026-03&visao=tecnico"))).text();
     expect([semCusto.includes("Rita"), semCusto.includes("OS-0001")]).toEqual([false, true]);

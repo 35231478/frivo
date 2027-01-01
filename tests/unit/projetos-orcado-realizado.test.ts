@@ -22,7 +22,7 @@ const REAL = {
     notasItens: [{ produtoId: null, valor: 300 }, { produtoId: "gas", valor: 640 }],
   },
   maoDeObra: { horas: 330, valor: 6600, horasSemCusto: 0, pessoas: null },
-  despesas: 85.4,
+  despesas: 85.4, servicos: 0,
   contas: { total: 4800, itens: [] },
 } as unknown as CustoReal;
 
@@ -62,6 +62,12 @@ describe("orcadoRealizado", () => {
     expect(r.acima).toEqual([{ chave: "c3", nome: "Mão de obra", orcado: 6000, realizado: 6600, excesso: 600 }, { chave: "c4", nome: "Terceiros", orcado: 4000, realizado: 4800, excesso: 800 }]);
   });
 
+  it("o serviço do parceiro (comprado ou a caminho) cai em Terceiros: o capítulo de material não estoura por ele", () => {
+    const SO = { ...REAL, material: { ...REAL.material, itens: [], notasItens: [], despesas: 0 }, servicos: 6000, contas: { total: 0, itens: [] } } as CustoReal;
+    const r = orcadoRealizado([], SO, [{ produtoId: null, valor: 500, servico: true }], { receita: null, receitaAteAgora: null });
+    const g = (x: string) => r.grupos.find((y) => y.grupo === x)!;
+    expect([g("TERCEIROS").realizado, g("TERCEIROS").comprometido, g("MATERIAL").realizado, g("MATERIAL").comprometido]).toEqual([6000, 500, 0, 0]);
+  });
   it("por grupo: a soma dos capítulos do grupo (o fora da planilha no grupo de origem)", () => {
     const r = orcadoRealizado(CAPS, REAL, [{ produtoId: "tubo", valor: 960 }, { produtoId: "split", valor: 10000 }], { receita: 30000, receitaAteAgora: 12000 });
     expect(r.grupos.map((g) => [g.grupo, g.orcado, g.realizado, g.comprometido, g.projetado, g.acima])).toEqual([
