@@ -210,6 +210,8 @@ function baseValida(v: unknown): BaseDoPreco | null {
   return b && id(b.id) && texto(b.codigo, 40) && /^\d{4}-\d{2}-\d{2}$/.test(String(b.data)) && preco !== null ? { id: id(b.id)!, codigo: texto(b.codigo, 40), data: String(b.data), cliente: texto(b.cliente, 200), preco } : null;
 }
 
+const faltasDoPreco = (v: unknown) => { const faltas = Array.isArray(v) ? v.slice(0, 50).flatMap((x) => texto(x, 200) || []) : []; return faltas.length ? { faltas } : {}; };
+
 /** O material sem o custo: o cartão só precisa do que entra na conta do cliente */
 export function materiaisDoCartao(v: unknown): MaterialOrcamento[] {
   return lista(v, 200).flatMap((m) => {
@@ -239,9 +241,9 @@ export function orcarValido(v: unknown): FormularioOrcar | null {
     const nome = texto(i.nome, 200), chave = id(i.chave);
     if (!nome || !chave) return [];
     return [{
-      chave, nome, dito: texto(i.dito, 200) || nome, tipo: tipoDe(i.tipo), catalogoId: id(i.catalogoId), quantidade: numero(i.quantidade), preco: numero(i.preco), origem: origemDe(i.origem), tabela: numero(i.tabela), base: baseValida(i.base), cadastro: numero(i.cadastro),
+      chave, nome, dito: texto(i.dito, 200) || nome, tipo: tipoDe(i.tipo), catalogoId: id(i.catalogoId), quantidade: numero(i.quantidade), preco: numero(i.preco), origem: origemDe(i.origem), tabela: numero(i.tabela), base: baseValida(i.base), cadastro: numero(i.cadastro), ...faltasDoPreco(i.faltas),
       nota: texto(i.nota, 200), metros: metrosDoCartao(i.metros), materiais: materiaisDoCartao(i.materiais),
-      opcoes: lista(i.opcoes, MAX_OPCOES_ITEM).flatMap((o) => (id(o.id) && texto(o.nome, 200) ? [{ id: id(o.id)!, tipo: tipoDe(o.tipo), nome: texto(o.nome, 200), preco: numero(o.preco), origem: origemDe(o.origem), tabela: numero(o.tabela), base: baseValida(o.base), cadastro: numero(o.cadastro) }] : [])),
+      opcoes: lista(i.opcoes, MAX_OPCOES_ITEM).flatMap((o) => (id(o.id) && texto(o.nome, 200) ? [{ id: id(o.id)!, tipo: tipoDe(o.tipo), nome: texto(o.nome, 200), preco: numero(o.preco), origem: origemDe(o.origem), tabela: numero(o.tabela), base: baseValida(o.base), cadastro: numero(o.cadastro), ...faltasDoPreco(o.faltas) }] : [])),
     }];
   });
   if (!itens.length) return null;
