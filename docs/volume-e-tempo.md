@@ -451,3 +451,47 @@ Nenhuma leitura cortada entra em soma: com o banco registrando cada consulta das
 | Nomes ordenados criando o comparador a cada comparação | comparador criado uma vez |
 | PDF longo desenhado duas vezes | só o PDF curto é refeito para ajustar a última folha |
 | Rotinas mandavam uma mensagem por vez | duas ao mesmo tempo, em partes que continuam de onde pararam |
+
+## Dois anos de operação
+
+Sétima rodada, 01/01/2027: 10 mil OS, 30 mil atividades, 3 mil equipamentos, 800 clientes, 40 colaboradores, checklists e fotos (`tests/volume/empresa-operacao.ts`, gravada por `npm run volume:operacao`, só em banco local). A base tem uma OS com 20 visitas de 60 equipamentos e um plano PMOC grande.
+
+Tempo do servidor com a versão compilada, banco a 2 ms por consulta e 10 conexões. Mediana de 12 medidas, com as duas versões alternadas na mesma hora.
+
+| Onde | Antes (ms) | Depois (ms) | Consultas antes | Consultas depois |
+|---|---:|---:|---:|---:|
+| Agenda, mês | 512 | 502 | 34 | 34 |
+| Agenda, semana | 265 | 250 | 34 | 34 |
+| Dia, na Linha do tempo | 237 | 245 | 29 | 29 |
+| Dia, em Atividades do dia | 236 | 239 | 34 | 34 |
+| Início, com a Equipe hoje | 270 | 269 | 79 | 79 |
+| Atividades do dia, por equipe | 337 | 299 | 47 | 47 |
+| Lista de OS | 310 | 278 | 60 | 60 |
+| Lista de OS, com busca | 415 | 395 | 97 | 97 |
+| Tela da OS | 501 | 476 | 196 | 196 |
+| Tela da OS: Visitas | 221 | 117 | 18 | 19 |
+| OS de 20 visitas: Visitas | 301 | 154 | 18 | 19 |
+| OS de 20 visitas: Formulários | 857 | 589 | 845 | 46 |
+| Pendências | 403 | 397 | 181 | 181 |
+| Ficha do cliente | 298 | 280 | 56 | 56 |
+| Ficha do cliente com mais OS | 335 | 313 | 59 | 59 |
+| Ficha do equipamento | 348 | 325 | 91 | 91 |
+| Plano PMOC grande | 174 | 164 | 27 | 27 |
+| Plano PMOC grande: cronograma | 454 | 464 | 30 | 30 |
+| App: agenda de 14 dias | 185 | 173 | 25 | 27 |
+| App: uma visita | 547 | 348 | 215 | 206 |
+| App: visita com 60 equipamentos | 625 | 420 | 203 | 194 |
+| App: as 8 visitas da agenda, baixadas 2 por vez | 2.306 | 1.636 | 1.734 | 1.662 |
+
+As telas sem mudança variam até 12% entre uma medida e outra. Nenhuma tela passa de 1 segundo. As 8 visitas do app baixam em segundo plano, para abrir sem sinal.
+
+### O que deixava lento
+
+| Causa | Correção |
+|---|---|
+| Formulários e conclusão da OS liam a execução visita por visita | as visitas da OS são lidas juntas, com as consultas de uma só |
+| A visita do app fazia 43 leituras uma atrás da outra | cada leitura sai assim que tem o que precisa; a fila cai para 25 |
+| As Visitas da OS e o cartão do app somavam tabelas inteiras, de todas as empresas | a pergunta é pela visita, com o índice |
+| O relatório da OS era procurado sem índice | `prisma/sql/2027-07-29_indices_os_e_app.sql`: com 63 mil relatórios, de 6 ms para menos de 0,1 ms por busca |
+
+A tabela foi medida **sem** os índices novos.
