@@ -15,6 +15,15 @@ export const TEXTO_LEMBRETE = {
   nao_respondido: "Sem resposta", vencendo: "Perto da validade", vencido: "Validade encerrada", aprovado_sem_os: "Aprovado, falta agendar",
 } as const;
 
+/**
+ * A validade renovada recomeça a contagem de lembretes: os que já saíram eram do prazo anterior. Vale para a data mais
+ * adiante (ou sem data, que não vence mais); encurtar ou repetir a validade não muda nada.
+ */
+export function lembretesDaValidadeNova(antes: Date | null, depois: Date | null): { totalLembretes: 0; lembreteEnviadoEm: null } | null {
+  const renovou = antes !== null && (depois === null || depois.getTime() > antes.getTime());
+  return renovou ? { totalLembretes: 0, lembreteEnviadoEm: null } : null;
+}
+
 /** Dias do calendário de Brasília desde o instante */
 export const diasDesde = (d: Date, agora: Date) => Math.round((Date.parse(chaveDiaBR(agora)) - Date.parse(chaveDiaBR(d))) / 86_400_000);
 
