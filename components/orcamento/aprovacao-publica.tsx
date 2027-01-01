@@ -6,7 +6,7 @@ import { useAssinaturaPreservada } from "@/lib/assinatura-quadro";
 import { useAtualizarPagina } from "@/components/public/atualizar-pagina";
 import { Button } from "@/components/ui/button";
 import { AlertCircle, CheckCircle2, Eraser, Loader2, PenLine } from "lucide-react";
-import { MSG_SEM_CONEXAO, foiRespondido } from "@/lib/publico/ja-respondido";
+import { MSG_SEM_CONEXAO, foiRespondido, temVersaoNova } from "@/lib/publico/ja-respondido";
 import { neutro } from "@/lib/ui/tokens";
 
 const TEXTO_TRES_CAMINHOS = "Para aprovar, assine abaixo. Para recusar, informe o motivo. Para mudar algo, peça ajuste.";
@@ -27,10 +27,10 @@ function mascararCpf(v: string): string {
  * o terceiro caminho: pedir uma mudança com um comentário, sem recusar (PedidoAjustePublico).
  * `noAparelho` (24/12): dentro da janela "Assinar agora" do orçamento, já aberto e sem o cartão em volta.
  */
-export function AprovacaoPublica({ token, onRecusar, onPedirAjuste, noAparelho }: {
-  token: string; onRecusar?: () => void; onPedirAjuste?: () => void; noAparelho?: { nome: string; aoAprovar: () => void };
+export function AprovacaoPublica({ token, versao, onRecusar, onPedirAjuste, noAparelho }: {
+  token: string; /** O que o cliente leu (lib/publico/ja-respondido) */ versao?: string; onRecusar?: () => void; onPedirAjuste?: () => void; noAparelho?: { nome: string; aoAprovar: () => void };
 }) {
-  const { atualizando, mostrarResultado } = useAtualizarPagina();
+  const { atualizando, atualizar, mostrarResultado } = useAtualizarPagina();
   // Na internet lenta o documento aparece uns 5 s antes de a página responder: até lá os botões ficam desligados, com o
   // sinal de carregando (o toque se perdia calado)
   const pronta = useSyncExternalStore(semAviso, () => true, () => false);
@@ -61,11 +61,12 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste, noAparelho }
       const res = await fetch(`/api/publico/orcamentos/${token}/aprovar`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome: nome.trim(), cpf, assinaturaUrl: dataUrl }),
+        body: JSON.stringify({ nome: nome.trim(), cpf, assinaturaUrl: dataUrl, versao }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         if (foiRespondido(err)) { if (noAparelho) return noAparelho.aoAprovar(); mostrarResultado(); } // a resposta de antes se perdeu: a página mostra o que vale
+        else if (temVersaoNova(err)) { limparAssinatura(); atualizar(); } // o documento passa a ser a versão nova, e a assinatura era da antiga
         setErro(err.erro ?? "Não foi possível registrar a aprovação. Tente de novo.");
         return;
       }
@@ -201,7 +202,7 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste, noAparelho }
         variant="success"
         onClick={confirmar}
         loading={enviando || atualizando}
-        className="w-full justify-center text-base py-3"
+        className="w-full justify-center text-base py-3" data-confirmar-aprovacao
       >
         <CheckCircle2 className="w-5 h-5" /> Confirmar aprovação
       </Button>
