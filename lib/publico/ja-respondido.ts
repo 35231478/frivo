@@ -18,5 +18,21 @@ export function fraseDoOrcamentoRespondido(status: string): string | null {
 export interface CorpoJaRespondido { erro: string; jaRespondido: true }
 export const corpoJaRespondido = (erro: string): CorpoJaRespondido => ({ erro, jaRespondido: true });
 
+/**
+ * A VERSÃO QUE O CLIENTE LEU: a página fica aberta no celular enquanto a empresa reabre, muda o valor e envia de novo. Sem
+ * conferir, a assinatura dada na página antiga aprovava o valor novo, que o cliente não viu. Cada envio depois de reabrir
+ * tem data própria, e o reenvio sem mudança guarda a primeira: a data do envio, com o total, diz a versão.
+ */
+export const versaoDoOrcamento = (o: { enviadoEm: Date | null; totalGeral: unknown }): string => `${o.enviadoEm?.getTime() ?? 0}-${Number(o.totalGeral).toFixed(2)}`;
+export const MSG_VERSAO_NOVA = "A empresa enviou uma versão nova deste orçamento. Confira o valor e os itens antes de responder.";
+/** A resposta veio de uma página aberta antes da versão que vale? Sem a versão no corpo (página de antes da mudança), vale o que já valia */
+export const respondeVersaoAntiga = (corpo: unknown, o: { enviadoEm: Date | null; totalGeral: unknown }): boolean => {
+  const lida = corpo && typeof corpo === "object" ? (corpo as { versao?: unknown }).versao : null;
+  return typeof lida === "string" && lida !== versaoDoOrcamento(o);
+};
+export const corpoVersaoNova = () => ({ erro: MSG_VERSAO_NOVA, versaoNova: true as const });
+/** A tela: a rota disse que existe uma versão mais nova? */
+export const temVersaoNova = (corpo: unknown): boolean => !!corpo && typeof corpo === "object" && (corpo as { versaoNova?: unknown }).versaoNova === true;
+
 /** A tela: a rota disse que já estava respondido? */
 export const foiRespondido = (corpo: unknown): boolean => !!corpo && typeof corpo === "object" && (corpo as { jaRespondido?: unknown }).jaRespondido === true;
