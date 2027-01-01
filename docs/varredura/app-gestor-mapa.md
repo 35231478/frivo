@@ -542,6 +542,7 @@ Medição em 390 e 360: `docs/app-gestor/um-dia-do-dono-celular.md`.
 | Problema | Tela | O que mudou | Resultado |
 |---|---|---|---|
 | Visita parada sem aviso | Início › Equipe hoje, topo da OS | "Não iniciada há 35 min", em vermelho | corrigido |
+| Próxima visita atrasada sem aviso enquanto o técnico está em outra | Início › Equipe hoje | segunda linha com a OS, o cliente e o atraso | corrigido |
 | Lápis abria a OS, e não a edição | Atividades | abre direto em Editar atividade, com 44 px | corrigido |
 | Número da OS quebrado no hífen | Início, topo da OS em 360 | uma linha só | corrigido |
 | Chamado urgente igual aos outros | Sino, Início, Solicitações | no topo, com "1 urgente" e a descrição à vista | corrigido, em PR próprio |
