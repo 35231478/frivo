@@ -65,6 +65,8 @@ export interface DadosPendencias {
   /** A34: as ocorrências abertas que estão com a pessoa (e a mais recente) */
   ocorrenciasComigo?: number; ocorrenciaComigoId?: string | null; ocorrenciaComigoAba?: string | null;
   orcamentosVencendo: number; orcamentoVencendoId: string | null;
+  /** Desconto acima do limite esperando a decisão desta pessoa, e o pedido mais recente */
+  descontosAAprovar?: number; descontoAAprovarId?: string | null;
   /** R5: orçamento a fazer (OS concluída que pede orçamento), no prazo e vencido; a OS mais urgente de cada */
   orcamentosAFazer?: number; orcamentoAFazerOsId?: string | null;
   orcamentosAFazerVencidos?: number; orcamentoAFazerVencidoOsId?: string | null;
@@ -391,6 +393,12 @@ export const PENDENCIAS = {
   laudosVencendo: {
     area: "operacao", rotulo: "Laudo da qualidade do ar vencendo", tom: "atencao", icone: "pmoc", escopo: "pmoc",
     valor: (d) => d.laudosVencendo ?? 0, href: (d) => hrefDoLaudo(d.laudoVencendo), detalhe: (d) => localDoLaudo(d.laudosVencendo ?? 0, d.laudoVencendo),
+  },
+  descontosAAprovar: {
+    // Até a decisão, o orçamento não vai ao cliente: o vendedor está parado esperando
+    area: "comercial", rotulo: "Descontos a aprovar", tom: "atencao", icone: "orcamento", escopo: "descontosAAprovar",
+    valor: (d) => d.descontosAAprovar ?? 0,
+    href: (d) => umOuLista(d.descontosAAprovar ?? 0, d.descontoAAprovarId ?? null, (id) => `/orcamentos/${id}`, "/orcamentos?desconto=AGUARDANDO&periodo=todos"),
   },
   orcamentosVencendo: {
     area: "comercial", rotulo: "Orçamentos vencendo", tom: "atencao", icone: "orcamento", escopo: "orcamentosVencendo",
