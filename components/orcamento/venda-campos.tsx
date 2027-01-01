@@ -20,6 +20,7 @@ import {
   LIMITES_CAMPOS, contador,
 } from "@/lib/orcamentos/venda";
 import { entradaDoPlano, motivoDaEntrada, planoComEntrada, planoComOutraEntrada, textoDaEntrada, valorDaEntrada, vencimentoDoSaldo, type EntradaDoPlano } from "@/lib/orcamentos/entrada";
+import { formaPedeEntrada } from "@/lib/orcamentos/forma-pagamento";
 import { EntradaDesconto } from "@/components/orcamento/entrada-desconto";
 import { naturezaDoPerfil, type PerfilNfe } from "@/lib/nfe/natureza-sugerida";
 import { chaveHojeBR } from "@/lib/fuso";
@@ -373,7 +374,7 @@ export function VendaPagamento({ venda: v, recorrente = false, campoForma, comCo
             </FormField>
           )}
         </div>
-        {!recorrente && <Entrada venda={v} total={total} erro={erroEntrada} erroData={erroDataEntrada} />}
+        {!recorrente && <Entrada venda={v} total={total} erro={erroEntrada} erroData={erroDataEntrada} onTirar={() => { v.tirarEntrada(); if (formaPedeEntrada(forma)) onForma(""); }} />}
         {!recorrente && n > 1 && total > 0 && (
           <div className="space-y-2" data-parcelas-da-venda={n}>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -398,7 +399,7 @@ const ultimaParcela = (plano: readonly ParcelaPlano[]) => {
 };
 
 /** A entrada, opcional e recolhida: um botão até a pessoa pedir; aberta, o valor em R$ ou % e a data dela */
-function Entrada({ venda: v, total, erro, erroData }: { venda: VendaNaTela; total: number; erro?: string | null; erroData?: string | null }) {
+function Entrada({ venda: v, total, erro, erroData, onTirar }: { venda: VendaNaTela; total: number; erro?: string | null; erroData?: string | null; onTirar: () => void }) {
   const e = v.entrada;
   if (!e) return (
     <Button type="button" variant="secondary" size="sm" onClick={v.porEntrada} data-por-entrada><Plus className="h-3.5 w-3.5" aria-hidden /> Entrada</Button>
@@ -414,7 +415,7 @@ function Entrada({ venda: v, total, erro, erroData }: { venda: VendaNaTela; tota
       <FormField label="Data da entrada" required name="dataEntrada" valor={e.vencimento} error={erroData ?? undefined} dica="Se passar antes da aprovação, a entrada vence no dia da aprovação.">
         <InputData value={e.vencimento} onChange={(d) => v.mudarEntrada({ vencimento: d })} aria-label="Data da entrada" />
       </FormField>
-      <Button type="button" variant="ghost" size="sm" onClick={v.tirarEntrada} className="justify-self-start sm:mt-7" data-tirar-entrada><X className="h-3.5 w-3.5" aria-hidden /> Remover entrada</Button>
+      <Button type="button" variant="ghost" size="sm" onClick={onTirar} className="justify-self-start sm:mt-7" data-tirar-entrada><X className="h-3.5 w-3.5" aria-hidden /> Remover entrada</Button>
     </div>
   );
 }
