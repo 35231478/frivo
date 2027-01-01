@@ -43,6 +43,7 @@ import { textoContador } from "@/lib/os/ficha/editar-atividade";
 import { avisoFormularioObrigatorio, type TipoComFormularios } from "@/lib/os/formulario-obrigatorio";
 import { DESCRICAO_OS_MAX, MAX_ATIVIDADES_ABERTURA, MSG_SEM_TIPO_OS, agendaDeHoje } from "@/lib/os/nova-os";
 import { AlertaPerdasCliente, type PerdasCliente } from "@/components/financeiro/alerta-perdas-cliente";
+import { AlertaContaVencida } from "@/components/financeiro/alerta-conta-vencida";
 import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
 type Item = { id: string; nome: string; nomeFantasia?: string | null };
@@ -246,14 +247,16 @@ export default function NovaOrdemPage() {
   }, [clienteId, form.unidadeId, temContratos]);
 
   // Aviso antes de atender: o cliente teve perda (inadimplência) nos últimos 12 meses — só informa.
+  // Também a conta vencida em aberto: o valor só vem para quem vê o financeiro do cliente, e sem ele não há aviso.
   // Sem permissão para ver o cliente (403) ou erro: nenhum aviso.
   const [perdas12m, setPerdas12m] = useState<PerdasCliente | null>(null);
+  const [vencido, setVencido] = useState<number | null>(null);
   useEffect(() => {
-    setPerdas12m(null);
+    setPerdas12m(null); setVencido(null);
     if (!clienteId) return;
     let vivo = true;
     fetch(`/api/clientes/${clienteId}/status-financeiro`).then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (vivo) setPerdas12m(d?.perdas12m ?? null); }).catch(() => {});
+      .then((d) => { if (vivo) { setPerdas12m(d?.perdas12m ?? null); setVencido(d?.valorVencido ?? null); } }).catch(() => {});
     return () => { vivo = false; };
   }, [clienteId]);
 
@@ -379,6 +382,7 @@ export default function NovaOrdemPage() {
               </div>
               {clienteId && clienteId === escolhaCliente && <EditarNoContexto comMoldura id={clienteId} rotulo="Editar o cliente selecionado" edicao={CLIENTE.edicao()} />}
             </div>
+            {clienteId && <AlertaContaVencida clienteId={clienteId} valor={vencido} className="mt-2" />}
             {clienteId && <AlertaPerdasCliente clienteId={clienteId} perdas={perdas12m} className="mt-2" />}
           </FormField>
           <FormGrid>
