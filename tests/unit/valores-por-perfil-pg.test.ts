@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
+import { PRESET_ATENDIMENTO } from "@/lib/empresa/padroes";
 import { PRESETS, montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 
 const URL_PG = process.env.PG_TESTE_URL;
@@ -99,13 +100,81 @@ describe.skipIf(!URL_PG)("valores conforme quem vê (PostgreSQL real)", () => {
     expect(lista.json).toHaveLength(1);
     expect(lista.texto).not.toContain("7771.13");
     expect((await ler("pedidos-compra/[id]/cotacoes", { id: "pc1" })).status).toBe(403);
-    for (const permissoes of [montarPermissoes({ compras: ["visualizar"] }), montarPermissoes({ ordens: ["visualizar", "editar"] }), montarPermissoes({ ordens: ["visualizar"], estoque: ["visualizar"] })]) {
+    for (const permissoes of [montarPermissoes({ compras: ["visualizar"] }), montarPermissoes({ ordens: ["visualizar", "editar"], financeiro: ["visualizar"] }), montarPermissoes({ ordens: ["visualizar"], estoque: ["visualizar"] })]) {
       entrar(permissoes);
       const v = await ler("pedidos-compra/[id]", { id: "pc1" });
       expect(v.json.itens[0].valorEstimado).toBe(7771.13);
       expect(v.json.veValores).not.toBe(false);
       expect((await ler("pedidos-compra/[id]/cotacoes", { id: "pc1" })).status).toBe(200);
     }
+  });
+
+  it("Atendimento: edita o pedido da OS e vê itens, situação e previsão; o preço não chega nem se perde ao salvar", async () => {
+    const V = /6661\.19|6\.661,19/;
+    await prisma.produto.create({ data: { id: "p2", empresaId: "e1", nome: "Capacitor" } });
+    await prisma.pedidoCompraInterno.create({ data: {
+      id: "pc2", empresaId: "e1", numero: "PC-2", solicitanteId: "uO", ordemServicoId: "o1", prazoNecessario: new Date("2027-01-20"), frete: 6661.19,
+      itens: { create: [{ id: "a1", produtoId: "p2", descricao: "Capacitor", quantidade: 1, unidade: "un", valorEstimado: 6661.19 }, { id: "a2", descricao: "Cabo", quantidade: 2, unidade: "m", valorEstimado: 6661.19 }] },
+      anexos: { create: { empresaId: "e1", nome: "cotacao.pdf", tipo: "application/pdf", tamanho: 10, conteudo: "JVBERi0=" } },
+      eventos: { create: { empresaId: "e1", tipo: "RECEBIDO", detalhe: "Capacitor · total R$ 6.661,19" } },
+    } });
+    const anexo = await prisma.pedidoCompraAnexo.findFirstOrThrow({ where: { pedidoId: "pc2" } });
+    entrar(PRESET_ATENDIMENTO);
+    const r = await ler("pedidos-compra/[id]", { id: "pc2" });
+    expect(r.status).toBe(200);
+    expect(r.texto).not.toMatch(V);
+    expect(r.json).toMatchObject({ veValores: false, podeEditar: true, status: "SOLICITADO", prazoNecessario: "2027-01-20", compra: { podeAlterar: false, anexos: [] } });
+    expect(r.json.itens.map((i: any) => [i.descricao, i.quantidade])).toEqual([["Capacitor", 1], ["Cabo", 2]]);
+    expect((await ler("pedidos-compra", {}, "?ordemServicoId=o1")).texto).not.toMatch(V);
+    for (const rota of ["cotacoes", "anexos"]) expect((await ler(`pedidos-compra/[id]/${rota}`, { id: "pc2" })).status, rota).toBe(403);
+    expect((await ler("pedidos-compra/[id]/anexos/[anexoId]", { id: "pc2", anexoId: anexo.id })).status).toBe(403);
+
+    const { PUT } = await import("@/app/api/pedidos-compra/[id]/route");
+    const salvar = async (corpo: object) => {
+      const res = await PUT(new NextRequest("http://localhost/api/x", { method: "PUT", body: JSON.stringify(corpo) }), { params: Promise.resolve({ id: "pc2" }) });
+      return { status: res.status, texto: await res.text() };
+    };
+    const itens = [
+      { id: "a1", produtoId: "p2", descricao: "Capacitor", quantidade: 3, unidade: "un", valorEstimado: null },
+      { id: "a2", produtoId: "p2", descricao: "Capacitor 40 uF", quantidade: 2, unidade: "un", valorEstimado: 1 },
+      { produtoId: null, descricao: "Fita", quantidade: 1, unidade: "un", valorEstimado: 1 },
+    ];
+    const ok = await salvar({ prazoNecessario: "2027-01-25", itens });
+    expect(ok.status, ok.texto).toBe(200);
+    expect(ok.texto).not.toMatch(V);
+    const gravados = await prisma.pedidoCompraItem.findMany({ where: { pedidoId: "pc2" }, orderBy: { descricao: "asc" } });
+    // O estimado do mesmo produto fica; o de outro produto ou de item novo nasce vazio, mesmo que o corpo traga um número
+    expect(gravados.map((i: any) => [i.descricao, Number(i.quantidade), i.valorEstimado == null ? null : Number(i.valorEstimado)])).toEqual([["Capacitor", 3, 6661.19], ["Capacitor 40 uF", 2, null], ["Fita", 1, null]]);
+    // A tela da compra (preço, custos e parcelas) não abre para quem não vê os valores
+    expect((await salvar({ movimento: "PEDIDO", tipoCompra: "PRODUTO", itens })).status).toBe(403);
+    // O comprador designado continua vendo: é ele quem envia o pedido
+    await prisma.pedidoCompraInterno.update({ where: { id: "pc2" }, data: { compradorId: "uO" } });
+    expect((await ler("pedidos-compra/[id]", { id: "pc2" })).texto).toMatch(V);
+    await prisma.pedidoCompraInterno.delete({ where: { id: "pc2" } });
+  });
+
+  it("Atendimento: salvar o item comprado em outra unidade (rolo) mantém o preço combinado, sem mostrá-lo", async () => {
+    await prisma.produto.create({ data: { id: "p3", empresaId: "e1", nome: "Tubo de cobre", unidade: "m" } });
+    await prisma.pedidoCompraInterno.create({ data: {
+      id: "pc3", empresaId: "e1", numero: "PC-3", solicitanteId: "uO", ordemServicoId: "o1", prazoNecessario: new Date("2027-01-20"),
+      itens: { create: { id: "m1", produtoId: "p3", descricao: "Tubo de cobre", quantidade: 30, unidade: "m", valorEstimado: 44.41,
+        medida: { create: { empresaId: "e1", quantidadeCompra: 2, unidadeCompra: "rolo", fatorConversao: 15, valorCompra: 666.19, quantidade: 30 } } } },
+    } });
+    entrar(PRESET_ATENDIMENTO);
+    const { PUT } = await import("@/app/api/pedidos-compra/[id]/route");
+    const salvar = async (fatorConversao: number) => {
+      const corpo = { prazoNecessario: "2027-01-25", itens: [{ id: "m1", produtoId: "p3", descricao: "Tubo de cobre", quantidade: 3, unidade: "rolo", fatorConversao, valorEstimado: null }] };
+      const res = await PUT(new NextRequest("http://localhost/api/x", { method: "PUT", body: JSON.stringify(corpo) }), { params: Promise.resolve({ id: "pc3" }) });
+      const texto = await res.text();
+      expect(res.status, texto).toBe(200);
+      expect(texto).not.toMatch(/666[.,]19|44[.,]4|888[.,]2/);
+      const i = await prisma.pedidoCompraItem.findUniqueOrThrow({ where: { id: "m1" }, include: { medida: true } });
+      return [Number(i.quantidade), Number(i.valorEstimado), Number(i.medida.quantidadeCompra), Number(i.medida.valorCompra)];
+    };
+    expect(await salvar(15)).toEqual([45, 44.41, 3, 666.19]);
+    // Rolo de 20 m: o preço por metro é o mesmo, e o do rolo acompanha
+    expect(await salvar(20)).toEqual([60, 44.41, 3, 888.25]);
+    await prisma.pedidoCompraInterno.delete({ where: { id: "pc3" } });
   });
 
   it("pedido recebido em parte: preço pago, total da compra, custos e parcelas do restante também não chegam a quem só vê a OS", () => {

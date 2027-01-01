@@ -57,3 +57,14 @@ export function medidaNoHistorico(i: { quantidade: number; unidade: string; medi
 /** O preço sugerido por unidade do produto, na unidade da compra. Mudou a unidade ou o fator: só o valor que era a sugestão acompanha */
 export const valorPelaConversao = (valor: number | null, sugerido: number | null, fatorAntes: number, fatorDepois: number): number | null =>
   (valor != null && sugerido != null && round2(valor) === round2(sugerido * fatorAntes) ? round2(sugerido * fatorDepois) : valor);
+
+export interface ItemGravado { produtoId: string | null; valorEstimado: unknown; medida?: MedidaCompra | null }
+/**
+ * O estimado gravado, por unidade da compra que a tela mandou: para quem edita o pedido sem ver os valores. A mesma medida
+ * devolve o preço combinado; outra conversão acompanha o preço por unidade do produto. Item novo ou de outro produto: null.
+ */
+export function estimadoGravado(gravado: ItemGravado | undefined, daTela: { produtoId?: string | null; unidade: string; fatorConversao?: number | null }): number | null {
+  if (!gravado || gravado.valorEstimado == null || gravado.produtoId !== (daTela.produtoId || null)) return null;
+  const fator = arredFator(daTela.fatorConversao ?? 1), m = gravado.medida;
+  return m && m.fator === fator && mesmaUnidade(m.unidade, daTela.unidade) ? m.valor : round2(Number(gravado.valorEstimado) * fator);
+}
