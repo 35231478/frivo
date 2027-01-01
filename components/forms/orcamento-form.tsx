@@ -711,7 +711,9 @@ function Formulario({
   // Limite de desconto do perfil: a mesma conta do servidor, só para avisar antes de salvar
   const contaLimite = useMemo(() => (limiteDesconto == null ? null : contaDaTela({
     servicos, produtos, pecas: pecasDerivadas, desconto: totais.descontoTotal, regra: regraMateriais, tabela: tabelaPreco, catalogoServicos, catalogoProdutos,
-  })), [limiteDesconto, servicos, produtos, pecasDerivadas, totais.descontoTotal, regraMateriais, tabelaPreco, catalogoServicos, catalogoProdutos]);
+    combinado: ehRecorrente ? proposta.valorMensal : null,
+  })), [limiteDesconto, servicos, produtos, pecasDerivadas, totais.descontoTotal, regraMateriais, tabelaPreco, catalogoServicos, catalogoProdutos, ehRecorrente, proposta.valorMensal]);
+  const avisoLimite = contaLimite && <AvisoLimiteDesconto conta={contaLimite} limite={limiteDesconto} vendaAprovada={!!aprovada} />;
 
   // Nova venda (23/12, como no Conta Azul): situação, data, classificação, vencimentos e observações
   const venda = useVenda({ modo: modoVenda, guardada: r?.venda, inicial, dados: dadosVenda, podeAprovar: podeAprovarNoTipo(modoVenda, { podeVender: podeAprovarVenda, podeContrato: podeCriarContrato, contratoDireto }), retomar: (mode !== "novo" && !criarVenda) || !!copiaDe, aprovada: !!aprovada, criarVenda, soProdutos: soDeProdutos({ servicos: itensDoCalculo.servicos.length, produtos: itensDoCalculo.produtos.length, outrasDespesas: Number(inicial?.outrasDespesas ?? 0) }), total: totais.totalGeral, parcelas, diaFaturamento: destinos.cliente?.diaFaturamento });
@@ -1152,7 +1154,7 @@ function Formulario({
       rotuloTotal={ehAvulsa || ehRecorrente ? "Total da venda" : "Total do orçamento"}
       desconto={desconto}
       onDesconto={setDesconto}
-      aviso={contaLimite && <AvisoLimiteDesconto conta={contaLimite} limite={limiteDesconto} vendaAprovada={!!aprovada} />}
+      aviso={contaLimite?.combinado ? null : avisoLimite}
       descontoPavimentos={round2(comPavimento.partes.reduce((s, p) => s + p.valor, 0))}
       frete={comFrete ? { valor: frete, onChange: setFrete } : undefined}
       issAliquotaEmpresa={mode === "editar" && (destinosLidos || !clienteId) ? issHoje.aliquota : undefined}
@@ -1510,6 +1512,7 @@ function Formulario({
       {tipo === "PROPOSTA_CONTRATO" && (
         <PropostaCampos
           proposta={proposta}
+          avisoValor={contaLimite?.combinado ? avisoLimite : null}
           onChange={(p) => { if ("valorMensal" in p) mexeuNoValorMensal.current = true; patchProposta(p); }}
           tecnicos={tecnicos}
           termoTemplates={termoTemplates}

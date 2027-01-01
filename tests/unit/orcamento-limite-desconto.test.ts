@@ -13,7 +13,13 @@ const linha = (quantidade: number, valorUnitario: number, tabela: number | null 
 
 describe("a conta do desconto", () => {
   it("o desconto digitado sobre a soma dos itens", () => {
-    expect(contaDoDesconto([linha(1, 600), linha(2, 200)], 100)).toEqual({ bruto: 1000, digitado: 100, abaixoTabela: 0, total: 100, percentual: 10 });
+    expect(contaDoDesconto([linha(1, 600), linha(2, 200)], 100)).toEqual({ bruto: 1000, digitado: 100, abaixoTabela: 0, combinado: 0, total: 100, percentual: 10 });
+  });
+  it("o valor combinado da proposta recorrente, menor que o total dos itens, conta; igual, maior ou vazio, não", () => {
+    expect(contaDoDesconto([linha(3, 200)], 0, null, 480)).toMatchObject({ bruto: 600, combinado: 120, total: 120, percentual: 20 });
+    // Soma com o desconto digitado e com o preço abaixo da tabela, sem contar duas vezes
+    expect(contaDoDesconto([linha(1, 900, 1000)], 50, null, 800)).toMatchObject({ bruto: 1000, digitado: 50, abaixoTabela: 100, combinado: 50, total: 200, percentual: 20 });
+    for (const v of [600, 700, 0, "", null, undefined]) expect(contaDoDesconto([linha(3, 200)], 0, null, v), String(v)).toMatchObject({ combinado: 0, total: 0 });
   });
   it("o preço abaixo da tabela conta como desconto; o acima da tabela não compensa", () => {
     const c = contaDoDesconto([linha(1, 900, 1000), linha(1, 1200, 1000)], 0);
@@ -42,6 +48,7 @@ describe("a conta do desconto", () => {
     const base = { servicos: [item], produtos: [], pecas: [], desconto: 0, regra: "INCLUSO" as never, catalogoServicos: [{ id: "s1", nome: "Limpeza", valorPadrao: 100 }], catalogoProdutos: [] };
     expect(contaDaTela(base).percentual).toBe(20);
     expect(contaDaTela({ ...base, tabela: { nome: "T", tipo: "X", itens: { s1: { valorFinal: 80, tipoPreco: "FIXO", descontoPercent: null } } } }).percentual).toBe(0);
+    expect(contaDaTela({ ...base, catalogoServicos: [], combinado: "60" })).toMatchObject({ combinado: 20, percentual: 25 });
   });
 });
 
