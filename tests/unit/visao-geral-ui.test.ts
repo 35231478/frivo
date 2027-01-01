@@ -18,7 +18,7 @@ import { readFileSync } from "node:fs";
 import { act, createElement, Fragment } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ValoresDoPainel, BotaoOcultarValores } from "@/components/dashboard/valores";
-import { SecaoAtencao, SecaoEquipe, SecaoFaturamento, SecaoFluxo, SecaoReceberPagar, SecaoSaldo, SecaoVencimentos } from "@/components/dashboard/secoes";
+import { SaldoPrevisto, SecaoAtencao, SecaoEquipe, SecaoFaturamento, SecaoFluxo, SecaoReceberPagar, SecaoSaldo, SecaoVencimentos } from "@/components/dashboard/secoes";
 import { SecaoOperacao } from "@/components/dashboard/operacao-dia";
 import { GraficoFaturamento, GraficoFluxoPainel } from "@/components/dashboard/graficos";
 import { NovoRegistro } from "@/components/dashboard/novo-registro";
@@ -569,5 +569,17 @@ describe("Topo", () => {
     for (const f of ["components/dashboard/secoes.tsx", "components/dashboard/ui.tsx"]) expect(ler(f), f).not.toMatch(/data-ponto|rounded-full bg-(ok|atrasado|alerta)/);
     const graficos = ler("components/dashboard/graficos.tsx");
     expect(graficos).not.toMatch(/animate-|transition|linearGradient|gradient-to/);
+  });
+});
+
+describe("Saldo previsto no topo do Painel financeiro", () => {
+  const d = { valor: -1250.5, mes: "2027-01", ate: "2027-01-31" };
+  it("o número, o dia e o link do Fluxo de caixa; negativo em vermelho, e escondido com Ocultar valores", () => {
+    render(createElement(SaldoPrevisto, { d }));
+    expect(txt($('[data-cartao="saldo-previsto"]'))).toBe("-R$ 1.250,50 Saldo previsto no fim do mês em 31/01");
+    expect(href('[data-cartao="saldo-previsto"]')).toBe("/financeiro/fluxo-caixa?mes=2027-01");
+    expect($('[data-cartao="saldo-previsto"] span').className).toContain("text-atrasado");
+    act(() => raiz.render(createElement(ValoresDoPainel, { usuarioId: "u1", iniciais: true, children: createElement(SaldoPrevisto, { d }) } as any)));
+    expect(txt($("[data-saldo-previsto] [data-rs]"))).toBe(txt(Object.assign(document.createElement("i"), { textContent: VALOR_OCULTO })));
   });
 });

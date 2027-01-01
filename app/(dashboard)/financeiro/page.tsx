@@ -7,7 +7,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { aplicarPreferencia, blocosPermitidos, COOKIE_PAINEL, larguraNaGrade, lerPreferencia, type BlocoId } from "@/lib/dashboard/blocos";
-import { carregarBlocos, type DadosBloco } from "@/lib/dashboard/visao-geral-server";
+import { carregarBlocos, dadosSaldoPrevisto, type DadosBloco } from "@/lib/dashboard/visao-geral-server";
 import { COOKIE_OCULTAR_VALORES, HREF_NOVO, valoresOcultos, type ItemNovo } from "@/lib/dashboard/visao-geral";
 import { CHAVE_PREFERENCIA_PAINEL, lerPreferenciaPainel } from "@/lib/dashboard/preferencia-painel";
 import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
@@ -17,7 +17,7 @@ import { hojeBR } from "@/lib/periodo";
 import { PersonalizarDashboard } from "@/components/dashboard/personalizar-dashboard";
 import { BlocoComErro } from "@/components/dashboard/ui";
 import { BotaoOcultarValores, ValoresDoPainel } from "@/components/dashboard/valores";
-import { SecaoFaturamento, SecaoFluxo, SecaoReceberPagar, SecaoSaldo } from "@/components/dashboard/secoes";
+import { SaldoPrevisto, SecaoFaturamento, SecaoFluxo, SecaoReceberPagar, SecaoSaldo } from "@/components/dashboard/secoes";
 import { SecaoInadimplentes } from "@/components/dashboard/secao-inadimplentes";
 
 export const metadata: Metadata = { title: "Painel financeiro" };
@@ -46,7 +46,11 @@ export default async function FinanceiroDashboardPage() {
   // Seções que o perfil pode ver, na ordem/visibilidade escolhidas pelo usuário (cookie deste navegador)
   const pref = lerPreferencia(jar.get(COOKIE_PAINEL.financeiro)?.value);
   const { todos, visiveis, ocultos } = aplicarPreferencia(blocosPermitidos("financeiro", permissoes, user.role, desligados), pref);
-  const dados = await carregarBlocos(visiveis.map((b) => b.id), { empresaId: user.empresaId, podeVer, quem: user });
+  const [dados, previsto] = await Promise.all([
+    carregarBlocos(visiveis.map((b) => b.id), { empresaId: user.empresaId, podeVer, quem: user }),
+    // O saldo previsto pede a permissão da tela que ele abre; se a conta falhar, o painel segue sem ele
+    podeVer("financeiro", "fluxoCaixa") ? dadosSaldoPrevisto(user.empresaId).catch((err) => { console.error("[painel] saldo previsto", err); return null; }) : null,
+  ]);
 
   // O que o perfil pode criar (as mesmas exigências das telas de cadastro). O perfil somente leitura
   // (Contador) não cria nada: os atalhos somem.
@@ -116,6 +120,8 @@ export default async function FinanceiroDashboardPage() {
             {visiveis.length > 0 && <BotaoOcultarValores />}
           </div>
         </div>
+
+        {previsto && <SaldoPrevisto d={previsto} />}
 
         {visiveis.length === 0 ? (
           <p className="bg-white rounded-card border border-surface-border p-10 text-center text-sm text-ink-muted">
