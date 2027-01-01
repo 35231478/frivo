@@ -48,9 +48,10 @@
   [data-regua] :is([data-periodo], [data-contas-rotulo]) :is(button, span) { font-size: 13px; }
   [data-regua] :is([data-busca-caixa] > span, [data-periodo-rotulo-tela], [data-seletor-contas] > span) { font-size: 13px; line-height: 16px; font-weight: 400; }
 
-  /* Faixa de totais: 59px, com borda, rótulo de 13 e valor de 18 */
+  /* Faixa de totais: 59px, com borda, rótulo de 13 e valor de 18. Mínima, e não fixa: na janela estreita o rótulo quebra
+     em duas linhas, e a altura fixa cortava o valor */
   [data-regua] [data-painel-lista] :is([data-faixa-resumo], [data-faixa-quantidade]) { border-width: 1px; }
-  [data-regua] :is([data-faixa-resumo], [data-faixa-quantidade]) [data-cards] { height: 57px; }
+  [data-regua] :is([data-faixa-resumo], [data-faixa-quantidade]) [data-cards] { min-height: 57px; }
   [data-regua] [data-card-rotulo] { font-size: 13px; line-height: 16px; }
   [data-regua] [data-card-valor] { font-size: 18px; line-height: 22px; margin-top: 0; }
 

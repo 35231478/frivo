@@ -41,6 +41,8 @@ export interface FiltroRapido {
   /** O porquê (tooltip) */
   dica?: string;
 }
+/** A barra enxuta no celular: uma linha para o período, outra para a pesquisa e a Conta ao lado de Mais filtros */
+const CELULAR_ENXUTO = "items-end max-sm:[&>[data-periodo]]:basis-full max-sm:[&>[data-busca-caixa]]:basis-full max-sm:[&>[data-seletor-contas]]:flex-1 max-sm:[&_[data-periodo-rotulo-tela]]:sr-only max-sm:[&_[data-busca-caixa]>span:first-child]:sr-only";
 const reaisCurto = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }).replace(/\s/g, " ");
 
 /**
@@ -55,7 +57,7 @@ const reaisCurto = (v: number) => v.toLocaleString("pt-BR", { style: "currency",
  * (components/listagem/mais-filtros). Com um filtro só, ele fica à vista e o botão não existe. "Limpar filtros" zera
  * todos e a busca; o período fica (é navegação, não filtro). No celular tudo empilha.
  */
-export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca = "q", navegar, extras, className, compacto = false, rapidos = [], paramsGaveta = [] }: {
+export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca = "q", navegar, extras, className, compacto = false, enxuta = false, rapidos = [], paramsGaveta = [] }: {
   /** Os parâmetros dos filtros que moram na gaveta Filtros (GavetaFiltros): contam e saem no "Limpar filtros" daqui */
   paramsGaveta?: string[];
   /** O seletor de período (BarraPeriodo) — opcional nas listas sem período */
@@ -74,6 +76,11 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
   className?: string;
   /** Faixa enxuta, sem o card branco (estilo Conta Azul) */
   compacto?: boolean;
+  /**
+   * Sem a linha só do "Limpar filtros": ele fica depois de Mais filtros. No celular, período e pesquisa sem o rótulo
+   * em cima (o leitor de tela o lê) e os campos ao lado de Mais filtros (Contas a receber e a pagar).
+   */
+  enxuta?: boolean;
   /** Filtros rápidos (botões liga/desliga com contagem e total), ao lado de "Mais filtros" */
   rapidos?: FiltroRapido[];
 }) {
@@ -93,7 +100,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
       type="button" onClick={limpar} disabled={nada} data-limpar-filtros
       // desabilitado, diz por quê (varredura da OS: nenhum botão apagado sem o motivo)
       title={nada ? "Nenhum filtro aplicado" : undefined}
-      className="inline-flex items-center gap-1.5 max-lg:min-h-11 text-sm font-medium text-primary-700 hover:underline disabled:opacity-40 disabled:no-underline"
+      className={cn("inline-flex items-center gap-1.5 max-lg:min-h-11 text-sm font-medium text-primary-700 hover:underline disabled:opacity-40 disabled:no-underline", enxuta && (nada ? "max-sm:hidden" : "max-sm:basis-full"))}
     >
       <Trash2 className="w-4 h-4" aria-hidden /> Limpar filtros
     </button>
@@ -102,13 +109,13 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
   return (
     <div className={cn(compacto ? "space-y-2" : "card p-2.5 sm:p-3", className)} data-barra-filtros data-compacto={compacto || undefined}>
       {/* Linha 1: período · busca · Mais filtros · extras (cada um com o rótulo em cima) */}
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-2.5">
+      <div className={cn("flex sm:flex-row flex-wrap sm:items-end gap-2.5", enxuta ? CELULAR_ENXUTO : "flex-col max-sm:flex-nowrap")}>
         {periodo}
         {/* sem campo de busca (a tela não tem o que pesquisar), nem o rótulo aparece: rótulo sozinho é poluição */}
         {busca && <CaixaPesquisa rotulo={periodo ? "Pesquisar no período selecionado" : undefined} className="max-sm:flex-none">{busca}</CaixaPesquisa>}
         {campos}
         {unico && <FiltroUnico filtro={unico} comRotulo className="sm:w-52" />}
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className={cn("flex items-center gap-2 flex-wrap", enxuta && "max-sm:contents")}>
           {rapidos.filter((f) => f.quantidade > 0 || rapidoLigado(f)).map((f) => {
             const ligado = rapidoLigado(f);
             return (
@@ -124,11 +131,12 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
           })}
           {filtros.length > 1 && <BotaoMaisFiltros filtros={filtros} menu={menu} ativos={ativos} />}
           {extras}
+          {enxuta && botaoLimpar}
         </div>
       </div>
       {/* Linha 2, como no Conta Azul: uma etiqueta por filtro com valor (o × tira e o nome reabre o campo) e, à esquerda ou
           depois delas, Limpar filtros (zera os filtros e a busca; o período fica). No celular, só quando há o que limpar */}
-      <div className={cn("mt-2 flex flex-wrap items-center gap-1.5", nada && "max-sm:hidden")}>
+      <div className={cn("mt-2 flex flex-wrap items-center gap-1.5", enxuta ? !menu.ligados.length && "hidden" : nada && "max-sm:hidden")}>
         {!unico && menu.ligados.length > 0 && (
           <div className="contents" data-filtros-selecionados>
             <span className="text-xs font-medium text-ink-muted mr-1">Mais filtros selecionados</span>
@@ -145,7 +153,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
             })}
           </div>
         )}
-        {botaoLimpar}
+        {!enxuta && botaoLimpar}
       </div>
       {/* Os campos escolhidos no menu, cada um com rótulo e × */}
       {!unico && <CamposDosFiltros menu={menu} className="mt-3 pt-3 border-t border-surface-border" />}
