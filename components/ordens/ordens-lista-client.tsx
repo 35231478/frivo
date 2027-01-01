@@ -520,13 +520,15 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                 {os.obra?.etapa && <EtapaDaObra obra={os.obra} soEtapa />}
                 <div className="flex items-center gap-2 mt-2 flex-wrap">
                   <StatusDaOs os={os} />
-                  <span className={CLASSE_PRIORIDADE[os.prioridade]}>{LABELS_PRIORIDADE[os.prioridade]}</span>
+                  {/* A prioridade só quando foge do normal: igual em todo cartão, ela não diz nada */}
+                  {os.prioridade !== "NORMAL" && <span className={CLASSE_PRIORIDADE[os.prioridade]} data-prioridade-cartao>{LABELS_PRIORIDADE[os.prioridade]}</span>}
                 </div>
                 {!!os.tipos?.length && <p className="text-xs text-ink-muted mt-1" data-tipo-os-lista>{os.tipos.join(", ")}</p>}
-                <div className="flex items-center gap-2 mt-2 min-w-0">
-                  <span className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">Equipe:</span>
-                  <AvatarStack tecnicos={os.tecnicos} size={28} />
-                  <EquipesDaOs equipes={os.equipes ?? []} />
+                <div className="flex items-center gap-2 mt-2 min-w-0" data-equipe-cartao>
+                  <span className="sr-only">Equipe:</span>
+                  {os.tecnicos.length || os.equipes?.length
+                    ? <>{os.tecnicos.length > 0 && <AvatarStack tecnicos={os.tecnicos} size={28} />}<EquipesDaOs equipes={os.equipes ?? []} /></>
+                    : <span className="text-xs text-ink-muted">Sem técnico</span>}
                 </div>
                 <p className="text-[11px] text-ink-muted mt-2 tabular-nums">Aberta {formatarData(os.criadoEm)}{os.previsaoConclusao ? ` · Prevista ${formatarDiaCivil(os.previsaoConclusao)}` : ""}</p>
                 {os.prazoProprio && <p className="text-[11px] mt-1"><PrazoDaOs os={os} compacto /></p>}

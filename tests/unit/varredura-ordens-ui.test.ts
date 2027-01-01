@@ -73,6 +73,16 @@ describe("lista de OS: Tipo de OS, Responsável, equipe e foto", () => {
     expect(fotos.map((i) => i.getAttribute("src"))).toEqual(["/api/tecnicos/t1/avatar?v=1"]);
   });
 
+  it("cartão do celular: a prioridade só quando foge do normal, a equipe sem rótulo à vista e Sem técnico no lugar do traço", async () => {
+    await montarLista([OS1, { ...OS1, id: "os2", prioridade: "URGENTE", tecnicos: [], equipes: [] }]);
+    const [normal, urgente] = $$("[data-cartoes] > div");
+    expect(normal.querySelector("[data-prioridade-cartao]")).toBeNull();
+    expect(txt(urgente.querySelector("[data-prioridade-cartao]"))).toBe("Urgente");
+    expect(txt(normal.querySelector("[data-equipe-cartao]"))).toContain("Equipe Azul da Manutenção+1");
+    expect(normal.querySelector("[data-equipe-cartao] .sr-only")?.textContent).toBe("Equipe:");
+    expect(txt(urgente.querySelector("[data-equipe-cartao]"))).toBe("Equipe:Sem técnico");
+  });
+
   it("sem tipo nem equipe: traço no tipo e nada no lugar da equipe", async () => {
     await montarLista([{ ...OS1, tipos: [], equipes: [] }]);
     expect(txt($('tr[data-linha="os1"] td[data-celula="tipo"]'))).toBe("—");
