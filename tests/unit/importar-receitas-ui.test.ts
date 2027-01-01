@@ -175,7 +175,7 @@ describe("tela: Importar receitas e despesas", () => {
     expect($$("[data-linha-status]").map((l) => l.getAttribute("data-linha-status"))).toEqual(["criar", "criar", "erro"]);
     // Tudo ou nada: a confirmação fica fechada, e a planilha com os erros traz TODAS as linhas
     expect(($("[data-acao=confirmar-importacao]") as HTMLButtonElement).disabled).toBe(true);
-    expect(txt($("[data-bloqueada]"))).toBe("Nenhuma linha entra enquanto houver erro. Corrija a linha marcada e envie a planilha de novo.");
+    expect(txt($("[data-bloqueada]"))).toBe("Nenhuma linha entra enquanto houver erro. Corrija ou retire a linha marcada.");
     await clicar($("[data-acao=baixar-erros]"));
     expect(JSON.parse(String(enviados[2].body)).erros.map((e: any) => e.linha)).toEqual([2, 3, 4]);
     await digitar($("[data-campo=conta]") as HTMLSelectElement, "cb2");
