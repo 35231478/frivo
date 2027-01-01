@@ -24,7 +24,7 @@ import { urlConferirOs } from "@/lib/os/painel-conferir";
 import { ROTULO_OS_A_FATURAR, URL_OS_A_FATURAR, urlDaOsAFaturar } from "@/lib/os/a-faturar";
 import { ROTULO_PENDENCIA_AVISO_CHEGADA, URL_AVISOS_CHEGADA } from "@/lib/os/aviso-chegada";
 import { urlPendenciaAtividade } from "@/lib/atividades/pendencias";
-import { URL_SOLICITACOES } from "@/lib/solicitacoes";
+import { hrefSolicitacoesPendentes, textoUrgentes } from "@/lib/solicitacoes";
 import { URL_CLIENTES_SEM_CONTATO_RELATORIO } from "@/lib/relatorio-envio/pendencia";
 import { DIAS_AVISO_CERTIFICADO } from "@/lib/nfse/regras";
 import { hrefDocumentosVencendo, hrefRevisoes } from "@/lib/alertas/destinos-sino";
@@ -47,6 +47,8 @@ export interface DadosPendencias {
   atendimentosAtraso: number;
   /** Solicitações de clientes (portal, QR Code, WhatsApp) que ninguém aceitou nem recusou */
   chamadosPortal?: number;
+  /** Destas, as urgentes (já contadas acima): vão escritas sob o rótulo */
+  chamadosUrgentes?: number; chamadoPortalId?: string | null;
   atividadesEsquecidas: number; atividadeEsquecidaOsId: string | null;
   /** D1: pausa por impedimento em aberto; visita encerrada como "Não concluída" esperando nova data */
   impedimentosAbertos?: number; impedimentoOsId?: string | null;
@@ -231,7 +233,7 @@ interface DefPendencia {
 export const PENDENCIAS = {
   chamadosPortal: {
     area: "operacao", rotulo: "Solicitações de clientes", tom: "acento", icone: "solicitacao", escopo: "osSemTecnico",
-    valor: (d) => d.chamadosPortal ?? 0, href: () => URL_SOLICITACOES,
+    valor: (d) => d.chamadosPortal ?? 0, href: (d) => hrefSolicitacoesPendentes(d.chamadosPortal ?? 0, d.chamadoPortalId), detalhe: (d) => textoUrgentes(d.chamadosUrgentes),
   },
   osSemTecnico: {
     area: "operacao", rotulo: "OS sem técnico", tom: "atencao", icone: "semTecnico", escopo: "osSemTecnico",

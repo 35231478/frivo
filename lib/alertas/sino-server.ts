@@ -380,6 +380,8 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     etapasVencendoHoje: verOrdens ? prazosBrutos?.etapasVencendoHoje ?? 0 : 0,
     atendimentosAtraso: verOrdens ? prazosBrutos?.atendimentosAtraso ?? 0 : 0,
     chamadosPortal: verOrdens ? prazosBrutos?.chamadosPortal ?? 0 : 0,
+    chamadosUrgentes: verOrdens ? prazosBrutos?.chamadosUrgentes ?? 0 : 0,
+    chamadoPortalId: verOrdens ? prazosBrutos?.chamadoPortalId ?? null : null,
     atendimentoVencendo: verOrdens ? prazosBrutos?.atendimentoVencendo ?? 0 : 0,
     atendimentoEstourado: verOrdens ? prazosBrutos?.atendimentoEstourado ?? 0 : 0,
     pedidosPendentes: verCompras ? prazosBrutos?.pedidosPendentes ?? 0 : 0,

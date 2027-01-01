@@ -97,6 +97,16 @@ describe("Precisa da sua atenção (Painel operacional)", () => {
     expect(txt(caixa)).not.toContain("R$");
   });
 
+  it("solicitação urgente: o cartão fica em vermelho e diz quantas; uma só abre ela, com a sugestão", () => {
+    render(createElement(SecaoAtencao, { d: { ...D, urgentes: 1, solicitacaoId: "s9" }, verSolicitacoes: true }));
+    expect(txt($('[data-cartao="solicitacoes"]'))).toBe("3 Solicitações aguardando triagem 1 urgente · 2 do portal ou QR Code · 1 do WhatsApp");
+    expect($('[data-cartao="solicitacoes"] .text-atrasado')).not.toBeNull();
+    expect(href('[data-numero-painel="solicitacoes"]')).toBe(URL_SOLICITACOES);
+    render(createElement(SecaoAtencao, { d: { ...D, solicitacoes: 1, origem: { portal: 1, whatsapp: 0 }, urgentes: 0, solicitacaoId: "s9" }, verSolicitacoes: true }));
+    expect(href('[data-numero-painel="solicitacoes"]')).toBe("/solicitacoes?id=s9");
+    expect($('[data-cartao="solicitacoes"] .text-atrasado')).toBeNull();
+  });
+
   it("sem nada pendente, os números ficam neutros e dizem que está em dia; sem a triagem, só as atrasadas", () => {
     render(createElement(SecaoAtencao, { d: { atrasadas: 0, maiorAtraso: 0, solicitacoes: 0, origem: { portal: 0, whatsapp: 0 } }, verSolicitacoes: false }));
     expect($('[data-cartao="atrasadas"] .text-atrasado')).toBeNull();

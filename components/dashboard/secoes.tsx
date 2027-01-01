@@ -1,3 +1,4 @@
+import { hrefSolicitacoesPendentes, textoUrgentes } from "@/lib/solicitacoes";
 import Link from "next/link";
 import { LogoBanco } from "@/components/financeiro/logo-banco";
 import { CartaoNumero, Painel, TituloSecao } from "@/components/dashboard/ui";
@@ -9,7 +10,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { DIAS_ORCAMENTO_PARADO, HREF_A_FATURAR, hrefSemResposta } from "@/lib/orcamentos/ciclo";
 import { GraficoFaturamento, GraficoFluxoPainel } from "@/components/dashboard/graficos";
 import {
-  dataVencimento, HREF_ATIVIDADES_ATRASADAS, HREF_SOLICITACOES, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber, hrefVendasDoPeriodo, textoMaiorAtraso, textoOrigens, textoVariacao, hrefPagarAmanha, hrefReceberAmanha, HREF_NAO_INICIADAS, HREF_PARADAS, HREF_PRAZO_HOJE, textoMotivos, hrefSemana,
+  dataVencimento, HREF_ATIVIDADES_ATRASADAS, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber, hrefVendasDoPeriodo, textoMaiorAtraso, textoOrigens, textoVariacao, hrefPagarAmanha, hrefReceberAmanha, HREF_NAO_INICIADAS, HREF_PARADAS, HREF_PRAZO_HOJE, textoMotivos, hrefSemana,
   type ParteFinanceira,
 } from "@/lib/dashboard/visao-geral";
 import { hrefConversa } from "@/lib/alertas/pendencias";
@@ -121,9 +122,10 @@ export function SecaoAtencao({ d, verSolicitacoes }: { d: AtencaoDeSempre & Part
         {orcamentos > 0 && <CartaoNumero id="orcamentos-parados" valor={n(orcamentos)} href={hrefSemResposta(DIAS_ORCAMENTO_PARADO)} tom="atencao"
           rotulo={orcamentos === 1 ? "Orçamento sem resposta" : "Orçamentos sem resposta"} extra={`Enviados há ${DIAS_ORCAMENTO_PARADO} dias ou mais`} />}
         {verSolicitacoes && (
-          <CartaoNumero id="solicitacoes" baixo={emDia} valor={d.solicitacoes.toLocaleString("pt-BR")} href={HREF_SOLICITACOES}
+          <CartaoNumero id="solicitacoes" baixo={emDia} valor={d.solicitacoes.toLocaleString("pt-BR")} href={hrefSolicitacoesPendentes(d.solicitacoes, d.solicitacaoId)}
             rotulo={d.solicitacoes === 1 ? "Solicitação aguardando triagem" : "Solicitações aguardando triagem"}
-            extra={d.solicitacoes > 0 ? textoOrigens(d.origem) : "Nenhuma solicitação nova"} />
+            tom={d.urgentes ? "saida" : undefined}
+            extra={d.solicitacoes > 0 ? [textoUrgentes(d.urgentes), textoOrigens(d.origem)].filter(Boolean).join(" · ") : "Nenhuma solicitação nova"} />
         )}
       </div>
     </section>

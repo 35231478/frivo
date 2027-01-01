@@ -130,6 +130,14 @@ describe.skipIf(!URL_PG)("Despacho nas Pendências (PostgreSQL real)", () => {
     const item = itemPendencia("chamadosPortal", c);
     expect(item.href.split("?")[0]).toBe("/solicitacoes");
     expect((await carregarSolicitacoes("e1", spDaUrl(item.href), sessao.atual.user)).total).toBe(item.valor);
+    // A urgente (Alta, da urgência do cliente, ou Crítica) vai escrita na linha, sem somar de novo no número
+    expect([item.detalhe ?? null, c.chamadosUrgentes]).toEqual([null, 0]);
+    await prisma.ordemServico.update({ where: { id: "sol1" }, data: { prioridade: "ALTA" } });
+    await prisma.ordemServico.update({ where: { id: "sol2" }, data: { prioridade: "CRITICO" } });
+    const u = await contar();
+    expect([u.chamadosPortal, u.chamadosUrgentes, u.total, itemPendencia("chamadosPortal", u).detalhe]).toEqual([c.chamadosPortal, 2, c.total, "2 urgentes"]);
+    const { dadosAtencao } = await import("@/lib/dashboard/visao-geral-server");
+    expect(await dadosAtencao("e1", sessao.atual.user)).toMatchObject({ solicitacoes: u.chamadosPortal, urgentes: 2 });
     await prisma.ordemServico.deleteMany({ where: { id: { in: ["sol1", "sol2"] } } });
   });
 

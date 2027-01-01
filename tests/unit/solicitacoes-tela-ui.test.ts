@@ -48,6 +48,15 @@ describe("Solicitações no padrão do Field", () => {
     for (const parte of ["Não gela", "Rita · 11", "Equipamento parado", "Normal", "2, na OS"]) expect(txt('[data-solicitacao-aberta="s1"]')).toContain(parte);
     expect($("[data-abrir-os]")!.getAttribute("href")).toBe("/ordens/s1");
   });
+  it("o que o cliente pediu aparece no cartão e, na aberta, antes da sugestão, com a urgência", async () => {
+    await montar("id=s1");
+    expect(txt('[data-solicitacao="s1"] [data-pedido-no-cartao]')).toBe("Não gela");
+    expect($('[data-solicitacao="s2"] [data-pedido-no-cartao]')).toBeNull();
+    expect(txt("[data-urgencia-aberta]")).toBe("Urgente: Equipamento parado");
+    const pedido = $('[data-solicitacao-aberta="s1"] [data-pedido-cliente]')!, sugestao = $("[data-sugestao-chamado]")!;
+    expect(pedido.compareDocumentPosition(sugestao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(txt('[data-solicitacao-aberta="s1"]').match(/Equipamento parado/g)).toHaveLength(1);
+  });
   it("aceitar abre o agendamento ali mesmo; aceita, a lista é lida de novo", async () => {
     await montar("id=s1");
     await clicar('[data-aceitar-solicitacao="s1"]');

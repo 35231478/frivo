@@ -23,7 +23,7 @@ import { avisoDoItem, escopoDoItem, itemPendencia, type DadosPendencias, type Id
 import { assinaturaDoAviso, type AvisoDoNumero } from "@/lib/alertas/lidos";
 import { NO_FIM_DA_ABA, contaNoTotal, textoDoTotal } from "@/lib/alertas/resumo";
 import { soInforma, type IdDispensavel } from "@/lib/alertas/dispensados";
-import { URL_SOLICITACOES } from "@/lib/solicitacoes";
+import { hrefSolicitacoesPendentes, textoUrgentes } from "@/lib/solicitacoes";
 import { AVISO_PEDIDO_PARADO, urlDoAvisoOs } from "@/lib/listas/avisos-os";
 import { escopoDoSino } from "@/lib/alertas/sino";
 import { COR_TOM, ICONE_PENDENCIA } from "@/components/alertas/icones-pendencia";
@@ -366,8 +366,12 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
   useLerAoAbrir(pathname, naoLidas);
   // A lista do sino, na ordem de sempre: só os itens com algo a fazer (o lido fica, apagado, enquanto estiver de pé).
   // Sem nenhum, "Nada pendente". Children.toArray tira os nulos (e os false) e o filtro tira os itens com 0.
+  // Com urgente, as solicitações abrem a lista: no celular, a linha de sempre fica fora da primeira tela
+  const chamadosUrgentes = alertas?.chamadosUrgentes ?? 0;
+  const solicitacoes = podeVer("ordens") && <AlertaItem href={hrefSolicitacoesPendentes(alertas?.chamadosPortal ?? 0, alertas?.chamadoPortalId)} icone={Headset} cor={chamadosUrgentes ? "text-atrasado" : "text-acento"} label="Solicitações de clientes" valor={alertas?.chamadosPortal ?? 0} detalhe={textoUrgentes(chamadosUrgentes)} {...toque("chamadosPortal")} />;
   const itensDoSino = Children.toArray((
     <>
+      {chamadosUrgentes > 0 && solicitacoes}
       {podeVer("orcamentos") && (alertas?.leadsSite ?? 0) > 0 && <AlertaItem href={hrefLeadsSite(alertas?.leadsSite, alertas?.leadSiteId)} icone={Globe} cor="text-primary-600" label="Novos leads do site" valor={alertas?.leadsSite ?? 0} {...toque("leadsSite")} />}
       {podeVer("orcamentos") && <AlertaItem href={umOuLista(alertas?.orcamentosRespondidos, alertas?.orcamentoRespondidoId, (id) => `/orcamentos/${id}`, "/orcamentos?resposta=nova&periodo=todos")} icone={MessageSquareReply} cor="text-acento" label="Respostas de orçamentos" valor={alertas?.orcamentosRespondidos ?? 0} {...toque("orcamentosRespondidos")} />}
       {doPainel("descontosAAprovar")}
@@ -428,7 +432,7 @@ export function Header({ session, avatarUrl, frivoIA = false, planoAparece = fal
       {podeVer("compras") && <AlertaItem href="/compras/pedidos?abertos=1" icone={ShoppingCart} cor="text-atencao" label="Compras pendentes" valor={alertas?.pedidosPendentes ?? 0} {...toque("pedidosPendentes")} />}
       {doPainel("whatsappSemResposta")}
       {doPainel("whatsappSemOs")}
-      {podeVer("ordens") && <AlertaItem href={URL_SOLICITACOES} icone={Headset} cor="text-acento" label="Solicitações de clientes" valor={alertas?.chamadosPortal ?? 0} {...toque("chamadosPortal")} />}
+      {!chamadosUrgentes && solicitacoes}
       {doPainel("osSemTecnico")}
       {doPainel("osAtrasadas")}
       {/* Prazo de ATENDIMENTO do contrato (comparecer / resolver) — não é o prazo de execução da OS. Só aparece quando há o que ver */}
