@@ -300,6 +300,10 @@ export function msgRelatorioAprovado(a: { osId: string; osNumero: string; client
   return { titulo: `Relatório aprovado: ${a.osNumero}`, corpo: juntar(a.cliente, a.quem ? `por ${curto(a.quem, 60)}` : null), url: urlOs(a.osId), tag: `relatorio-${a.osId}`, acao: "Abrir OS" };
 }
 
+/** O modelo do relatório exige responsável técnico: a OS concluiu, e ele revisa e assina */
+export const msgRelatorioParaAssinar = (a: { osId: string; osNumero: string; cliente?: string | null }): MensagemPush =>
+  ({ titulo: `Relatório para assinar: ${a.osNumero}`, corpo: juntar(a.cliente), url: `/ordens/${a.osId}/relatorio`, tag: `relatorio-rt-${a.osId}`, acao: "Revisar" });
+
 /** O escritório corrigiu o valor ou a categoria antes de pagar: o colaborador vê o valor novo e o motivo */
 export function msgDespesaCorrigida(a: { despesaId: string; descricao?: string | null; valor: number; motivo: string }, url: string): MensagemPush {
   return { titulo: "Despesa corrigida pelo escritório", corpo: juntar(curto(a.descricao, 60), new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(a.valor), `Motivo: ${curto(a.motivo, 60)}`), url, tag: `despesa-corrigida-${a.despesaId}`, acao: "Ver" };

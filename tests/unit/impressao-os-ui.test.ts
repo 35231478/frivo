@@ -70,7 +70,7 @@ describe("tela Impressão da OS", () => {
     } }]);
     // Leva 3 da padronização: a confirmação do salvar é o toast (não mais o texto verde na tela)
     const { toast } = await import("@/components/ui/avisos");
-    expect(vi.mocked(toast).mock.calls.map((c) => c[0])).toEqual(["Configuração salva. Vale para os próximos relatórios abertos ou impressos."]);
+    expect(vi.mocked(toast).mock.calls.map((c) => c[0])).toEqual(["Configuração salva. Vale para os próximos relatórios."]);
     expect($('[role="alert"]')).toBeNull();
   });
 
@@ -92,7 +92,7 @@ describe("tela Impressão da OS", () => {
       tiposOs: [{ id: "t1", nome: "Higienização", modeloRelatorio: "HIGIENIZACAO", relatorioFotosPorEquipamento: 2 }, { id: "t2", nome: "Corretiva", modeloRelatorio: null, relatorioFotosPorEquipamento: null }],
       higienizacaoInicial: { produto: "Bactericida Fictício", fabricante: "Química Exemplo", registro: "MS 0", metodo: "Pulverização" }, especialidadesInicial: false,
     });
-    expect($("[data-vale-nos-emitidos]")!.textContent).toBe("Ao salvar, o link e o PDF dos relatórios já enviados também mudam.");
+    expect($("[data-vale-nos-proximos]")!.textContent).toBe("Vale para os próximos relatórios. O relatório já emitido não muda.");
     await clicar(botao("Salvar"));
     expect(enviados[0].corpo).toMatchObject({ modelosPorTipo: { t1: "HIGIENIZACAO", t2: null }, fotosPorTipo: { t1: 2, t2: null }, higienizacao: { produto: "Bactericida Fictício" }, mostrarEspecialidadesTecnico: false, tempos: { ativo: true, cliente: false } });
     await clicar(botao("Voltar ao padrão"));
@@ -101,7 +101,7 @@ describe("tela Impressão da OS", () => {
     const { antes: _aberto, ...gravado } = enviados[1].corpo;
     expect(gravado).toEqual({
       ...CONFIG_RELATORIO_PADRAO, tempos: { ativo: true, cliente: true }, mostrarEspecialidadesTecnico: true,
-      modelosPorTipo: { t1: null, t2: null }, fotosPorTipo: { t1: null, t2: null }, higienizacao: { produto: null, fabricante: null, registro: null, metodo: null },
+      modelosPorTipo: { t1: null, t2: null }, modelosEmpresaPorTipo: { t1: null, t2: null }, fotosPorTipo: { t1: null, t2: null }, higienizacao: { produto: null, fabricante: null, registro: null, metodo: null },
     });
   });
 

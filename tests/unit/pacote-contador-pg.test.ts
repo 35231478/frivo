@@ -425,6 +425,33 @@ describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
     }
   });
 
+  it("mensalidade do mês sem fatura: avisa só a prevista do contrato ativo que se fatura à mão", async () => {
+    const { conferenciaDoMes } = await import("@/lib/contador/fechamento-server");
+    const contrato = (id: string, dados: object, conta: object = {}) => prisma.contrato.create({ data: {
+      id, empresaId: "e1", clienteId: "c1", numero: id, tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", dataInicio: new Date("2026-01-01"), valorMensal: 450, ...dados,
+      contasReceber: { create: { empresaId: "e1", clienteId: "c1", numero: `${id}/202608`, descricao: "Mensalidade", valor: 450, dataVencimento: new Date("2026-08-31"), refAno: 2026, refMes: 8, status: "PREVISTO", ...conta } },
+    } });
+    const ids = ["ctM", "ctAuto", "ctPago", "ctCanc", "ctSet"];
+    try {
+      expect((await conferenciaDoMes("e1", "2026-08")).mensalidadesAFaturar).toBe(0);
+      await contrato("ctM", {});
+      await contrato("ctAuto", { faturamentoAutomatico: true }); // a rotina diária cobra
+      await contrato("ctPago", {}, { status: "RECEBIDO" });
+      await contrato("ctCanc", { status: "CANCELADO" });
+      await contrato("ctSet", {}, { refMes: 9 });
+      expect((await conferenciaDoMes("e1", "2026-08")).mensalidadesAFaturar).toBe(1);
+      expect((await conferenciaDoMes("e2", "2026-08")).mensalidadesAFaturar).toBe(0);
+      // Faturada: a cobrança passa a ser da fatura e o aviso sai
+      const m = await prisma.medicao.create({ data: { id: "mM", empresaId: "e1", clienteId: "c1", numero: "mM", tokenPublico: "tok-mM", status: "PC_RECEBIDO" } });
+      await prisma.contaReceber.updateMany({ where: { contratoId: "ctM" }, data: { medicaoId: m.id } });
+      expect((await conferenciaDoMes("e1", "2026-08")).mensalidadesAFaturar).toBe(0);
+    } finally {
+      await prisma.contaReceber.deleteMany({ where: { contratoId: { in: ids } } });
+      await prisma.medicao.deleteMany({ where: { id: "mM" } });
+      await prisma.contrato.deleteMany({ where: { id: { in: ids } } });
+    }
+  });
+
   it("receita do mês sem NFS-e e mês reaberto depois do envio: o aviso antes de enviar, e some quando se resolve", async () => {
     const { conferenciaDoMes } = await import("@/lib/contador/fechamento-server");
     const agosto = async (empresaId = "e1") => {

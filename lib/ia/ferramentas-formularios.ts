@@ -62,7 +62,7 @@ const detalhes = (alertas: readonly AlertaFormulario[], max = 15) => alertas.sli
 /** O cliente citado: um só (ou nenhum achado); com parecidos, a IA pergunta qual */
 async function clienteDaPergunta(nome: string | undefined, ctx: ContextoIA) {
   if (!nome) return { ids: undefined as string[] | undefined };
-  const achados = await acharClientesIA(nome, ctx.empresaId, { visiveis: clientesVisiveis(ctx) });
+  const achados = await acharClientesIA(nome, ctx.empresaId, { visiveis: clientesVisiveis(ctx), memoria: ctx.memoria });
   if (!achados.length) return { erro: { encontrados: 0, mensagem: `Nenhum cliente com "${t(nome, 80)}" nesta empresa.` } };
   return { ids: achados.map((c) => c.id), nomes: achados.map((c) => c.nomeFantasia || c.nome) };
 }

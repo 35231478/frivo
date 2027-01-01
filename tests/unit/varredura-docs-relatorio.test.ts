@@ -85,7 +85,7 @@ describe("DOC-34: o fecho do relatório", () => {
       expect(src, f).toContain("executadoPorDoRelatorio(relatorio)");
       expect(src, f).toContain("executadoPor={executadoPor}");
     }
-    expect(ler("lib/relatorio-os/executado-por-server.ts")).toMatch(/executadoPorDoRelatorio[\s\S]*executadoPorConforme\(rel\.empresaId, \(\) =>/);
+    expect(ler("lib/relatorio-os/executado-por-server.ts")).toMatch(/executadoPorDoRelatorio[\s\S]*executadoPorConforme\(rel\.ordemServicoId, rel\.empresaId, \(\) =>/);
   });
 });
 

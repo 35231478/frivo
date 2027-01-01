@@ -18,6 +18,7 @@ export async function carregarFichaCliente(id: string, empresaId: string, quem?:
     where: { id, empresaId },
     include: {
       responsavelTecnico: { select: { id: true, nome: true, crea: true } },
+      relatorioModelo: { select: { id: true, nome: true } },
       tabelaPreco: { select: { nome: true, ativo: true } },
       unidades: { where: { ativo: true }, orderBy: [{ principal: "desc" }, { nome: "asc" }] },
       anexos: { select: { id: true, nome: true, tipo: true, tamanho: true, criadoEm: true }, orderBy: { criadoEm: "desc" } },

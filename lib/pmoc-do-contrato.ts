@@ -76,6 +76,8 @@ export interface PlanoDoLocal {
   equipamentos?: number;
   /** O que falta para publicar o rascunho, já contando o RT e a ART que o contrato tem (lib/pmoc › pendenciasPublicacao) */
   falta?: string[];
+  /** Rascunho sem técnico nem equipe no plano, e o contrato também sem a Equipe da preventiva: as OS nasceriam sem ninguém */
+  semExecutor?: boolean;
   /** A assinatura do cliente no sistema (lib/pmoc-assinatura) */
   assinatura?: AssinaturaDoPlano;
 }
@@ -90,6 +92,8 @@ export function andamentoDosPlanos(locais: LocalDoContrato[]) {
     /** Falta a ART ou o RT em algum rascunho: a tela pede uma vez, para todos */
     faltaArt: rascunhos.some((p) => p.falta?.some((f) => f.includes("ART"))),
     faltaRt: rascunhos.some((p) => p.falta?.some((f) => f.includes("Responsável Técnico"))),
+    /** Opcional: algum rascunho geraria OS sem ninguém. A tela oferece escolher uma vez, para todos */
+    semExecutor: rascunhos.some((p) => p.semExecutor),
     /** Publicados sem a assinatura do cliente (ou alterados depois dela) */
     semAssinatura: publicados.filter((p) => p.assinatura && p.assinatura.situacao !== "ASSINADO"),
   };

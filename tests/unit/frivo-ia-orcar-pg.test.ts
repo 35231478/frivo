@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { type Permissoes } from "@/lib/permissoes";
-import { montarEdicaoOrcar, type EdicaoOrcar, type FormularioOrcar } from "@/lib/ia/orcar";
+import { comOpcao, montarEdicaoOrcar, type EdicaoOrcar, type FormularioOrcar } from "@/lib/ia/orcar";
 import { AGORA, PESSOAS, ctxDe, semear, type Persona } from "./helpers/prova-ia/semente";
 import { semearOrcar } from "./helpers/prova-ia/semente-orcar";
 import { modeloSimulado } from "./helpers/prova-ia/modelo-simulado";
@@ -195,6 +195,52 @@ describe.skipIf(!URL_PG)("Frivo IA: orçamento pela conversa (PostgreSQL real)",
     expect(itemDe(r.p!.orcar!)).toEqual(["Carga de fluido refrigerante", 1, null, "SEM"]);
   });
 
+  /* memória da empresa (docs/frivo-ia/memoria-da-empresa.md) */
+  const regra = (valor: string, x = {}) => prisma.iaMemoria.create({ data: { empresaId: "e1", tipo: "produto", gatilho: "caninho", dito: "caninho", valor, situacao: "ATIVA", confirmadoPor: PESSOAS.dono.usuarioId, confirmadoEm: AGORA, ...x } });
+  const doCaninho = async (ctx = ctxDe("dono")) => (await pedir("faz um orçamento pro Bom Preço: 10 caninho", { cliente: "Bom Preço", itens: [{ descricao: "caninho", quantidade: 10, produto: true }] }, ctx)).p!;
+
+  it("memória da empresa: o outro nome do produto entra no cartão, que diz qual regra usou, e o uso é contado", async () => {
+    await regra("ptubo", { empresaId: "e2" });
+    expect(itemDe((await doCaninho()).orcar!)).toEqual(["Caninho", 10, null, "SEM"]);
+    await regra("ptubo");
+    const p = await doCaninho();
+    expect([itemDe(p.orcar!), p.aprendidos]).toEqual([["Tubo de cobre 1/4 e 1/2", 10, 45, "CADASTRO"], ['"caninho" é Tubo de cobre 1/4 e 1/2']]);
+    const r = await confirmar(p.token, montarEdicaoOrcar(p.orcar!)!);
+    expect(r.status, r.texto).toBe(200);
+    expect(await prisma.iaMemoria.findFirst({ where: { empresaId: "e1" }, select: { usos: true } })).toEqual({ usos: 1 });
+    // O nome igual ao do cadastro e o serviço identificado ganham da regra
+    await prisma.iaMemoria.updateMany({ data: { gatilho: "suporte para condensadora" } });
+    const f = (await pedir("faz um orçamento pro Bom Preço: suporte para condensadora", { cliente: "Bom Preço", itens: [{ descricao: "suporte para condensadora", produto: true }] })).p!;
+    expect([f.orcar!.itens[0].catalogoId, f.aprendidos]).toEqual(["psup", undefined]);
+    await prisma.iaMemoria.updateMany({ data: { gatilho: "higienizacao de split" } });
+    expect((await pedir("faz um orçamento pro Bom Preço: higienização de split", { cliente: "Bom Preço", itens: [{ descricao: "higienização de split" }] })).p!.orcar!.itens[0].catalogoId).toBe("sh");
+  });
+
+  it("memória da empresa: o mesmo produto escolhido pela terceira vez pergunta, e só o Sim de quem cria orçamento grava", async () => {
+    const trocar = async () => {
+      const p = (await pedir("faz um orçamento pro Bom Preço: 2 tubo de cobre", { cliente: "Bom Preço", itens: [{ descricao: "tubo de cobre", quantidade: 2, produto: true }] })).p!;
+      // Dois tubos servem: a escolha é da pessoa, entre os parecidos do cartão
+      const i = p.orcar!.itens[0];
+      expect(i.catalogoId).toBeNull();
+      const e = montarEdicaoOrcar({ ...p.orcar!, itens: [comOpcao(i, i.opcoes.find((o) => o.id === "ptubo")!, true)] })!;
+      const r = await confirmar(p.token, e);
+      expect(r.status, r.texto).toBe(200);
+      return r.json.feito.pergunta;
+    };
+    expect([await trocar(), await trocar()]).toEqual([undefined, undefined]);
+    const pergunta = await trocar();
+    expect(pergunta).toMatchObject({ tipo: "produto", gatilho: "tubo de cobre", opcoes: [{ valor: "ptubo", rotulo: "Sim" }] });
+    expect(await prisma.iaMemoria.count()).toBe(0);
+    const responder = async (acoes: string[]) => {
+      entrar("dono", { orcamentos: Object.fromEntries(acoes.map((a) => [a, true])) } as unknown as Permissoes, "TECNICO_ESCRITORIO");
+      const { POST } = await import("@/app/api/ia/memoria/route");
+      return (await POST(new NextRequest("http://localhost/api/ia/memoria", { method: "POST", body: JSON.stringify({ tipo: "produto", gatilho: "tubo de cobre", valor: "ptubo" }), headers: { "content-type": "application/json" } }))).status;
+    };
+    expect(await responder(["visualizar"])).toBe(403);
+    expect(await responder(["visualizar", "criar"])).toBe(200);
+    expect(await prisma.iaMemoria.findFirst({ select: { valor: true, situacao: true } })).toEqual({ valor: "ptubo", situacao: "ATIVA" });
+  });
+
   it("dois clientes parecidos: pergunta, sem cartão", async () => {
     const r = await pedir("instalação de um split de 12 mil na clínica vida", { cliente: "clínica vida", itens: [{ descricao: "instalação de split de 12 mil" }] });
     expect(r.propostas ?? []).toEqual([]);
@@ -219,6 +265,17 @@ describe.skipIf(!URL_PG)("Frivo IA: orçamento pela conversa (PostgreSQL real)",
     expect(p!.avisos[0]).toBe("Instalação de split hi-wall 18.000 BTU/h: metro a mais sem preço no cadastro. Confira o valor para 7 m.");
     expect((await confirmar(p!.token, montarEdicaoOrcar(p!.orcar!)!)).status).toBe(200);
     expect((await novo()).servicos[0].observacao).toBe("Linha de 7 m por unidade.");
+  });
+
+  // Soma do Pacote BK. À mão: 3 x 650,00 = 1.950,00; tubo 3 x 5 m x 45,00 = 675,00; suporte 3 x 60,00 = 180,00
+  it("material cobrado à parte acompanha a quantidade: o total do cartão é o que se grava", async () => {
+    await prisma.configuracao.upsert({ where: { empresaId: "e1" }, create: { empresaId: "e1", orcamentoCobrancaMateriais: "A_PARTE" }, update: { orcamentoCobrancaMateriais: "A_PARTE" } });
+    const { p } = await frase();
+    expect(limpa(p!.linhas.at(-1)!)).toBe("Total: R$ 2.805,00");
+    const r = await confirmar(p!.token, montarEdicaoOrcar(p!.orcar!)!);
+    expect(r.status, r.texto).toBe(200);
+    const o = await novo();
+    expect([Number(o.totalGeral), o.produtos.map((x: any) => [Number(x.quantidade), Number(x.valorTotal)])]).toEqual([2805, [[15, 675], [3, 180]]]);
   });
 
   it("o cadastro que mudou depois do cartão: nada é gravado", async () => {

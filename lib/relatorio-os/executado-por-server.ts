@@ -4,7 +4,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { assinaturaComoDataUrl } from "@/lib/colaborador/assinatura-server";
-import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
+import { configDaOs } from "@/lib/relatorio-os/modelo-server";
 import { mostraSecao } from "@/lib/relatorio-os/config";
 import { quemAtendeu, type PessoaQueAtendeu } from "@/lib/relatorio-os/quem-atendeu";
 import { fotosDasEquipes } from "@/lib/equipes/foto";
@@ -105,7 +105,7 @@ export async function executadoPorDoToken(token: string): Promise<ExecutorRelato
  * configuração "Executado por" da versão do cliente, como o relatório da atividade.
  */
 export async function executadoPorDoRelatorio(rel: { empresaId: string; ordemServicoId: string; escopo?: string | null; atividadeId?: string | null }): Promise<ExecutorRelatorio[]> {
-  return executadoPorConforme(rel.empresaId, () => rel.escopo === "ATIVIDADE" && rel.atividadeId
+  return executadoPorConforme(rel.ordemServicoId, rel.empresaId, () => rel.escopo === "ATIVIDADE" && rel.atividadeId
     ? executadoPorDaAtividade(rel.atividadeId, rel.empresaId)
     : executadoPorDaOs(rel.ordemServicoId, rel.empresaId));
 }
@@ -114,6 +114,6 @@ export async function executadoPorDoRelatorio(rel: { empresaId: string; ordemSer
  * Para a página/PDF que não recebe a configuração (relatório da atividade): a lista, ou vazia quando a empresa
  * desligou "Executado por" em Configurações › Impressão da OS.
  */
-export async function executadoPorConforme(empresaId: string, carregar: () => Promise<ExecutorRelatorio[]>): Promise<ExecutorRelatorio[]> {
-  return mostraSecao(await getConfigRelatorio(empresaId), "executadoPor") ? carregar() : [];
+export async function executadoPorConforme(osId: string, empresaId: string, carregar: () => Promise<ExecutorRelatorio[]>): Promise<ExecutorRelatorio[]> {
+  return mostraSecao((await configDaOs(osId, empresaId)).config, "executadoPor") ? carregar() : [];
 }

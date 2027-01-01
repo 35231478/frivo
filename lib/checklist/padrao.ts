@@ -138,6 +138,10 @@ const C = {
   fluido: { texto: "Carga de fluido refrigerante e verificação de vazamentos" },
 } satisfies Record<string, ItemChecklistPadrao>;
 
+/** O item do fluido refrigerante: o texto dos SQLs das etapas 1 e 2 e o de hoje (a empresa nova nasce com o de hoje) */
+export const ITEM_GAS_ANTIGO: ItemChecklistPadrao = B.gas;
+export const ITEM_FLUIDO: ItemChecklistPadrao = C.fluido;
+
 /** A Condensadora: limpeza, ventilador e hélice, gabinete e dreno, fixação e vibração, elétrica e capacitor, fluido
  * refrigerante, pressões e correntes (medição: número + unidade; sem medição, "Não se aplica"), isolamento e teste. */
 export const TIPO_PADRAO_CONDENSADORA: TipoPadrao = {

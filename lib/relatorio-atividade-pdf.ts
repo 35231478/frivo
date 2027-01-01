@@ -49,6 +49,7 @@ import { textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
 import { CAMPOS_PRODUTO_APLICADO } from "@/lib/relatorio-os/modelos";
 import type { PessoaQueAtendeu } from "@/lib/relatorio-os/quem-atendeu";
 import { alturaQuemAtendeu, desenharQuemAtendeu, type QuemAtendeuPdf } from "@/lib/pdf/quem-atendeu";
+import type { AssinaturaRt } from "@/lib/relatorio-os/revisao-rt";
 
 /** Teto de fotos do PDF guardado no armazenamento: a visita grande do teste de campo (99 fotos) cabe com folga */
 export const MAX_FOTOS_PDF = 400;
@@ -84,6 +85,8 @@ export interface DadosRelatorioAtividadePdf {
    * equipamentos já vêm como o documento mostra). Ausente: o PDF de antes (título "Relatório de atividade")
    */
   conteudo?: ConteudoAtividade | null;
+  /** O modelo exige responsável técnico: a revisão assinada por ele fecha o documento */
+  revisaoRt?: AssinaturaRt | null;
   /** R4: o código de verificação e o endereço completo do original (o link do relatório), que vira o QR */
   verificacao?: { codigo: string; url: string | null } | null;
   /**
@@ -873,6 +876,7 @@ async function visita(
   // Sem "Assinaturas", o fecho fica só com quem executou ("Executado por"), sem o RT do contrato; sem as duas, não sai
   const comAssinaturas = ve(x, "assinaturas");
   const responsavel = responsavelTecnico({
+    revisao: x.revisaoRt,
     contrato: comAssinaturas ? x.os.contrato : null, pmoc: comAssinaturas ? x.os.pmoc : null, executores, tecnico: comAssinaturas ? a.tecnico : null, concluidaEm: a.concluidaEm,
   });
   const [assinaturaResp, assinaturaCliente] = await Promise.all([embutirFoto(pdf, responsavel?.assinatura ?? null), aceite?.assinatura ? embutirFoto(pdf, aceite.assinatura) : null]);

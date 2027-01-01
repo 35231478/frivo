@@ -97,8 +97,8 @@ export async function POST(req: NextRequest) {
     if (semVaga) return NextResponse.json({ erro: semVaga, limitePlano: "tecnicos" }, { status: 409 });
   }
   // Empresa nova: o cadastro curto (sem a aba Habilidades) já nasce com todos os tipos de OS. Sem isto, o técnico
-  // recém-cadastrado não aparecia em OS nenhuma
-  const competenciaIds = body.competenciaIds === undefined && funcao.tipoEquipe === "CAMPO" && (await empresaComecouAgora(empresaId))
+  // recém-cadastrado não aparecia em OS nenhuma. Vale também para o feito dentro da OS, que manda só o tipo dela
+  const competenciaIds = (body.competenciaIds === undefined || body.cadastroCurto === true) && funcao.tipoEquipe === "CAMPO" && (await empresaComecouAgora(empresaId))
     ? (await prisma.tipoOs.findMany({ where: { empresaId, ativo: true }, select: { id: true } })).map((t) => t.id)
     : idsDoCorpo;
   // Leva J: a jornada em faixas (ou, de um cliente antigo, os campos antigos)

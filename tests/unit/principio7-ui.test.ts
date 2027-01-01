@@ -72,7 +72,7 @@ describe("cadastro padrão", () => {
     expect(caixa.querySelector('[data-dica][aria-label^="Ajuda: Sobre"]')).toBeNull();
   });
 
-  it("caçada V30: o cadastro no feminino diz Ativas, Inativas e \"Criar primeira\"; o masculino continua no masculino", async () => {
+  it("caçada V30: o cadastro no feminino diz Ativas, Inativas e \"Nova\"; o masculino continua no masculino", async () => {
     const vazio = { itens: [], total: 0, pagina: 1, porPagina: 50, contagens: { ativos: 0, inativos: 0, todos: 0, todas: 0 } };
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(vazio), { status: 200, headers: { "Content-Type": "application/json" } })));
     const { CadastroPadrao } = await import("@/components/cadastros/cadastro-padrao");
@@ -81,7 +81,9 @@ describe("cadastro padrão", () => {
     expect(txt(caixa)).not.toContain("Inativos");
     act(() => root.unmount()); caixa.remove();
     await montar(createElement(CadastroPadrao, { entidade: "tabelas-preco" }));
-    expect(txt(caixa)).toContain("Criar primeira tabela de preços");
+    // O botão da lista vazia é o mesmo do topo (decisão do Edione, 31/12/2026)
+    expect(txt(caixa)).not.toContain("Criar primeir");
+    expect((txt(caixa).match(/Nova tabela de preços/g) ?? []).length).toBe(2);
     act(() => root.unmount()); caixa.remove();
     await montar(createElement(CadastroPadrao, { entidade: "centros-custo" }));
     expect(txt(caixa)).toContain("Inativos");

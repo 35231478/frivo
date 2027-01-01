@@ -197,8 +197,11 @@ O que liga, desliga, limita ou escreve algo padrão no Frivo, opção por opçã
 | Impressão da OS | 6 itens da atividade (Situação por equipamento; Foto de quem atendeu; Quem acompanhou; Conclusão e próximo passo; Produto aplicado; Método) | SECOES_ATIVIDADE | ligados | — | lib/relatorio-os/conteudo-atividade.ts, página e PDF | não | r4-conteudo, r4-pdf |
 | Impressão da OS | Mostrar especialidades do técnico | `mostrarEspecialidadesTecnico` | — | — | lib/relatorio-server.ts (mostrarEspecialidades) | não | leva-j-colaborador-pg |
 | Impressão da OS | Produto, fabricante, registro e método padrão | `relatorioHigienizacao`* | vazio | texto | higienização do relatório | não | r4-relatorio-pg |
-| Impressão da OS | Modelo do relatório por tipo de OS | `TipoOs`: `modeloRelatorio` | — | lista | relatorio-os/dados.ts; conteudo-atividade.ts | não | efeito-impressao-os, r4-conteudo |
+| Impressão da OS | Formato do relatório por tipo de OS | `TipoOs`: `modeloRelatorio` | — | lista | relatorio-os/dados.ts; conteudo-atividade.ts | não | efeito-impressao-os, r4-conteudo |
 | Impressão da OS | Fotos por equipamento, por tipo de OS | `relatorioFotosPorEquipamento` | todas | lista | relatorio-os/dados.ts; conteudo-atividade.ts | não | efeito-impressao-os, relatorio-cliente-a |
+| Impressão da OS | Modelos de relatório da empresa (nome; fotos, checklist, leituras, materiais, assinatura) | tabela `relatorio_modelos` | nenhum: vale o padrão da empresa | interruptores | lib/relatorio-os/modelo-server.ts (página e PDF) | parte 2 | relatorio-modelos-empresa-pg |
+| Impressão da OS | Modelo de relatório por tipo de OS | `TipoOs`: `relatorioModeloId` | Padrão da empresa | lista | lib/relatorio-os/modelo-server.ts | parte 2 | relatorio-modelos-empresa-pg |
+| Ficha do cliente | Modelo de relatório | `Cliente`: `relatorioModeloId` | Padrão da empresa | lista | lib/relatorio-os/modelo-server.ts | parte 2 | relatorio-modelos-empresa-pg |
 | Envio do relatório | Modo: Conferir / Automático ao concluir | `relatorioEnvioModo` | Conferir | — | lib/relatorio-envio/server.ts; os/ao-concluir-server.ts | dispara na conclusão do app | relatorio-automatico-pg, opcoes-dois-sentidos-pg |
 | Envio do relatório | Mensagem | `relatorioEnvioMensagem` | texto do sistema | máximo e link obrigatório | relatorio-envio/server.ts | não | opcoes-dois-sentidos-pg |
 | Retornos | Avisar com (dias) | `retornoAvisoDias` | 30 | 0 a 365 na tela e no servidor | lib/retornos/pendencia-server.ts; lista-server.ts; ao-concluir.ts | sim (oferta) | retorno-pendencia-pg, retorno-programado-pg |

@@ -10,7 +10,7 @@ Cliente, Local, Itens, Total, Prazo de execução, Validade, Garantia dos servi�
 | --- | --- |
 | Cliente | O nome dito. Dois parecidos: pergunta qual, sem cartão |
 | Local | O dito, ou o único do cliente. Com vários, a escolha fica no cartão |
-| Item | O serviço ou produto do cadastro. Sem certeza, os parecidos ficam para escolher |
+| Item | O serviço ou produto do cadastro, também pelo outro nome que a empresa ensinou. Sem certeza, os parecidos ficam para escolher |
 | Preço | Nesta ordem: dito na conversa, tabela do cliente, orçamento anterior, cadastro. Sem nenhum, em branco, com aviso |
 | Metros de linha | Os ditos, por unidade, quando o serviço tem kit com metros. O metro a mais soma pelo valor do kit |
 | Prazo | O dito, ou o do orçamento anterior |
@@ -32,6 +32,10 @@ Servem de base os orçamentos enviados, aprovados ou convertidos dos últimos 12
 - a linha com total digitado à mão e a de outra regra de cobrança de materiais.
 
 O preço usado é o de antes dos metros e materiais a mais daquele orçamento, para não somar duas vezes.
+
+## Memória da empresa
+
+O outro nome do cliente e o outro nome do produto valem aqui, e o cartão diz qual regra usou. O nome igual ao do cadastro e o serviço já identificado ganham da regra. Trocar o produto no cartão conta como correção: na terceira igual, o cartão confirmado pergunta. Serviço não tem outro nome na memória. Preço, prazo e garantia também não se aprendem: vêm do orçamento anterior.
 
 ## O que segura o Confirmar
 

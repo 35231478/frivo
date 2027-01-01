@@ -23,6 +23,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
+import { chaveHojeBR } from "@/lib/fuso";
 import { NextRequest } from "next/server";
 
 const URL_PG = process.env.PG_TESTE_URL;
@@ -118,7 +119,8 @@ interface CasoApi {
   mandaEmail?: boolean;
 }
 
-const mesAtual = () => new Date().toISOString().slice(0, 7);
+/** O mês de Brasília, como nas rotas: no último dia do mês, depois das 21 h, o de UTC já é o seguinte */
+const mesAtual = () => chaveHojeBR().slice(0, 7);
 let vez = 0;
 const chamado = (l: Lugar, extra: object = {}) => ({ descricao: `Chamado de teste ${++vez}`, unidadeId: `un-${l}`, urgencia: "NORMAL", ...extra });
 const arquivoPedido = { nome: "pc.pdf", tipo: "application/pdf", tamanho: 9, conteudo: PDF };

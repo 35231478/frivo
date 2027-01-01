@@ -27,6 +27,7 @@ import type { CampoDoAviso, FormularioOs } from "@/lib/ia/abrir-os";
 import type { entradaOs } from "@/lib/ia/abrir-os-entrada";
 import { nomeCli, t, type ContextoIA } from "@/lib/ia/base";
 import { normalizarFala, semAcento } from "@/lib/ia/entender";
+import { comMemoriaDoPedido, naoUsou, padraoAprendido, sugeriu } from "@/lib/ia/memoria-uso";
 import { acharCliente, acharTecnico, agendaDoDia, avisoDoCliente, instanteDe, passou, quando, selar, type ResultadoAcao } from "@/lib/ia/ferramentas-acoes";
 import { doMesmoServico, noTermoDaTela, semAbreviacao } from "@/lib/ia/termos-da-tela";
 
@@ -76,10 +77,12 @@ async function acharEquipamento(dito: string, clienteId: string, unidadeId: stri
 
 /* ───────── a equipe ───────── */
 
+const SELECT_EQUIPE = { id: true, nome: true, liderId: true, lider: { select: { nome: true } } } as const;
+
 async function acharEquipe(dito: string, ctx: ContextoIA, soPeloNome = false) {
   const equipes = await prisma.equipe.findMany({
     where: { empresaId: ctx.empresaId, status: "ATIVA" }, orderBy: { nome: "asc" },
-    select: { id: true, nome: true, liderId: true, lider: { select: { nome: true } } },
+    select: SELECT_EQUIPE,
   });
   const nome = dito.replace(/^\s*(?:a\s+|o\s+)?(?:equipe|time|turma|pessoal)\s+(?:d[aeo]\s+)?/i, "").trim() || dito;
   const porNome = citados(nome, equipes, (e) => [e.nome, rotuloEquipe(e.nome), e.nome.replace(/^equipe\s+/i, "")]);
@@ -154,7 +157,8 @@ async function acharTecnicos(ditos: string[], ctx: ContextoIA): Promise<{ tecnic
   return { tecnicos };
 }
 
-export async function prepararOs(i: z.infer<typeof entradaOs>, ctx: ContextoIA): Promise<ResultadoAcao> {
+export async function prepararOs(i: z.infer<typeof entradaOs>, sessao: ContextoIA): Promise<ResultadoAcao> {
+  const ctx = comMemoriaDoPedido(sessao, "preparar_os");
   if (i.data && !i.hora) return { faltando: "o horário da visita (agendar exige hora)" };
   if (i.hora && !i.data) return { faltando: "o dia da visita" };
   const avisos: { campo: CampoDoAviso; texto: string }[] = [];
@@ -203,6 +207,15 @@ export async function prepararOs(i: z.infer<typeof entradaOs>, ctx: ContextoIA):
     equipe = e.equipe!;
   }
 
+  // Ninguém dito: a equipe que a empresa aprendeu para o cliente. Se ela não puder ir, o campo fica em branco, sem erro
+  const semExecutor = !equipe && !tecnicos.length;
+  let equipeAprendida = false;
+  if (semExecutor) {
+    const id = await padraoAprendido(ctx, "equipe", clienteId || null);
+    equipe = id ? await prisma.equipe.findFirst({ where: { id, empresaId: ctx.empresaId, status: "ATIVA" }, select: SELECT_EQUIPE }) : null;
+    equipeAprendida = !!equipe;
+  }
+
   const tp = await acharTipo(i.tipo, clienteId, ctx);
   if (!("tipo" in tp)) return tp as Pendencia;
   const tipo = tp.tipo ?? null;
@@ -214,7 +227,8 @@ export async function prepararOs(i: z.infer<typeof entradaOs>, ctx: ContextoIA):
       select: { id: true, nome: true, competencias: { where: tipo ? { id: tipo.id } : undefined, select: { id: true }, take: 1 } },
     });
     const comp = composicaoDaEquipe({ liderId: equipe.liderId, membros: membros.map((m) => ({ id: m.id, nome: m.nome, ativo: true, competente: !tipo || m.competencias.length > 0 })) });
-    if (!comp && !tecnicos.length) return { erro: `A ${rotuloEquipe(equipe.nome)} não tem colaborador ${tipo ? `habilitado em ${tipo.nome}` : "ativo"}. Escolha outra equipe ou outro técnico.` };
+    if (!comp && equipeAprendida) equipe = null;
+    else if (!comp && !tecnicos.length) return { erro: `A ${rotuloEquipe(equipe.nome)} não tem colaborador ${tipo ? `habilitado em ${tipo.nome}` : "ativo"}. Escolha outra equipe ou outro técnico.` };
     const daEquipe = comp ? [comp.responsavel, ...comp.outros].map((id) => ({ id, nome: membros.find((m) => m.id === id)!.nome })) : [];
     responsavelId ??= comp?.responsavel ?? null;
     tecnicos = [...tecnicos, ...daEquipe.filter((m) => !tecnicos.some((x) => x.id === m.id))];
@@ -227,7 +241,7 @@ export async function prepararOs(i: z.infer<typeof entradaOs>, ctx: ContextoIA):
     if (passou(dataAgendada, ctx)) return { erro: "A data e a hora já passaram." };
   }
 
-  const execucao = {
+  let execucao = {
     ...(tipo && { tipoOsId: tipo.id }), tecnicoIds: tecnicos.map((x) => x.id), responsavelId, equipeId: equipe?.id ?? null,
     ...(dataAgendada && { dataAgendada: dataAgendada.toISOString() }),
   };
@@ -235,9 +249,14 @@ export async function prepararOs(i: z.infer<typeof entradaOs>, ctx: ContextoIA):
   let veiculoId: string | null = null;
   if (tecnicos.length) {
     const prep = await prepararExecucao(ctx.empresaId, execucao);
-    if ("erro" in prep) return { erro: prep.erro };
-    veiculoId = desligado(ctx, "veiculos") ? null : prep.execucao.veiculoId;
+    if ("erro" in prep) {
+      if (!equipeAprendida) return { erro: prep.erro };
+      equipe = null; tecnicos = []; responsavelId = null;
+      execucao = { ...execucao, tecnicoIds: [], responsavelId: null, equipeId: null };
+    } else veiculoId = desligado(ctx, "veiculos") ? null : prep.execucao.veiculoId;
   }
+  if (equipeAprendida && !equipe) naoUsou(ctx, "equipe");
+  if (semExecutor) sugeriu(ctx, { tipo: "equipe", clienteId: clienteId || null, valor: equipe?.id ?? null });
   const [veiculo, contrato] = await Promise.all([
     veiculoId ? prisma.veiculo.findFirst({ where: { id: veiculoId, empresaId: ctx.empresaId }, select: { placa: true, marca: true, modelo: true } }) : null,
     clienteId && !desligado(ctx, "contratos") ? contratoDoChamado(ctx.empresaId, clienteId, local?.id ?? null) : null,
@@ -248,7 +267,7 @@ export async function prepararOs(i: z.infer<typeof entradaOs>, ctx: ContextoIA):
   // O aviso ao cliente: pedido na fala, continua desmarcado. O cartão diz o que falta para ele sair
   const podeAvisarCliente = pode(ctx.permissoes, "ordens", "editar", ctx.role);
   if (i.avisarCliente) {
-    avisos.push({ campo: "avisarCliente", texto: !podeAvisarCliente ? "O seu perfil não envia aviso ao cliente." : dataAgendada ? "Aviso ao cliente pedido: marque a caixa no cartão para enviar." : "Aviso ao cliente pedido: informe a data e marque a caixa no cartão." });
+    avisos.push({ campo: "avisarCliente", texto: !podeAvisarCliente ? "Este perfil não envia aviso ao cliente." : dataAgendada ? "Aviso ao cliente pedido: marque a caixa no cartão para enviar." : "Aviso ao cliente pedido: informe a data e marque a caixa no cartão." });
   }
   if (dataAgendada) {
     for (const x of tecnicos.slice(0, 4)) (await agendaDoDia(x, dataAgendada, ctx)).forEach((texto) => avisos.push({ campo: "agenda", texto }));

@@ -290,7 +290,7 @@ export async function candidatosDaConta(
         empresaId, excluidaEm: null, status: { in: [...STATUS_RECEBER_ABERTA] }, dataVencimento: faixa,
         ...abertaDaConta,
       },
-      select: { id: true, numero: true, descricao: true, valor: true, valorRecebido: true, dataVencimento: true, ...CONTA_DO_CANDIDATO, ...CATEGORIA_DO_CANDIDATO, boletoStatus: true, cliente: { select: { nome: true, nomeFantasia: true } } },
+      select: { id: true, numero: true, descricao: true, valor: true, valorRecebido: true, dataVencimento: true, status: true, contratoId: true, medicaoId: true, ...CONTA_DO_CANDIDATO, ...CATEGORIA_DO_CANDIDATO, boletoStatus: true, cliente: { select: { nome: true, nomeFantasia: true } } },
     }),
     db.contaPagar.findMany({
       where: {
@@ -334,7 +334,7 @@ export async function candidatosDaConta(
   for (const c of receber) {
     const valor = reais(Math.max(0, cent(c.valor) - cent(c.valorRecebido)));
     if (!c.dataVencimento || !noDia(c.dataVencimento) || !valor || !serve(valor)) continue;
-    lista.push({ chave: `cr:${c.id}`, origem: "RECEBER_ABERTA", tipo: "ENTRADA", dia: chaveDiaCivil(c.dataVencimento), valor, descricao: c.descricao, nome: nomeCliente(c.cliente), razaoSocial: c.cliente?.nome ?? null, numero: c.numero, href: hrefContaReceber(c.id), contaBancariaId: c.contaBancariaId, boletoEmitidoContaId: boletoValendo(c),
+    lista.push({ ...(c.contratoId && !c.medicaoId && c.status === "PREVISTO" && { previsao: true }), chave: `cr:${c.id}`, origem: "RECEBER_ABERTA", tipo: "ENTRADA", dia: chaveDiaCivil(c.dataVencimento), valor, descricao: c.descricao, nome: nomeCliente(c.cliente), razaoSocial: c.cliente?.nome ?? null, numero: c.numero, href: hrefContaReceber(c.id), contaBancariaId: c.contaBancariaId, boletoEmitidoContaId: boletoValendo(c),
       contaNome: c.contaBancaria?.nome ?? null, vencimento: chaveDiaCivil(c.dataVencimento), categoria: c.categoriaFinanceira?.nome ?? null, lancamentoId: c.id });
   }
   for (const c of pagar) {

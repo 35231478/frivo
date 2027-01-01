@@ -17,6 +17,7 @@
  *
  * Tudo por empresa. Cada passo deixa uma linha no histórico da OS.
  */
+import { modeloDoRelatorio } from "@/lib/relatorio-os/modelo-server";
 import { SELECT_ACESSO_DO_AVISO, acessoEncerrado } from "@/lib/portal/avisos-local";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { randomBytes } from "node:crypto";
@@ -376,8 +377,9 @@ export async function aceiteParaRetrato(empresaId: string, osId: string, ativida
     select: { status: true, aceite: { select: { situacao: true, nome: true, confirmadoEm: true } }, atividades: { where: { id: { not: atividadeId }, status: { notIn: ["CONCLUIDA", "CANCELADA"] } }, select: { id: true }, take: 1 } },
   });
   if (!os || os.status === "CANCELADA") return null;
-  const recusa = await recusaDaOs(osId, os.aceite?.situacao);
+  const [recusa, modelo] = await Promise.all([recusaDaOs(osId, os.aceite?.situacao), modeloDoRelatorio(osId, empresaId)]);
   return {
+    ...(modelo?.assinatura && { noRelatorio: true }),
     situacao: os.aceite?.situacao ?? null, nome: os.aceite?.nome ?? null, confirmadoEm: os.aceite?.confirmadoEm?.toISOString() ?? null,
     osConcluida: os.status === "CONCLUIDA", ultimaDaOs: os.atividades.length === 0, pedirAvaliacao: await pedeAvaliacao(empresaId),
     ...(recusa && { recusa }),

@@ -24,7 +24,8 @@ import { gerarRelatorioAtividadePdf, MAX_BYTES_FOTOS, MAX_FOTOS_PDF, nomeArquivo
 import { veiculoDaAtividade, type FotoRelatorio } from "@/lib/relatorio-os/dados";
 import { linkRelatorioAtividade } from "@/lib/relatorio-atividade-link";
 import type { carregarAtividade } from "@/lib/relatorio-server";
-import { executadoPorConforme, executadoPorDaAtividade } from "@/lib/relatorio-os/executado-por-server";
+import { executadoPorDaAtividade } from "@/lib/relatorio-os/executado-por-server";
+import { mostraSecao } from "@/lib/relatorio-os/config";
 import { quemAtendeu } from "@/lib/relatorio-os/quem-atendeu";
 import { fotoDaEquipeParaPdf, fotosDePerfilParaPdf } from "@/lib/relatorio-os/quem-atendeu-server";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
@@ -82,7 +83,7 @@ export function entradaDoPdf(d: DadosAtividade, geradoEm: Date = new Date(), /**
 export async function montagemDaAtividade(dados: DadosAtividade, agora: Date, urlBase: string | null) {
   const { empresaId: emp, id: ativId, tecnicoId, equipe } = dados.atividade;
   const executores = await executadoPorDaAtividade(ativId, emp);
-  const executadoPor = await executadoPorConforme(emp, async () => executores);
+  const executadoPor = mostraSecao(dados.config, "executadoPor") ? executores : [];
   const comFoto = dados.conteudo.fotoQuemAtendeu;
   const quem = {
     pessoas: quemAtendeu(executores, tecnicoId),
