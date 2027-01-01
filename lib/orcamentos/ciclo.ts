@@ -195,6 +195,8 @@ export const FILTRO_VENCENDO = "vencendo";
 export const PRAZOS_SEM_RESPOSTA = [7, 15] as const;
 export type PrazoSemResposta = (typeof PRAZOS_SEM_RESPOSTA)[number];
 export const lerSemResposta = (v: string | null | undefined): PrazoSemResposta | null => PRAZOS_SEM_RESPOSTA.find((d) => String(d) === v) ?? null;
+/** O orçamento parado do Início: o primeiro prazo da lista */
+export const DIAS_ORCAMENTO_PARADO: PrazoSemResposta = 7;
 export const hrefSemResposta = (dias: PrazoSemResposta) => `/orcamentos?semResposta=${dias}&periodo=todos`;
 export const whereSemResposta = (dias: PrazoSemResposta, agora: Date) => ({ status: "ENVIADO" as const, enviadoEm: { lt: inicioHojeBR(agora, 1 - dias) } });
 
