@@ -8,6 +8,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { TelaInterna } from "@/components/tecnico/tela-interna";
 import { BARRA_DIVIDIDA, CARTAO, LEGENDA, TITULO_GRUPO } from "@/components/tecnico/grade";
 import { PartesDoEquipamento } from "@/components/tecnico/os-moldura";
+import { AvisoInativo } from "@/components/tecnico/aviso-inativo";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { BotaoFoto, Miniatura } from "@/components/tecnico/captura";
 import { donoDaExterna, fotosDaExterna } from "@/lib/tecnico/unidade-externa";
@@ -226,6 +227,7 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
             <header className="space-y-1" data-ficha-topo>
               <h2 className="text-2xl font-bold text-ink leading-tight break-words" data-ficha-sala>{linha.sala}</h2>
               <p className="text-sm text-ink-muted break-words" data-ficha-ident><PartesDoEquipamento l={linha} qr={qrAtual?.codigo ?? null} classeTag="text-ink" /></p>
+              <AvisoInativo ativo={atual.ativo} />
               {(atual.garantiaAte || pmoc || idade) && (
                 <p className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-sm" data-ficha-selos>
                   <SeloGarantia fim={atual.garantiaAte} texto />
