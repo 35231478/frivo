@@ -84,6 +84,12 @@ describe("o seletor com busca da casa", () => {
       expect(await comFoco(true)).toBe(false);
       expect(await comFoco(true, LONGA)).toBe(true);
       expect(await comFoco(false)).toBe(true);
+      // Enquanto a lista carrega não se sabe o tamanho dela: abre com a pesquisa em foco
+      aparelho(true);
+      await montar({ carregando: true }, []);
+      await clicar($("[data-busca-select]"));
+      expect(document.activeElement === $("[data-campo-busca]")).toBe(true);
+      await clicar($("[data-busca-select]"));
       // A pesquisa continua lá, a um toque
       aparelho(true);
       await montar();
