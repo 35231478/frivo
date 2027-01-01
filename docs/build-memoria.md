@@ -29,7 +29,7 @@ de tipos (4,4 GB). Somando o resto do container da Vercel, os 8 GB acabavam. A p
      6,6 GB de RSS na master e um build do CI morreu com "heap out of memory" no teto de 6 GB. Em 20/12 aconteceu o
      mesmo no teto de 8 GB (ver abaixo). O runner do GitHub tem 16 GB, e o processo da compilação já terminou quando
      os tipos são checados.
-   - O job Typecheck (`npm run typecheck`) usa o mesmo teto, **12288 MB**, em cada uma das partes (desde 01/01/2027,
+   - O job Typecheck (`npm run typecheck`) confere em partes, com teto de **7168 MB** em cada uma (desde 01/01/2027,
      ver "01/01/2027: a checagem de tipos em partes", no fim).
    - Na Vercel o teto é sempre o do script (desde 16/12, ver abaixo): qualquer `--max-old-space-size` ou
      `--max_old_space_size` herdado do painel sai, e todos os processos (o build worker herda o `NODE_OPTIONS`)
@@ -321,4 +321,30 @@ Testes, build e robô passaram no mesmo commit. A master passava por margem: 12,
 | Sem o #2682 | 7,3 GB, 202 s | 10,3 GB, 203 s | 10,1 GB, 207 s | 612 s |
 | **Com o #2682** | 7,3 GB, 199 s | 8,6 GB, 153 s | **8,7 GB**, 151 s | 503 s |
 
-**Quando crescer de novo:** subir `PARTES` em `scripts/typecheck.mjs`. O comando mostra o pico de cada parte no log.
+### Cada parte carrega só o que usa
+
+Nas 3 partes acima, cada processo carregava o projeto inteiro para conferir um terço dele. Agora carrega os seus arquivos, o
+que eles importam e os que valem para o projeto todo (`.d.ts`, `declare global`, `declare module` e o que não é módulo). São
+6 partes de tamanho parecido, em bytes. O teto de cada uma desceu de 12288 para **7168 MB**.
+
+| | Pico do processo | Tempo |
+|---|---|---|
+| `tsc --noEmit` inteiro, com o #2682 | 10,9 GB de heap | 467 s |
+| 3 partes, projeto inteiro em cada uma | 8,7 GB | 503 s |
+| **6 partes, duas por vez (CI)** | **5,3 GB** | **381 s** |
+
+- **Numa máquina de 8 GB:** `npm run typecheck` roda uma parte por vez. No CI, `FRIVO_TIPOS_PROCESSOS=2`.
+- **Mesmos erros:** com cinco erros plantados (assinatura de `anoBR` trocada, tipo da sessão, tela, teste e semente), as
+  partes e o `tsc` inteiro deram as mesmas 828 linhas.
+- **Mesmos arquivos:** os 11.171 do programa inteiro estão na união das partes.
+
+**O que pesa:** só carregar o cliente do Prisma (80 MB de tipos, 1,5 milhão de linhas, 396 tabelas) usa 1,9 GB em cada parte.
+O primeiro arquivo que usa o cliente em cada parte aparece com cerca de 100 mil tipos: é o custo de entrada, não do arquivo.
+
+**O aviso de crescimento** (`AVISO`, em `scripts/typecheck.mjs`), no log e no resumo do job. Não reprova:
+- parte acima de 6144 MB (hoje, 5,3 GB);
+- mais de 7,2 milhões de tipos na soma das partes (hoje, 6,57 milhões);
+- um arquivo sozinho com mais de 300 mil tipos. O teste do #2682, com 1,9 milhão, apareceria aqui.
+
+**Quando o aviso aparecer:** olhar os arquivos mais caros na linha "Peso". Se for crescimento normal do produto, subir
+`PARTES` e medir de novo.

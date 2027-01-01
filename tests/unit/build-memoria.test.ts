@@ -147,7 +147,9 @@ describe("next.config: tipos e lint no next build", () => {
     // partes acham os mesmos erros do tsc --noEmit é o typecheck-em-partes.test.ts
     const tc = JSON.parse(ler("package.json")).scripts.typecheck as string;
     expect(tc).toMatch(/ scripts\/typecheck\.mjs$/);
-    expect(tc).toMatch(/--max-old-space-size=12288/);
+    // Cada parte cabe em 8 GB. Duas por vez, só no CI, que tem 16
+    expect(tc).toMatch(/--max-old-space-size=7168/);
+    expect(ci).toMatch(/- run: npm run typecheck\n\s+env:\n\s+FRIVO_TIPOS_PROCESSOS: 2\n/);
   });
 
   it("o Postgres dos testes não depende de um registro só (Docker Hub deu 429; o espelho da AWS, Data limit exceeded)", () => {
