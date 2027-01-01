@@ -421,18 +421,18 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 - **PRs:** de #2569 a #2586. No orçamento pela conversa, a ordem é #2572, #2573 e #2574. O #2568 (memória do build) entra sozinho, antes.
 - **SQL:** nenhum.
-- **Conflitos de texto:** nenhum. Dois defeitos só apareciam na soma, e estão abaixo.
+- **Conflito:** #2571 com o #2578, no Faturar o mês. Vale o #2578, que já traz o #2571 dentro.
 - **Consertado no pacote:**
-  - Faturar o mês (#2571 com o #2578): a mensalidade do mês que passou, sem a rotina para cobrar, vem livre. O aviso que mandava desligar o faturamento automático saiu. A linha que a rotina ainda cobra continua travada, com o aviso de sempre;
   - importação (#2577 com o #2579): com "Mesmo valor em todas as linhas", o rodapé "Total geral" virava cadastro. Agora ele continua de fora;
   - a leitura dos orçamentos anteriores (#2572) entrou na lista de limites.
 - **Cruzamentos com teste:**
   - a planilha de outro sistema com a linha corrigida na conferência: cabeçalho de fora, rodapé, unidade "mês", "dia 20", "Indeterminado" e CPF repetido;
-  - o mês que passou no contrato automático, com e sem a cobrança aberta na rotina.
+  - o mês anterior à entrada do contrato no Frivo: livre, desmarcado, com aviso e fora da geração automática (#2578).
 - **Para conferir:**
-  - mensalidade antiga de contrato automático pode aparecer ao abrir meses passados. Nada é faturado sem a geração (#2571);
+  - mensalidade antiga de contrato automático pode aparecer ao abrir meses passados. Ela é faturada à mão: "Gerar as faturas sozinho" continua a pular o contrato automático (#2571 e #2578);
   - quem não vê custo de compra não recebe o preço sugerido (#2574).
 - **Olhar primeiro:**
+  - Faturar o mês: a mensalidade com "Conferir no sistema anterior" e o Selecionar todos, que avisa na confirmação;
   - Frivo IA: o orçamento com o preço de orçamento anterior, o preço sugerido e as frases abreviadas;
   - Importar planilha: Corrigir, Retirar a linha e Importar como local do cliente;
   - Implantação: o resultado da importação fica na tela até fechar;
