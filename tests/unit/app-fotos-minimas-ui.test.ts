@@ -121,6 +121,8 @@ describe("o contador da OS: P-18, o atendido conta mesmo sem foto; a falta fica 
     const chip2 = $("[data-equip-linha='e2'] [data-chip-estado]")!;
     expect(chip2.getAttribute("data-chip-estado")).toBe("pendente");
     expect(texto(chip2)).toBe("Sem foto de antes");
+    // A frase do que falta fica embaixo do nome, na mesma coluna: o nome usa a linha inteira no celular
+    expect(chip2!.closest("span.flex-1")!.querySelector("[data-nome-equip]")).toBeTruthy();
     expect(texto($("[data-equip-linha='e3'] [data-chip-estado]"))).toBe("Sem foto de antes e de depois");
     expect($("[data-equip-linha='e3']")!.getAttribute("data-situacao")).toBe("pendente");
   });

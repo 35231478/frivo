@@ -93,6 +93,8 @@ export function MioloEquipamento({ equipamento, qr, estado, extra, falta, marcad
   const partes = partesCurtas(l, qr);
   const noChip = estado === "andamento" && falta?.length ? falta[0] : null;
   const linhas = (falta ?? []).filter((t) => t !== noChip);
+  // A frase ("Sem foto de antes e de depois") vai embaixo do nome, que fica com a linha inteira; o curto ("Falta 1") segue à direita
+  const embaixo = !!noChip && noChip.length > 12;
   // Com o marcador, o chip sobra só quando diz algo a mais (o que falta, atenção, parado, não atendido)
   const chipSoNoMarcador = !!marcador && !noChip && (estado === "a-fazer" || estado === "feito");
   const feitoApagado = !!marcador && estado === "feito";
@@ -109,9 +111,10 @@ export function MioloEquipamento({ equipamento, qr, estado, extra, falta, marcad
           </span>
         )}
         {linhas.map((t) => <span key={t} className="block text-sm font-semibold text-ink" data-falta-equip>{t}</span>)}
+        {embaixo && estado && <span className="block mt-1.5" data-situacao-texto><ChipEstado estado={estado} rotulo={noChip} /></span>}
         {extra}
       </span>
-      {estado && <span className={chipSoNoMarcador ? "sr-only" : "shrink-0 self-center ml-3"} data-situacao-texto><ChipEstado estado={estado} rotulo={noChip} /></span>}
+      {estado && !embaixo && <span className={chipSoNoMarcador ? "sr-only" : "shrink-0 self-center ml-3"} data-situacao-texto><ChipEstado estado={estado} rotulo={noChip} /></span>}
     </>
   );
 }
