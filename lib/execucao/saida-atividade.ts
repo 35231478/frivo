@@ -10,9 +10,12 @@ import { usuariosDosTecnicos } from "@/lib/push/servidor";
 
 export const SAIU_DA_ATIVIDADE = "saiuDaAtividade";
 
-export async function registrarSaidaDaAtividade(tx: Prisma.TransactionClient, empresaId: string, atividadeId: string, tecnicoIds: string[]): Promise<void> {
+/** Quem executava antes da troca: se quem saiu já tinha feito a visita inteira, ela volta assim (lib/execucao/visita-de-quem-fez) */
+export type ComposicaoDaVisita = { responsavel: string | null; outros: string[]; equipeId: string | null; equipeIds: string[] };
+
+export async function registrarSaidaDaAtividade(tx: Prisma.TransactionClient, empresaId: string, atividadeId: string, tecnicoIds: string[], antes: ComposicaoDaVisita): Promise<void> {
   if (!tecnicoIds.length) return;
   const usuarios = await usuariosDosTecnicos(empresaId, tecnicoIds);
   if (!usuarios.length) return;
-  await tx.syncOperacao.createMany({ data: usuarios.map((usuarioId) => ({ id: randomUUID(), empresaId, usuarioId, tipo: SAIU_DA_ATIVIDADE, atividadeId, resultado: {} })) });
+  await tx.syncOperacao.createMany({ data: usuarios.map((usuarioId) => ({ id: randomUUID(), empresaId, usuarioId, tipo: SAIU_DA_ATIVIDADE, atividadeId, resultado: { antes } })) });
 }

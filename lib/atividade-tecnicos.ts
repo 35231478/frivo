@@ -129,7 +129,7 @@ export async function gravarTecnicos(
   /** `avisarEntrada: false`: quem entrou foi quem tocou (Assumir visita): não recebe "Nova OS para você" */
   opcoes: { avisarSaida?: boolean; avisarEntrada?: boolean } = {},
 ): Promise<string[]> {
-  const antes = await tx.atividadeOs.findUnique({ where: { id: atividadeId }, select: { empresaId: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } } } });
+  const antes = await tx.atividadeOs.findUnique({ where: { id: atividadeId }, select: { empresaId: true, tecnicoId: true, equipeId: true, equipes: { select: { equipeId: true } }, tecnicosEquipe: { select: { tecnicoId: true } } } });
   const jaEstavam = new Set([antes?.tecnicoId, ...(antes?.tecnicosEquipe ?? []).map((t) => t.tecnicoId)].filter(Boolean));
   await tx.atividadeOs.update({ where: { id: atividadeId }, data: { tecnicoId: r.responsavel, equipeId: r.equipeId } });
   await tx.atividadeTecnico.deleteMany({ where: { atividadeId } });
@@ -145,7 +145,11 @@ export async function gravarTecnicos(
   if (novos.length && opcoes.avisarEntrada !== false) agendarPush(() => notificarAtribuicao(atividadeId, novos));
   // Quem saiu pode estar sem sinal, com a visita feita no celular: as fotos e as respostas dele ainda entram
   const sairam = [...jaEstavam].filter((t): t is string => !!t && !ficam.includes(t));
-  if (antes) await registrarSaidaDaAtividade(tx, antes.empresaId, atividadeId, sairam);
+  if (antes) {
+    await registrarSaidaDaAtividade(tx, antes.empresaId, atividadeId, sairam, {
+      responsavel: antes.tecnicoId, outros: (antes.tecnicosEquipe ?? []).map((t) => t.tecnicoId), equipeId: antes.equipeId, equipeIds: (antes.equipes ?? []).map((e) => e.equipeId),
+    });
+  }
   // Quem saiu também é avisado, para não ir ao cliente à toa (relê a atividade, como o de cima)
   if (antes && opcoes.avisarSaida !== false) {
     for (const tecnicoId of jaEstavam) {

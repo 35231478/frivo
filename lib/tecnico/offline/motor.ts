@@ -405,6 +405,12 @@ export class MotorSync {
       const op = { ...n, id: novoId(), em: new Date(this.horaCerta()).toISOString(), criadoEm: new Date(this.horaCerta()).toISOString(), acertada: true, estado: "pendente", tentativas: 0 } as OperacaoFila;
       feitas.push(await this.banco.enfileirar(op));
     }
+    // D-79: terminou a visita que o servidor disse estar com outro técnico: o que voltou por isso sobe de novo com ela
+    const terminou = new Set(novas.filter((n) => n.tipo === "concluir").map((n) => n.atividadeId));
+    if (terminou.size) {
+      const voltam = (await this.banco.fila()).filter((o) => o.estado === "erro" && o.status === STATUS_TECNICO_TROCADO && terminou.has(o.atividadeId) && !this.retiradas.has(o.id));
+      if (voltam.length) await this.banco.atualizar(voltam.map((o) => ({ ...o, estado: "pendente" as const })));
+    }
     await this.recontar(true);
     try { this.aoRegistrar?.(feitas); } catch { /* quem escuta nunca atrapalha a gravação */ }
     void this.sincronizar();
@@ -757,6 +763,7 @@ export class MotorSync {
       return true;
     };
     const daFila = new Map(fila.map((o) => [o.id, o]));
+    const concluidas = new Set(toda.filter((o) => o.tipo === "concluir" && o.estado !== "enviada" && !this.retiradas.has(o.id)).map((o) => o.atividadeId));
     const enviadas = new Set<string>();
     // 23/12: OS que o servidor disse estar com outro técnico; a tela dela muda na hora, sem esperar a próxima consulta
     const trocadas = new Set<string>();
@@ -799,7 +806,9 @@ export class MotorSync {
         // Antes de sair: se o app fechar no meio, o aparelho ainda sabe que estas podem ter chegado ao servidor
         this.gravarIncertos();
         let res: Response;
-        const corpo = JSON.stringify({ operacoes: lote, agora: new Date(this.horaCerta()).toISOString() });
+        // D-79: a visita já feita inteira (a conclusão está na fila) vai marcada desde a primeira parte do envio
+        const feitas = [...concluidas].filter((id) => lote.some((l) => l.atividadeId === id));
+        const corpo = JSON.stringify({ operacoes: lote, agora: new Date(this.horaCerta()).toISOString(), ...(feitas.length && { concluidas: feitas }) });
         const saiuEm = this.agora();
         try {
           res = await this.pedir("/api/tecnico/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: corpo, cache: "no-store" }, this.prazoEnvioMs);

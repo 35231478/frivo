@@ -50,6 +50,7 @@ import { materialRemoverSchema, materialSchema } from "@/lib/tecnico/materiais";
 import { gravarMaterial, removerMaterial } from "@/lib/execucao/materiais-campo";
 import { comentarioSchema } from "@/lib/tecnico/comentarios";
 import { comentarDoApp, comentarSemOsDoApp, corrigirEquipamentoDaFoto, ondeTecnicoVe } from "@/lib/execucao/comentarios";
+import { devolverAQuemFez } from "@/lib/execucao/visita-de-quem-fez";
 import { ENTRAM_DEPOIS_DA_TROCA, ENTRAM_DEPOIS_DE_CONCLUIDA, FECHAM_ATIVIDADE, NAO_TRAVAM, STATUS_JA_CONCLUIDA, STATUS_TECNICO_TROCADO, esperaRecusada, seguraOFechamento } from "@/lib/tecnico/offline/trava";
 import { toqueSemSinal } from "@/lib/execucao/sem-sinal";
 import { concluirSemEquipamento } from "@/lib/execucao/concluir-sem-equipamento";
@@ -230,11 +231,15 @@ export const loteSchema = z.object({
   operacoes: z.array(z.unknown()).min(1).max(MAX_OPERACOES, `No máximo ${MAX_OPERACOES} operações por envio.`),
   /** Relógio do APARELHO na hora do envio: com o `em` de cada operação, dá há quanto tempo ela foi feita */
   agora: z.string().max(40).optional(),
+  /** D-79: as visitas deste envio com a conclusão na fila do aparelho (já feitas inteiras; a conclusão sobe por último) */
+  concluidas: z.array(z.string().max(60)).max(MAX_OPERACOES).optional(),
 }).strict();
 
 /** O que vale para o lote inteiro (não é de uma operação) */
 export interface OpcoesLote {
   agoraAparelho?: string | null;
+  /** D-79: as visitas já feitas inteiras no aparelho */
+  concluidas?: string[];
   /** De onde o lote veio (o aparelho do técnico): fica registrado no aceite colhido no local */
   ip?: string | null; userAgent?: string | null;
   /** Quem manda o lote tem "OS › Editar" (ausente = sim: chamadas internas e testes antigos) */
@@ -633,6 +638,10 @@ export async function processarLote(ator: Ator, operacoes: unknown[], lote: Opco
   const jaFeitas = new Map((await prisma.syncOperacao.findMany({
     where: { id: { in: ids } }, select: { id: true, empresaId: true, usuarioId: true, resultado: true },
   })).filter((s) => !emGravacao(s.resultado)).map((s) => [s.id, s]));
+
+  // D-79: o técnico trocado que já fez a visita inteira: ela volta a ele antes de a primeira gravação ser conferida
+  const inteiras = new Set([...(lote.concluidas ?? []), ...operacoes.flatMap((o) => { const x = o as { tipo?: unknown; atividadeId?: unknown } | null; return x?.tipo === "concluir" && typeof x.atividadeId === "string" ? [x.atividadeId] : []; })]);
+  for (const id of inteiras) await devolverAQuemFez(ator, id).catch((e) => console.error("[sync técnico] visita não voltou a quem fez", e));
 
   for (const bruta of operacoes) {
     const parsed = operacaoSchema.safeParse(bruta);

@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
   if (!operacoes.length) return NextResponse.json({ erro: MSG_SO_CONSULTA }, { status: 403 });
   const recusadas = gravaOs ? [] : parsed.data.operacoes.filter((o) => !daPessoa(o)).map((o) => ({ id: String(campo(o, "id") ?? ""), ok: false, status: 403, erro: MSG_SO_CONSULTA }));
   const resultados = [...recusadas, ...await comLoteDePush(() => processarLote(ator, operacoes, {
-    agoraAparelho: parsed.data.agora, ip: ipDaRequisicao(req.headers), userAgent: req.headers.get("user-agent"),
+    agoraAparelho: parsed.data.agora, concluidas: parsed.data.concluidas, ip: ipDaRequisicao(req.headers), userAgent: req.headers.get("user-agent"),
     podeEditarOs: pode(permissoes as Permissoes, "ordens", "editar", role),
     // N12: colher o aceite do cliente é de quem edita OU conclui a OS (a mesma regra do retrato e do "Enviar ao cliente")
     podeColherAceite: podeColherAceite(permissoes as Permissoes, role),
