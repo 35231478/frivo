@@ -281,6 +281,8 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
 
   return (
     <div className="space-y-4" data-contas-financeiras>
+      {/* No celular, o título menor deixa a ⓘ e os botões na mesma altura, até em 360 px */}
+      <div className="max-sm:[&_h1]:text-xl max-sm:[&>div]:gap-x-2">
       <PageHeader
         title="Contas financeiras" backHref="/financeiro" acaoCurta
         dica="Onde o dinheiro da empresa fica: contas em banco, caixinhas e cartões. O saldo de cada uma sai dos lançamentos."
@@ -305,6 +307,7 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
           </>
         )}
       />
+      </div>
       {preferencias && <ConfigurarConciliacao aberto={configurando} onFechar={() => setConfigurando(false)} preferencias={preferencias} />}
 
       <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6 space-y-4">
@@ -356,7 +359,9 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
             })}
           </ul>
           <TabelaPro
-            tela="contas-financeiras" colunasNoCabecalho className="border border-surface-border rounded-lg overflow-hidden"
+            // No celular a tabela não aparece: sem a borda e a margem, não sobra uma linha solta embaixo dos cartões
+            tela="contas-financeiras" colunasNoCabecalho
+            className={cn("border border-surface-border rounded-lg overflow-hidden", "max-md:border-0 max-md:!mt-0 max-md:print:border max-md:print:!mt-4")}
             atributos={{ "data-tabela-contas": true }}
             ordenacao={{
               ativa: ordem?.col ?? null, dir: ordem?.dir ?? "asc",
