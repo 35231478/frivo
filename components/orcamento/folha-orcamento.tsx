@@ -148,19 +148,26 @@ export function CondicoesEAssinatura({ condicoes, assinatura, atributos }: { con
 
 export interface Aprovacao { nome?: string | null; cpf?: string | null; quando?: Date | string | null; assinatura?: string | null; atributos?: Record<string, string | boolean> }
 
-/** À esquerda quem vende; à direita o "De acordo" em branco ou quem aprovou */
-export function Assinatura({ vendedor, empresa, cliente, aprovacao }: { vendedor?: string | null; empresa: string; cliente: string; aprovacao?: Aprovacao | null }) {
+/**
+ * À esquerda quem vende; à direita o "De acordo" em branco ou quem aprovou, na mesma altura: aprovar não muda as folhas.
+ * `soNoPapel`: a página do cliente com os botões de resposta. Ele aprova ali, e as linhas de assinar só saem impressas.
+ */
+export function Assinatura({ vendedor, empresa, cliente, aprovacao, soNoPapel }: { vendedor?: string | null; empresa: string; cliente: string; aprovacao?: Aprovacao | null; soNoPapel?: boolean }) {
   return (
-    <div className="orc-assinatura" data-assinatura-documento>
+    <div className={soNoPapel ? "orc-assinatura orc-so-no-papel" : "orc-assinatura"} data-assinatura-documento>
       <div className="orc-vendedor" data-vendedor-documento>
         <div className="orc-assinar"><b>{vendedor?.trim() || empresa}</b></div>
         {vendedor?.trim() && <p className="orc-apoio">{empresa}</p>}
       </div>
       {aprovacao ? (
-        <div className="orc-aceite" data-aprovado-documento {...aprovacao.atributos}>
-          <p className="orc-aceite-titulo">Aprovado pelo cliente</p>
-          {(aprovacao.nome || aprovacao.cpf) && <p>{[aprovacao.nome, aprovacao.cpf && `CPF ${textoCpfDeQuemAssinou(aprovacao.cpf)}`].filter(Boolean).join(", ")}</p>}
-          {aprovacao.quando && <p>{formatarData(aprovacao.quando, "dd/MM/yyyy 'às' HH:mm")}</p>}
+        <div className="orc-aceite orc-aprovado" data-aprovado-documento {...aprovacao.atributos}>
+          <div>
+            <p className="orc-aceite-titulo">Aprovado pelo cliente</p>
+            {aprovacao.nome && <p>{aprovacao.nome}</p>}
+            <p className="orc-apoio">{[aprovacao.cpf && `CPF ${textoCpfDeQuemAssinou(aprovacao.cpf)}`, aprovacao.quando && formatarData(aprovacao.quando, "dd/MM/yyyy 'às' HH:mm")].filter(Boolean).map((t, i) => (
+              <span key={i}>{i > 0 && ", "}<span className="whitespace-nowrap">{t}</span></span>
+            ))}</p>
+          </div>
           {aprovacao.assinatura && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={aprovacao.assinatura} alt="Assinatura" />

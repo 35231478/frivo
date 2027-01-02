@@ -77,7 +77,11 @@
 .orc-aceite { border: 1px solid var(--orc-linha); padding: 8px 12px 9px; overflow-wrap: anywhere; }
 .orc-aceite-titulo { color: var(--orc-cor); font-weight: 600; }
 .orc-aceite-campos { margin-top: 32px; display: grid; grid-template-columns: 1.7fr 0.8fr; gap: 16px; }
-.orc-aceite img { height: 64px; max-width: 100%; object-fit: contain; object-position: left center; margin-top: 6px; }
+/* A altura do De acordo em branco: aprovar não muda a quantidade de folhas */
+.orc-aprovado { min-height: 89px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.orc-aprovado > div { min-width: 0; }
+.orc-aprovado img { flex: none; height: 48px; width: auto; max-width: 34%; object-fit: contain; object-position: right center; }
+@media screen { .orc-so-no-papel { display: none; } }
 
 /* Fotos: começam folha nova; o h2 de cima não empurra a grade */
 .orc-folha-nova { break-before: page; }

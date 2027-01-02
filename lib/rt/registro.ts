@@ -71,9 +71,12 @@ export interface RegistroDoRt { crea?: string | null; registroUf?: string | null
 /**
  * O registro como sai nos documentos (orçamento, contrato, PMOC, ART): "CREA SP-506 · UF SP · RNP 2612345678".
  * O que não tem, não aparece; sem nada, null. É a regra única: nenhum documento monta o registro por conta própria.
+ * `ufUmaVez` (orçamento e proposta): o número que já traz a mesma UF não a repete, "CREA 12345/D-GO · RNP 2612345678".
  */
-export function registroCompletoRt(t: RegistroDoRt): string | null {
-  const uf = limpo(t.registroUf)?.toUpperCase();
+export function registroCompletoRt(t: RegistroDoRt, { ufUmaVez = false }: { ufUmaVez?: boolean } = {}): string | null {
+  const ufDoRegistro = limpo(t.registroUf)?.toUpperCase();
+  const jaTraz = ufUmaVez && !!ufDoRegistro && (limpo(t.crea)?.toUpperCase().split(/[^A-Z]+/) ?? []).includes(ufDoRegistro);
+  const uf = jaTraz ? null : ufDoRegistro;
   const rnp = limpo(t.rnp);
   const partes = [registroRt(t.crea), uf && `UF ${uf}`, rnp && `RNP ${rnp}`].filter((x): x is string => !!x);
   return partes.length ? partes.join(" · ") : null;

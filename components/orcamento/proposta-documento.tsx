@@ -84,6 +84,8 @@ export interface PropostaDocumentoProps {
   };
   responsavelTecnico?: { nome: string; crea?: string | null; formacao?: string | null; registroUf?: string | null; rnp?: string | null } | null;
   equipamentos?: readonly EquipamentoDoDocumento[];
+  /** A página do cliente com os botões de resposta: as linhas de assinar só saem impressas */
+  respondeNaTela?: boolean;
 }
 
 function n(v: unknown): number {
@@ -95,7 +97,7 @@ function n(v: unknown): number {
  * serviços sem preço por linha, a barra com o valor do período, os equipamentos cobertos e as condições do contrato. O que
  * não foi preenchido não aparece (nem "—").
  */
-export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelTecnico, equipamentos = [] }: PropostaDocumentoProps) {
+export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelTecnico, equipamentos = [], respondeNaTela = false }: PropostaDocumentoProps) {
   const freqLabel = o.frequenciaContrato ? rotuloPeriodicidade({ periodicidade: o.frequenciaContrato, intervaloMeses: o.intervaloContrato }) : null;
   const visitas = rotuloVisitas({ intervaloVisitas: o.intervaloVisitas });
   const vars: Record<string, string> = {
@@ -123,7 +125,7 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
   juntar("Visitas", textoDasVisitas(visitas ?? freqLabel, o.diaExecucao, o.visitasPorPeriodo), undefined, { "data-visitas-proposta": "" });
   juntar("Atendimento", textoDoAtendimento(o), undefined, { "data-atendimento-proposta": "" });
   juntar("Ped. de compra", o.exigePcAntesNf ? "Necessário antes da emissão da nota fiscal" : null);
-  const rt = responsavelTecnico, registro = rt && emVirgulas(registroCompletoRt(rt) ?? "");
+  const rt = responsavelTecnico, registro = rt && emVirgulas(registroCompletoRt(rt, { ufUmaVez: true }) ?? "");
   juntar("Resp. técnico", rt?.nome, <>
     <p>{[rt?.nome, rt?.formacao?.trim(), registro].filter(Boolean).join(", ")}</p>
     {o.artNumero?.trim() && <p data-art>ART nº {o.artNumero.trim()}</p>}
@@ -133,7 +135,7 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
   const aprovada = o.status === "APROVADO" || o.status === "CONVERTIDA";
   const assinatura = (
     <div data-aprovacao-proposta>
-      <Assinatura vendedor={o.vendedor?.nome ?? o.criadoPor?.nome} empresa={empresa.nomeFantasia?.trim() || empresa.nome} cliente={nome}
+      <Assinatura vendedor={o.vendedor?.nome ?? o.criadoPor?.nome} empresa={empresa.nomeFantasia?.trim() || empresa.nome} cliente={nome} soNoPapel={respondeNaTela}
         aprovacao={aprovada ? { nome: o.assinadoPor, cpf: o.assinadoCpf, quando: o.assinadoEm, assinatura: o.assinaturaUrl } : null} />
     </div>
   );

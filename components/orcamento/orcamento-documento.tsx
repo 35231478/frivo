@@ -209,6 +209,8 @@ export interface OrcamentoDocumentoProps {
   versao?: "cliente" | "interna";
   /** Os equipamentos das linhas que ainda existem; sem eles, nem a linha do quadro nem a coluna aparecem */
   equipamentos?: readonly EquipamentoDoDocumento[];
+  /** A página do cliente com os botões de resposta: as linhas de assinar só saem impressas */
+  respondeNaTela?: boolean;
 }
 
 function n(v: unknown): number {
@@ -276,7 +278,7 @@ export function LinhasDoTotal({ rotulo, valor, colunas, comImpostos, atributos, 
 
 interface LinhaDoDocumento { tipo: "servico" | "produto" | "despesa"; item: ItemDoc; valores: GrupoDoc["itens"][number]; faixas: React.ReactNode[] }
 
-export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], variante = "completa", versao = "cliente", equipamentos = [] }: OrcamentoDocumentoProps) {
+export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], variante = "completa", versao = "cliente", equipamentos = [], respondeNaTela = false }: OrcamentoDocumentoProps) {
   // Mesmo cálculo da tela e do servidor (lib/orcamentos/calculo.ts), a partir do que está gravado
   const entrada: EntradaCalculo = {
     servicos: orcamento.servicos, produtos: orcamento.produtos,
@@ -345,7 +347,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
     ? { nome: orcamento.assinadoPor, cpf: orcamento.assinadoCpf, quando: orcamento.assinadoEm, assinatura: orcamento.assinaturaUrl, atributos: orcamento.assinaturaUrl ? undefined : { "data-aprovacao-equipe": "" } }
     : null;
   const assinatura = (
-    <Assinatura vendedor={orcamento.vendedor?.nome ?? orcamento.criadoPor?.nome} empresa={empresa.nomeFantasia?.trim() || empresa.nome} cliente={para.razaoSocial} aprovacao={aprovacao} />
+    <Assinatura vendedor={orcamento.vendedor?.nome ?? orcamento.criadoPor?.nome} empresa={empresa.nomeFantasia?.trim() || empresa.nome} cliente={para.razaoSocial} aprovacao={aprovacao} soNoPapel={respondeNaTela} />
   );
   const condicoes = condicoesDoOrcamento(orcamento, empresa);
   const fotos = anexos.filter((a) => a.tipo === "FOTO"), arquivos = anexos.filter((a) => a.tipo === "ARQUIVO");
@@ -501,7 +503,7 @@ function condicoesDoOrcamento(o: OrcamentoDocumentoProps["orcamento"], empresa: 
   juntar("Normas", normas.map((nm) => `${nm.titulo}, ${nm.descricao}`).join("\n"), normas.map((nm) => <p key={nm.codigo} data-norma-documento={nm.codigo}>{emVirgulas(nm.titulo)}: {emVirgulas(nm.descricao)}</p>), { "data-normas-documento": "" });
   const rt = o.responsavelTecnico;
   if (rt) {
-    const registro = emVirgulas(registroCompletoRt(rt) ?? "");
+    const registro = emVirgulas(registroCompletoRt(rt, { ufUmaVez: true }) ?? "");
     juntar("Resp. técnico", rt.nome, <>
       <p>{rt.nome}{rt.formacao && <>, <span data-rt-formacao>{rt.formacao}</span></>}{registro && <>, <span data-rt-registro>{registro}</span></>}</p>
       <p data-art>{textoArt(o.artNumero)}</p>

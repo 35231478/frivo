@@ -193,6 +193,7 @@ export default async function OrcamentoPublicoPage({
                 cliente={orcamento.cliente}
                 responsavelTecnico={orcamento.responsavelTecnico}
                 equipamentos={equipamentos}
+                respondeNaTela={podeAprovar}
               />
             ) : (
               <OrcamentoDocumento
@@ -201,6 +202,7 @@ export default async function OrcamentoPublicoPage({
                 cliente={orcamento.cliente}
                 anexos={anexosDoDocumento(orcamento.anexos, `/api/publico/orcamentos/${token}/anexos`)}
                 equipamentos={equipamentos}
+                respondeNaTela={podeAprovar}
               />
             )}
           </div>

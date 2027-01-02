@@ -3,6 +3,7 @@
  * O documento novo do orçamento, da venda e da proposta: o desenho muda, a conta não. Os orçamentos sorteados são os
  * mesmos da prova em PDF (tests/pdfs/sorteio.ts), que confere as folhas no Chromium.
  */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -17,6 +18,7 @@ import { orcamentoSorteado } from "../pdfs/sorteio";
 const montar = (C: unknown, props: object) => { const d = document.createElement("div"); d.innerHTML = renderToStaticMarkup(createElement(C as any, props as any)); return d; };
 const texto = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 const numero = (t: string | null | undefined) => Number((t ?? "").replace("−", "-").replace(/[^\d,-]/g, "").replace(",", "."));
+const CSS_DA_FOLHA = readFileSync("components/orcamento/folha-orcamento.css", "utf8");
 const centavos = (v: number) => Math.round(v * 100);
 
 const EMPRESA = { nome: "Clima Fictícia Ltda", nomeFantasia: "Clima Fictícia", cnpj: "11222333000181" };
@@ -118,8 +120,29 @@ describe("unidade, assinatura e condições", () => {
     const o = { ...BASE, status: "APROVADO", assinadoPor: "Marina Teste", assinadoCpf: "52998224725", assinadoEm: "2026-12-28T10:12:00-03:00" };
     const d = doc(comCpfMascarado(o));
     expect(d.querySelector("[data-de-acordo]")).toBeNull();
-    expect(texto(d.querySelector("[data-aprovado-documento]"))).toMatch(/^Aprovado pelo clienteMarina Teste, CPF \*\*\*\.982\.247-\*\*28\/12\/2026 às 10:12$/);
+    expect(texto(d.querySelector("[data-aprovado-documento]"))).toMatch(/^Aprovado pelo clienteMarina TesteCPF \*\*\*\.982\.247-\*\*, 28\/12\/2026 às 10:12$/);
     expect(d.innerHTML).not.toContain("52998224725");
+  });
+  it("aprovado, a assinatura fica ao lado dos dados, e não embaixo: o quadro não abre outra folha", () => {
+    const quadro = doc({ status: "APROVADO", assinadoPor: "Marina Teste", assinadoEm: "2026-12-28T10:12:00-03:00", assinaturaUrl: "data:image/png;base64,AA" }).querySelector("[data-aprovado-documento]")!;
+    expect(quadro.classList.contains("orc-aprovado")).toBe(true);
+    expect([...quadro.children].map((e) => e.tagName)).toEqual(["DIV", "IMG"]);
+    expect(CSS_DA_FOLHA).toMatch(/\.orc-aprovado \{ min-height: 89px; display: flex;/);
+  });
+  it("com os botões de resposta na tela, as linhas de assinar só saem impressas", () => {
+    const bloco = (resto: object) => doc({}, resto).querySelector("[data-assinatura-documento]")!;
+    expect(bloco({ respondeNaTela: true }).classList.contains("orc-so-no-papel")).toBe(true);
+    expect(texto(bloco({ respondeNaTela: true }))).toContain("De acordo, Clínica Exemplo");
+    expect(bloco({}).classList.contains("orc-so-no-papel")).toBe(false);
+    expect(CSS_DA_FOLHA).toContain("@media screen { .orc-so-no-papel { display: none; } }");
+    const pagina = readFileSync("app/(publico)/orcamento/[token]/page.tsx", "utf8");
+    expect(pagina.match(/respondeNaTela=\{podeAprovar\}/g)).toHaveLength(2);
+    expect(readFileSync("app/(publico)/orcamento/[token]/imprimir/page.tsx", "utf8")).not.toContain("respondeNaTela");
+  });
+  it("a UF do responsável técnico sai uma vez quando o registro já traz", () => {
+    const rt = (crea: string) => texto(doc({ responsavelTecnico: { nome: "Paulo Nunes", crea, registroUf: "GO", rnp: null } }).querySelector("[data-rt-registro]"));
+    expect(rt("GO-54321")).toBe("CREA GO-54321");
+    expect(rt("54321")).toBe("CREA 54321, UF GO");
   });
   it("a assinatura fica no bloco das últimas condições", () => {
     const d = doc({ prazoExecucao: "15 dias", garantiaServico: "90 dias", naoIncluso: "Alvenaria\nPintura" });
