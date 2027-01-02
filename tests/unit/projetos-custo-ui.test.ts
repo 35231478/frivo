@@ -91,12 +91,14 @@ const menuCapitulo = async (ci: number, opcao: string) => {
   await clicar($$("[role='menuitem']").find((e) => texto(e) === opcao));
 };
 
+let papel = "OPERADOR";
 async function montarGrade(props: Record<string, unknown> = {}) {
   const { PlanilhaGrade } = await import("@/components/projetos/planilha-grade");
   const { Avisos } = await import("@/components/ui/avisos");
+  const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
   await act(async () => {
-    root.render(createElement("div", null, createElement(PlanilhaGrade, {
+    root.render(createElement(PermissoesProvider, { role: papel, permissoes: {} } as any, createElement(PlanilhaGrade, {
       projetoId: "p1", planilha: "CUSTO", podeEditar: true, etapas: [], valorFechado: 480000, totalEtapas: null, receita: { receita: 480000, origem: "VALOR_FECHADO" }, ...props,
     } as any), createElement(Avisos)));
   });
@@ -142,6 +144,29 @@ describe("a grade de custo", () => {
     await clicar($('[data-novo-item="1"]'));
     await escolher(cel(1, 1, "cargoId"), "cgAjud");
     expect([cel(1, 1, "valorUnitario")!.value, texto($('[data-item="1-1"] [data-origem-custo-dia]'))]).toEqual(["", "Digitado"]);
+  });
+
+  it("+ Novo cargo: cadastra ali mesmo, já escolhido na linha, com o foco em Pessoas", async () => {
+    respostas[`GET ${BASE}/apoio`] = { status: 200, corpo: APOIO({ funcoes: [] }) };
+    respostas["POST /api/cadastros/cargos"] = { status: 201, corpo: { id: "cgDuto", nome: "Dutista" } };
+    // Sem a permissão de cadastrar, a opção não aparece
+    await montarGrade();
+    await clicar($('[data-novo-item="1"]'));
+    expect($$('[data-cel="1-1-cargoId"] option').map(texto)).toEqual(["Escolha a função"]);
+    act(() => root.unmount()); caixa.remove();
+    papel = "ADMIN";
+    await montarGrade(); papel = "OPERADOR";
+    await clicar($('[data-novo-item="1"]'));
+    expect($$('[data-cel="1-1-cargoId"] option').map(texto)).toEqual(["Escolha a função", "+ Novo cargo"]);
+    await escolher(cel(1, 1, "cargoId"), "+novo");
+    await digitar($("[role='dialog'] input"), "Dutista");
+    await clicar($$("[role='dialog'] button").find((b) => texto(b).includes("Salvar e selecionar")));
+    expect(pedidos.filter((p) => p.metodo === "POST").map((p) => [p.url, p.corpo.nome])).toEqual([["/api/cadastros/cargos", "Dutista"]]);
+    expect($("[role='dialog']")).toBeNull();
+    expect(cel<HTMLSelectElement>(1, 1, "cargoId")!.value).toBe("cgDuto");
+    expect(texto($('[data-item="1-1"] [data-origem-custo-dia]'))).toBe("Digitado");
+    await new Promise((r) => setTimeout(r, 10));
+    expect(document.activeElement).toBe(cel(1, 1, "pessoas"));
   });
 
   it("erro na célula da mão de obra; o que vai ao servidor (função, pessoas, dias vazios = prazo, origem, unidade dia, produto, grupo)", async () => {
