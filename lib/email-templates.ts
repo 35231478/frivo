@@ -179,6 +179,10 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "VISITA_AGENDADA", nome: "Visita agendada", assunto: "Visita agendada · {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A visita da ordem de serviço <strong>{{numero_os}}</strong> está agendada para <strong>{{data_visita}}</strong>.</p><p style="${APOIO}">Para outro horário, responda a este e-mail.</p>`,
     botaoLabel: "Ver no portal", botaoVar: "link_portal" },
+  // Confirmação da visita, pedida na lista de Atividades: o cliente confirma ou pede outro dia pelo link
+  { tipo: "VISITA_CONFIRMAR", nome: "Confirmação da visita", assunto: "Confirmar a visita de {{data_visita}} · {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p>A visita da ordem de serviço <strong>{{numero_os}}</strong> está marcada para <strong>{{data_visita}}</strong>.</p><p>Pelo botão abaixo, é possível confirmar ou pedir outro dia.</p>`,
+    botaoLabel: "Responder", botaoVar: "link_documento" },
   // O dia que deu errado: a visita segue no mesmo dia e hora, com outro técnico (só com "Avisar os clientes" marcado)
   { tipo: "VISITA_OUTRO_TECNICO", nome: "Outro técnico na visita", assunto: "Outro técnico na visita · {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A visita da ordem de serviço <strong>{{numero_os}}</strong> será feita por outro técnico. O dia e a hora não mudam: <strong>{{data_visita}}</strong>.</p>`,

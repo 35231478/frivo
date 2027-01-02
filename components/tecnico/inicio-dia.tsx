@@ -14,6 +14,7 @@
  * Movimento só com função e curto (150 a 250 ms), desligado com prefers-reduced-motion (app/globals.css, "inicio").
  * Sem gradiente, sem borda colorida na esquerda dos cartões, toques de 44 px ou mais.
  */
+import { ROTULO_NO_APP } from "@/lib/visitas/confirmacao";
 import { agoraMs, horaCertaDe } from "@/lib/tecnico/relogio";
 import { MSG_FALTA_ASSINATURA } from "@/lib/os/aceite";
 import { osJaComecou } from "@/lib/tecnico/assinatura-pendente";
@@ -58,12 +59,13 @@ const PRIORIDADE: Record<string, string> = { ALTA: "Prioridade alta", URGENTE: "
 const textoComentarios = (n: number) => (n === 1 ? "1 comentário novo" : `${n} comentários novos`);
 
 /** O que vai junto do tipo no cartão, em texto simples (sem pílula nem cor de alerta; sem prazo nem "Atrasada") */
-function extrasDoCartao(c: CartaoTela, comentariosNovos: number, op: { aguardando?: boolean; materiais?: boolean } = {}): { chave: string; texto: string; dados: Record<`data-${string}`, string | number> }[] {
+function extrasDoCartao(c: CartaoTela, comentariosNovos: number, op: { aguardando?: boolean; materiais?: boolean; /** A visita ainda não começou: mostra a resposta do cliente */ confirmacao?: boolean } = {}): { chave: string; texto: string; dados: Record<`data-${string}`, string | number> }[] {
   const x: { chave: string; texto: string; dados: Record<`data-${string}`, string | number> }[] = [];
   // "O que levar" ligado: quantos materiais previstos (a lista fica na OS)
   const materiais = op.materiais ? c.materiais?.length ?? 0 : 0;
   if (PRIORIDADE[c.prioridade]) x.push({ chave: "prioridade", texto: PRIORIDADE[c.prioridade], dados: { "data-prioridade": c.prioridade } });
   if (c.visita) x.push({ chave: "visita", texto: `Visita ${c.visita.numero} de ${c.visita.total}`, dados: { "data-visita": c.visita.numero } });
+  if (op.confirmacao && c.confirmacao) x.push({ chave: "confirmacao", texto: ROTULO_NO_APP[c.confirmacao], dados: { "data-confirmacao-cartao": c.confirmacao } });
   if (materiais) x.push({ chave: "materiais", texto: materiais === 1 ? "1 material" : `${materiais} materiais`, dados: { "data-materiais-cartao": materiais } });
   if (op.aguardando && c.aguardandoPedido) x.push({ chave: "pedido", texto: "Aguardando pedido", dados: { "data-linha-aguardando-pedido": 1 } });
   if (comentariosNovos > 0) x.push({ chave: "coment", texto: textoComentarios(comentariosNovos), dados: { "data-cartao-comentarios": comentariosNovos } });
@@ -270,7 +272,7 @@ export function CartaoDestaque({ c, fila, guardado, listaEm, emAndamento, outraE
   const podeChegar = !entra && !futuro && !outraEmAndamento && podeRegistrar;
   const registro = estado === "chegou" && chegou ? { evento: "CHEGOU" as const, aviso: chegou } : estado === "a-caminho" && aCaminho ? { evento: "A_CAMINHO" as const, aviso: aCaminho } : null;
   const abrir = () => irPara({ ver: "os", a: c.atividadeId });
-  const extras = extrasDoCartao(c, comentariosNovos, { materiais: config.oQueLevar });
+  const extras = extrasDoCartao(c, comentariosNovos, { materiais: config.oQueLevar, confirmacao: !emAndamento });
   const pct = eq && eq.total ? Math.round((eq.resolvidos / eq.total) * 100) : 0;
   const BOTAO = "toque-inicio flex-1 min-h-[52px] rounded-card bg-white text-primary-800 text-base font-bold active:bg-primary-50 disabled:opacity-60 touch-target";
   return (
@@ -439,7 +441,7 @@ export function CartaoCompacto({ c, fila, guardado, listaEm, comentariosNovos = 
   const completar = !encerrada && !!c.faltaCompletar;
   const rotulo = estado === "concluida" ? "Concluída" : estado === "cancelada" ? "Cancelada" : completar ? "Serviço já feito" : estado === "em-andamento" ? "Em andamento"
     : estado === "a-caminho" ? "A caminho" : estado === "chegou" ? "No local" : null;
-  const extras = encerrada ? [] : extrasDoCartao(c, comentariosNovos, { aguardando: estado === "antes" || estado === "a-caminho", materiais: config.oQueLevar });
+  const extras = encerrada ? [] : extrasDoCartao(c, comentariosNovos, { aguardando: estado === "antes" || estado === "a-caminho", materiais: config.oQueLevar, confirmacao: estado !== "em-andamento" });
   return (
     <li className={cn(CARTAO, "anim-inicio-entra")} data-cartao={c.atividadeId} data-estado={estado}>
       <button type="button" onClick={() => irPara({ ver: "os", a: c.atividadeId })} data-corpo-cartao

@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
   const podeTrocar = visitas.filter((v) => v.status === "AGENDADA" && v.dataAgendada);
   const comVisita = new Set(visitas.filter((v) => v.dataAgendada).map((v) => v.ordemServico.id));
   return NextResponse.json({
-    linhas: podeTrocar.slice(0, MAX_LOTE_ATIVIDADES).map(linhaAtividade),
+    linhas: podeTrocar.slice(0, MAX_LOTE_ATIVIDADES).map((a) => linhaAtividade(a)),
     restantes: Math.max(0, podeTrocar.length - MAX_LOTE_ATIVIDADES),
     semData: (osIds ? ordens.filter((o) => !comVisita.has(o.id)).map((o) => o.numero) : [...new Set(visitas.filter((v) => !v.dataAgendada).map((v) => v.ordemServico.numero))]).map((n) => rotuloDaOs(n)),
     emAndamento: [...new Set(visitas.filter((v) => v.status === "EM_ANDAMENTO").map((v) => rotuloDaOs(v.ordemServico.numero)))],

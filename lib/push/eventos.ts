@@ -26,12 +26,14 @@ import { aDesfazerDaNota, quemLancouANota } from "@/lib/compras/nota-cancelada-s
 import { pode } from "@/lib/permissoes";
 import {
   aceiteMereceAviso, clienteNoAviso, msgAceite, msgComentario, msgConversaOs, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgNotaCancelada, msgImpedimento, msgNaoEntrou, msgFeitoAntesDoCancelamento, msgVisitaAssumida, msgVisitaDoColega, quandoBR, msgOsCancelada, msgOsNova,
-  msgAlarmeWhatsapp, msgOsOutroLocal, msgOsReagendada, msgPedidoRecebido, msgPedidoRetirado, msgDespesaCorrigida, msgCancelamentoPortal, msgComentarioCorrigido, msgRespostaOrcamento, msgDiasDoCliente, msgAjusteOrcamento, msgOrcamentoAberto, msgDescontoDecidido, msgDescontoPedido, msgRespostaPortal, msgSolicitacaoPortal, msgFaturaAprovada, msgRelatorioAprovado, msgRelatorioParaAssinar, urlAppAtividade, urlOs,
+  msgAlarmeWhatsapp, msgOsOutroLocal, msgOsReagendada, msgPedidoRecebido, msgPedidoRetirado, msgDespesaCorrigida, msgCancelamentoPortal, msgComentarioCorrigido, msgRespostaOrcamento, msgRespostaDaVisita, msgDiasDoCliente, msgAjusteOrcamento, msgOrcamentoAberto, msgDescontoDecidido, msgDescontoPedido, msgRespostaPortal, msgSolicitacaoPortal, msgFaturaAprovada, msgRelatorioAprovado, msgRelatorioParaAssinar, urlAppAtividade, urlOs,
   msgVisitaJaFeita, TIPOS_PUSH, type MensagemPush, type QuemRecebe, type SituacaoDespesa,
 } from "@/lib/push/tipos";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
 import { pctBR } from "@/lib/orcamentos/aprovacao-desconto";
 import { textoDosDias } from "@/lib/orcamentos/dias-do-cliente";
+import { quandoPorExtenso } from "@/lib/visitas/confirmacao";
+import { encerrarPedidosAntigos } from "@/lib/visitas/pedidos-antigos";
 import { chaveDiaBR, ehDiaCivil, partesBR } from "@/lib/fuso";
 import { baixarAvisosResolvidos } from "@/lib/notificacoes/servidor";
 import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
@@ -161,6 +163,8 @@ export async function notificarReagendamento(empresaId: string, atividadeId: str
   if (!a || a.status === "CONCLUIDA" || a.status === "CANCELADA") return null;
   const depois = a.dataAgendada;
   if ((antes?.getTime() ?? null) === (depois?.getTime() ?? null)) return null;
+  // Todo caminho que muda o dia ou a hora passa por aqui: o pedido de confirmação do dia antigo se encerra
+  await encerrarPedidosAntigos(empresaId, atividadeId).catch((e) => console.error("[confirmação da visita] pedido antigo", e));
   const usuarios = await usuariosDosTecnicos(empresaId, tecnicosDaAtividade(a).filter((t) => !novos.includes(t)));
   if (!usuarios.length) return null;
   const chave = await chaveDoReagendamento(a.id, depois);
@@ -678,6 +682,18 @@ export async function notificarDiasDoCliente(empresaId: string, osId: string, di
   const agendam = [...quem].filter(([, q]) => pode(q.permissoes, "ordens", "editar", q.role ?? undefined) && !pode(q.permissoes, "orcamentos", "visualizar", q.role ?? undefined)).map(([id]) => id);
   return enviarPush({ empresaId, tipo: "SOLICITACAO_PORTAL", alcance: "escritorio", registro: { tipo: "ordem", id: os.id }, usuarios: agendam, chave: `os-dias:${os.id}:${dias}`,
     mensagem: msgDiasDoCliente({ osId: os.id, numero: os.numero, cliente: nomeCliente(os.cliente), dias }) });
+}
+
+/** O cliente respondeu pelo link ao pedido de confirmação da visita: avisa quem agenda. Uma vez por resposta */
+export async function notificarRespostaDaVisita(empresaId: string, pedidoId: string) {
+  const p = await prisma.atividadeConfirmacao.findFirst({ where: { id: pedidoId, empresaId, resposta: { not: null } }, select: {
+    resposta: true, respondidaEm: true, dataAgendada: true, semHorario: true, diasIndicados: true, periodoIndicado: true,
+    atividade: { select: { ordemServico: { select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } } } },
+  } });
+  if (!p) return null;
+  const os = p.atividade.ordemServico;
+  return enviarPush({ empresaId, tipo: "VISITA_RESPOSTA", alcance: "escritorio", registro: { tipo: "ordem", id: os.id }, usuarios: await usuariosDaEmpresa(empresaId), chave: `visita-resposta:${pedidoId}:${p.respondidaEm?.getTime() ?? 0}`,
+    mensagem: msgRespostaDaVisita({ osId: os.id, numero: os.numero, cliente: nomeCliente(os.cliente), confirmou: p.resposta === "CONFIRMADA", quando: quandoPorExtenso(p.dataAgendada, p.semHorario), dias: textoDosDias(p) }) });
 }
 
 const SELECT_AVISO_DESCONTO = {

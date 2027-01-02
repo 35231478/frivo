@@ -7,7 +7,11 @@ import { MAX_DIAS, PERIODOS, type DiasDoCliente } from "@/lib/orcamentos/dias-do
 import { cn } from "@/lib/utils";
 
 /** Na aprovação pelo link: até três dias e o período em que o cliente prefere o serviço. Opcional; a empresa confirma a data */
-export function DiasDePreferencia({ valor, onChange, desligado }: { valor: DiasDoCliente; onChange: (v: DiasDoCliente) => void; desligado?: boolean }) {
+export function DiasDePreferencia({ valor, onChange, desligado, daEquipe }: {
+  valor: DiasDoCliente; onChange: (v: DiasDoCliente) => void; desligado?: boolean;
+  /** Preenchido pela equipe (a resposta por telefone): sem a nota ao cliente */
+  daEquipe?: boolean;
+}) {
   const [campos, setCampos] = useState(1);
   const dias = Array.from({ length: campos }, (_, i) => valor.dias[i] ?? "");
   return (
@@ -34,7 +38,7 @@ export function DiasDePreferencia({ valor, onChange, desligado }: { valor: DiasD
           );
         })}
       </div>
-      <p className="mt-1 text-xs text-ink-subtle">A empresa confirma a data.</p>
+      {!daEquipe && <p className="mt-1 text-xs text-ink-subtle">A empresa confirma a data.</p>}
     </fieldset>
   );
 }

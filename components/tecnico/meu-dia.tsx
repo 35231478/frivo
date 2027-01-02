@@ -1,5 +1,6 @@
 "use client";
 
+import { ROTULO_NO_APP } from "@/lib/visitas/confirmacao";
 import { agoraMs, horaCertaDe } from "@/lib/tecnico/relogio";
 import { JaFeitosPorConferir } from "@/components/os/ja-feita/por-conferir";
 import { MSG_ASSINATURA_NO_CAMPO, osJaComecou } from "@/lib/tecnico/assinatura-pendente";
@@ -109,6 +110,7 @@ export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoi
   if (prazo && prazo.situacao !== "NO_PRAZO") extras.push({ chave: "prazo", texto: textoPrazoApp(prazo), forte: true, classe: TEXTO_PRAZO[prazo.situacao], dados: { "data-prazo": prazo.situacao } });
   if (PRIORIDADE[c.prioridade]) extras.push({ chave: "prioridade", texto: PRIORIDADE[c.prioridade], forte: true, dados: { "data-prioridade": c.prioridade } });
   if (c.visita) extras.push({ chave: "visita", texto: `Visita ${c.visita.numero} de ${c.visita.total}`, dados: { "data-visita": c.visita.numero } });
+  if (c.confirmacao && !entra && !encerrada) extras.push({ chave: "confirmacao", texto: ROTULO_NO_APP[c.confirmacao], forte: true, classe: c.confirmacao === "CONFIRMADA" ? "text-ok-texto" : "text-atencao-texto", dados: { "data-confirmacao-cartao": c.confirmacao } });
   if (c.obra) extras.push({ chave: "obra", texto: c.obra.etapa ? `${c.obra.numero} ${c.obra.etapa}` : c.obra.numero, dados: { "data-obra-cartao": c.obra.numero } });
   if (materiais) extras.push({ chave: "materiais", texto: materiais === 1 ? "1 material" : `${materiais} materiais`, dados: { "data-materiais-cartao": materiais } });
   // (na próxima OS, o porquê inteiro fica junto do "Cheguei", logo abaixo; no dia futuro não há "Cheguei": fica aqui)
