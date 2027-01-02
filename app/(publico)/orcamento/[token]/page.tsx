@@ -29,6 +29,8 @@ import { travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
 import { ajusteEmAberto } from "@/lib/orcamentos/ajuste";
 import { enviosDoOrcamento, linkVencidoParaQuemAbre } from "@/lib/publico/validade-server";
 import { empresaDoLink } from "@/lib/publico/empresa-do-link";
+import { PagamentoOrcamento } from "@/components/orcamento/pagamento-orcamento";
+import { pagamentoParaQuemAbre } from "@/lib/orcamentos/pagamento-publico-server";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { paginaDoLink, tituloDoLimite } from "@/lib/publico/limite-do-link-server";
 
@@ -153,6 +155,7 @@ async function OrcamentoPublicoPage({
               <p className="font-bold" data-aviso-aprovado>Orçamento aprovado.</p>
             </ResultadoDaResposta>
           )}
+          {aprovado && <PagamentoOrcamento pagamento={await pagamentoParaQuemAbre(orcamento, noPortal ? contato : null)} />}
 
           {recusado && (
             <ResultadoDaResposta className="bg-surface-alt border border-surface-border text-ink rounded-card px-5 py-4 flex items-center gap-3" data-aviso-recusado>

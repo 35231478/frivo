@@ -65,6 +65,8 @@ const configuracaoSchema = z.object({
   // Orçamentos 18d: o aprovado gera sozinho a OS e a cobrança
   aprovacaoGeraOs: z.boolean().optional(),
   aprovacaoGeraCobranca: z.boolean().optional(),
+  // O quadro Pagamento na página do orçamento aprovado
+  orcamentoPagamentoNoLink: z.boolean().optional(),
   // App do colaborador (modo técnico) — por empresa
   appExibirDadosCliente: z.boolean().optional(),
   appExibirContatosCliente: z.boolean().optional(),
