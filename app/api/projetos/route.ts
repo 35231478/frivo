@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
 
 /**
  * POST — cria o projeto (nasce Em orçamento, com o número OBR-N). Pede Projetos › Criar. Com `orcamentoId`, a obra
- * nasce do orçamento aprovado (PRJ-09, lib/projetos/servidor › validarOrcamentoDaObra).
+ * nasce Aprovada do orçamento aprovado (PRJ-09, lib/projetos/servidor › validarOrcamentoDaObra).
  */
 export async function POST(req: NextRequest) {
   const guard = await exigirPermissao("projetos", "criar");

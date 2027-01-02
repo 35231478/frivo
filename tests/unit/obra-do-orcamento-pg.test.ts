@@ -86,7 +86,7 @@ describe.skipIf(!URL_PG)("PRJ-09: Gerar obra do orçamento aprovado (PostgreSQL 
     const r = await criarObra(corpo());
     expect(r.status, JSON.stringify(r.json)).toBe(201);
     const p = await prisma.projeto.findUnique({ where: { id: r.json.id }, select: { orcamentoId: true, clienteId: true, unidadeId: true, valorFechado: true, situacao: true } });
-    expect(p).toMatchObject({ orcamentoId: "oAprovado", clienteId: "c1", unidadeId: "u1", situacao: "EM_ORCAMENTO" });
+    expect(p).toMatchObject({ orcamentoId: "oAprovado", clienteId: "c1", unidadeId: "u1", situacao: "APROVADO" });
     expect(Number(p.valorFechado)).toBe(18500);
     const trilha = await prisma.projetoHistorico.findMany({ where: { projetoId: r.json.id }, select: { acao: true, detalhes: true } });
     expect(trilha).toEqual([{ acao: "CRIOU", detalhes: expect.stringContaining("do orçamento ORC-oAprovado") }]);
