@@ -71,7 +71,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     },
   });
   if (r.count !== 1) {
-    const agora = await prisma.orcamento.findUnique({ where: { id: orcamento.id }, select: { status: true } });
+    const agora = await prisma.orcamento.findUnique({ where: { id: orcamento.id }, select: { status: true, enviadoEm: true } });
+    // Foi enviado de novo neste meio-tempo: a pessoa confere a versão nova antes de responder
+    if (agora?.status === "ENVIADO" && agora.enviadoEm?.getTime() !== orcamento.enviadoEm?.getTime()) return NextResponse.json(corpoVersaoNova(), { status: 409 });
     return naoResponde(agora?.status ?? "");
   }
   await registrarEvento({ empresaId: orcamento.empresaId, orcamentoId: orcamento.id, tipo: "APROVADO", detalhe: aparelhoDe ? `${nome}, no aparelho de ${aparelhoDe}` : nome, ip });
