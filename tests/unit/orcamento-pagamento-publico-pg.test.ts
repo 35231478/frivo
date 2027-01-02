@@ -14,6 +14,7 @@ import { NextRequest } from "next/server";
 import { URL_PG, bancoDeTeste, desligar, religarTudo } from "../util/modulos-pg";
 import { chaveHojeBR, diaCivilDeChave } from "@/lib/fuso";
 import { formatarData } from "@/lib/utils";
+import { lerPix, textoDoPng } from "../util/pix-qr-lido";
 
 const sessao = vi.hoisted(() => ({ sistema: null as any, portal: null as any }));
 const fora = vi.hoisted(() => [] as string[]);
@@ -45,6 +46,12 @@ describe.skipIf(!URL_PG)("pagamento na página do orçamento aprovado (banco)", 
   const pagina = async (token: string) => {
     const P = (await import("@/app/(publico)/orcamento/[token]/page")).default;
     return renderToStaticMarkup(await P({ params: Promise.resolve({ token }), searchParams: Promise.resolve({}) }));
+  };
+  /** O PNG do QR que a página entregou, lido de volta por um leitor independente; confere que é o mesmo do copia e cola */
+  const qrLido = async (html: string) => {
+    const img = /<img[^>]*data-qr-pix[^>]*>/.exec(html)![0], lido = await textoDoPng(/src="([^"]+)"/.exec(img)![1]);
+    expect(lido).toBe(/data-pix-copia-e-cola[^>]*>([^<]+)</.exec(html)![1]);
+    return lido!;
   };
   /** Só o quadro; null quando não aparece */
   const quadro = async (token: string) => /<section id="pagamento"[\s\S]*?<\/section>/.exec(await pagina(token))?.[0] ?? null;
@@ -107,6 +114,11 @@ describe.skipIf(!URL_PG)("pagamento na página do orçamento aprovado (banco)", 
     const codigo = /data-pix-copia-e-cola[^>]*>([^<]+)</.exec(html)![1];
     expect(codigo).toContain("5406300.00");
     expect(codigo).toContain(entrada.numero.replace("-", "").replace("/", "P"));
+    // O PNG da página, lido de volta: a chave do cadastro, o valor e o número da cobrança do banco, e o verificador
+    expect(lerPix(await qrLido(html))).toMatchObject({
+      arranjo: "br.gov.bcb.pix", chave: "financeiro@polar.exemplo", valor: Number(entrada.valor).toFixed(2), moeda: "986",
+      favorecido: "Polar Climatizacao", cidade: "Belo Horizonte", identificador: entrada.numero.replace("-", "").replace("/", "P"), crcConfere: true,
+    });
     expect(t).toContain("Pix para Polar Climatização. A confirmação do pagamento é feita pela empresa.");
     expect(t).toContain(`Próximas parcelas Parcela 2/3 · ${br(30)} R$ 350,00 Parcela 3/3 · ${br(60)} R$ 350,00`);
     // Só o quadro da entrada se paga: nenhum código para as próximas, e nada de boleto
@@ -136,7 +148,9 @@ describe.skipIf(!URL_PG)("pagamento na página do orçamento aprovado (banco)", 
     const [entrada, segunda] = await contasDe(o.id);
     await prisma.contaReceber.update({ where: { id: entrada.id }, data: { status: "RECEBIDO", valorRecebido: 300, dataRecebimento: dia(-1) } });
     await prisma.contaReceber.update({ where: { id: segunda.id }, data: { valorRecebido: 100 } });
-    const t = texto((await quadro(o.token))!);
+    const parte = (await quadro(o.token))!, t = texto(parte);
+    // O QR acompanha: só o que falta da segunda parcela, com o identificador dela
+    expect(lerPix(await qrLido(parte))).toMatchObject({ valor: "250.00", identificador: segunda.numero.replace("-", "").replace("/", "P"), crcConfere: true });
     expect(t).toContain(`Entrada · Pago em ${br(-1)} R$ 300,00`);
     expect(t).toContain("Parcela 2/3 R$ 250,00");
     expect(t).toContain(`Próximas parcelas Parcela 3/3 · ${br(60)}`);
