@@ -34,6 +34,8 @@ import { guardarFotoAtendimento } from "@/lib/arquivos/foto-atendimento";
 import { carregarExecucao } from "@/lib/execucao/dados";
 import { horaDaGravacao, itemDoEquipamento, marcarAtendido, travaDiaFuturo, type ContextoExecucao } from "@/lib/execucao/contexto";
 import { validarAudio } from "@/lib/execucao/audio";
+import { registrarFeitaAntesDaRemarcacao } from "@/lib/execucao/contexto";
+import { toqueSemSinal } from "@/lib/execucao/sem-sinal";
 import { itemNaFaixaDoEquipamento } from "@/lib/equipamento/temperatura";
 import { alimentaCalculo, fotoDaFaixa, recalcularCalculadas } from "@/lib/execucao/faixas-server";
 import { ehCalculada, grandezaDoItem } from "@/lib/checklist/faixas";
@@ -834,7 +836,7 @@ export async function removerFotoAdicional(ctx: ContextoExecucao, ref: { fotoId?
 export async function iniciarAtividade(ctx: ContextoExecucao, relogio: { em?: string | null; agoraAparelho?: string | null } = {}) {
   if (ctx.atividade.status !== "AGENDADA") return ok({ status: ctx.atividade.status });
   // N4 (decisão do Edione): no app, a OS de dia futuro não começa (só no dia dela; o escritório não passa por aqui)
-  const futuro = await travaDiaFuturo(ctx, horarioDoToque(relogio.em, Date.now(), relogio.agoraAparelho).registradoEm);
+  const futuro = await travaDiaFuturo(ctx, horarioDoToque(relogio.em, Date.now(), relogio.agoraAparelho).registradoEm, relogio);
   if (futuro) return erro(409, futuro);
   // O cliente exige o pedido dele antes da execução e ele ainda não veio (nem foi liberado): não começa (lib/pedido-cliente)
   const semPedido = await travaIniciarAtividade(ctx.empresaId, ctx.atividade.id);
@@ -850,6 +852,7 @@ export async function iniciarAtividade(ctx: ContextoExecucao, relogio: { em?: st
     await prisma.osHistorico.create({
       data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Status da atividade alterado", detalhes: `"${ctx.atividade.titulo}": AGENDADA → EM_ANDAMENTO ${DO_APP}`, criadoEm: iniciadaEm },
     });
+    if (toqueSemSinal(relogio)) await registrarFeitaAntesDaRemarcacao(ctx, iniciadaEm);
     // Reserva do "Cheguei": quem começou a atividade sem tocar em "Cheguei" compareceu agora
     await marcarComparecimento(prisma, ctx.atividade.ordemServico.id, horarioDoToque(relogio.em, Date.now(), relogio.agoraAparelho).registradoEm);
   }

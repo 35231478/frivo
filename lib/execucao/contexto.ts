@@ -14,6 +14,9 @@ import { MSG_FORA_DO_ESCOPO, escopoDaSessao, filtroEscopo, type EscopoTecnico } 
 import { ehDiaFuturo, msgDiaFuturo } from "@/lib/tecnico/aviso-cliente";
 import { STATUS_JA_CONCLUIDA, STATUS_TECNICO_TROCADO } from "@/lib/tecnico/offline/trava";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
+import { toqueSemSinal } from "@/lib/execucao/sem-sinal";
+import type { RelogioDaConclusao } from "@/lib/os/conclusao-atividade";
+import { formatarData, formatarInstante } from "@/lib/utils";
 
 export const MSG_BLOQUEADA = "Atividade concluída: reabra a atividade para alterar a execução.";
 export const MSG_CANCELADA = "Atividade cancelada: a execução não pode ser alterada. Atualize a tela.";
@@ -155,12 +158,27 @@ export async function carregarContexto(
  * N4 (decisão do Edione): no APP, a OS de dia futuro (o dia agendado, em Brasília, depois do dia do toque) não aceita
  * "Cheguei", "A caminho" nem o início da atividade — devolve o porquê (com a data). Só o canal "app" (a fila do
  * aparelho): o escritório (canal "escritorio") não passa por esta trava. Sem dia agendado: nada a travar.
+ * O toque dado sem sinal passa: o aparelho já conferiu o dia que conhecia, e a visita foi feita antes da remarcação.
  */
-export async function travaDiaFuturo(ctx: ContextoExecucao, quando: Date): Promise<string | null> {
-  if (ctx.canal !== "app") return null;
+export async function travaDiaFuturo(ctx: ContextoExecucao, quando: Date, relogio: RelogioDaConclusao = {}): Promise<string | null> {
+  if (ctx.canal !== "app" || toqueSemSinal(relogio)) return null;
   const a = await prisma.atividadeOs.findFirst({ where: { id: ctx.atividade.id, empresaId: ctx.empresaId }, select: { dataAgendada: true } });
   const dia = a?.dataAgendada ? chaveDiaBR(a.dataAgendada) : null;
   return dia && ehDiaFuturo(dia, quando) ? msgDiaFuturo(dia) : null;
+}
+
+/**
+ * A visita começou sem sinal num dia e, antes de subir, o escritório a remarcou para outro: o serviço entra, e o
+ * histórico da OS diz que a data nova já não precisa de ninguém. A data agendada fica como o escritório deixou.
+ */
+export async function registrarFeitaAntesDaRemarcacao(ctx: ContextoExecucao, inicio: Date) {
+  const a = await prisma.atividadeOs.findFirst({ where: { id: ctx.atividade.id, empresaId: ctx.empresaId }, select: { dataAgendada: true } });
+  const dia = a?.dataAgendada ? chaveDiaBR(a.dataAgendada) : null;
+  if (!dia || !ehDiaFuturo(dia, inicio)) return;
+  await prisma.osHistorico.create({ data: {
+    ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Visita iniciada antes da data remarcada",
+    detalhes: `"${ctx.atividade.titulo}": iniciada sem sinal em ${formatarData(inicio)} às ${horaBR(inicio)}. A data agendada é ${formatarInstante(a!.dataAgendada)}.`,
+  } });
 }
 
 /** Rotas REST da OS: guarda de permissão + contexto. */
