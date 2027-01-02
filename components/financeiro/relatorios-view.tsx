@@ -37,7 +37,7 @@ function LinkRelatorio({ r }: { r: Relatorio }) {
 /** Uma linha: o nome (link), a linha do que mostra e a estrela */
 function LinhaRelatorio({ r, favorito, alternar }: { r: Relatorio; favorito: boolean; alternar: (id: string) => void }) {
   return (
-    <li className="flex items-start gap-3 px-4 py-3 border-t border-surface-border first:border-t-0" data-relatorio={r.id}>
+    <li className="flex items-start gap-3 px-4 py-2.5 border-t border-surface-border first:border-t-0" data-relatorio={r.id}>
       <div className="min-w-0 flex-1">
         <LinkRelatorio r={r} />
         <p className="text-sm text-ink-muted mt-0.5">{r.descricao}</p>
@@ -60,7 +60,7 @@ function Grupo({ g, favoritos, alternar, abre = false, configurar }: { g: GrupoR
       <div className="relative">
         <h2>
           <button type="button" onClick={() => setAberto((a) => !a)} aria-expanded={aberto} aria-controls={idLista} data-abrir-grupo={g.id}
-            className={cn("w-full flex items-center justify-between gap-3 px-4 py-4 text-left font-display text-base font-semibold text-ink hover:bg-surface-alt transition-colors",
+            className={cn("w-full flex items-center justify-between gap-3 px-4 py-3 text-left font-display text-base font-semibold text-ink hover:bg-surface-alt transition-colors",
               aberto ? "rounded-t-card" : "rounded-card")}>
             <span className={cn("flex items-center gap-2 flex-wrap", configurar && "pr-10")}>{g.nome}{configurar && <span className="rounded-full bg-surface-alt px-2 py-0.5 text-xs font-normal font-sans text-ink-muted" data-selo-configuravel>Configurável</span>}</span>
             <ChevronDown className={cn("w-5 h-5 shrink-0 text-ink-muted transition-transform", aberto && "rotate-180")} />
@@ -101,7 +101,7 @@ export function RelatoriosView({ grupos, agendador = false, personalizados = [],
     .map((l): Relatorio => ({ id: chavePersonalizado(l.id), nome: l.nome, descricao: `${l.relatorioNome} · ${l.resumo}`, href: l.href, modo: "pagina" }));
   const lista = personalizadosMarcados.length ? [...doGrupo, { id: "personalizados", nome: MSG_PERSONALIZADO.aba, relatorios: personalizadosMarcados }] : doGrupo;
   return (
-    <div className="space-y-4" data-pagina-relatorios>
+    <div className="space-y-3" data-pagina-relatorios>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="page-title">Relatórios</h1>
         <div className="flex flex-wrap items-center gap-2" data-botoes-topo>
@@ -124,7 +124,7 @@ export function RelatoriosView({ grupos, agendador = false, personalizados = [],
         </div>
       </div>
       <PedirRelatorio />
-      <div className="bg-white rounded-card border border-surface-border px-2 sm:px-4 pb-4">
+      <div className="bg-white rounded-card border border-surface-border px-2 sm:px-4 pb-3 sm:pb-4">
         <Tabs tabs={[{ id: "favoritos", label: "Favoritos" }, { id: "padrao", label: "Padrão" }, { id: "personalizados", label: MSG_PERSONALIZADO.aba }]} active={aba} onChange={setAba}>
           {(ativa) => ativa === "personalizados" ? (
             <ListaPersonalizados linhas={personalizados} somenteLeitura={somenteLeitura} favoritos={favoritos} alternar={alternar} />
@@ -133,12 +133,12 @@ export function RelatoriosView({ grupos, agendador = false, personalizados = [],
               <PrimeiraVez icone={Star} frase="Nenhum relatório favorito." texto="A estrela ao lado do relatório, na aba Padrão, traz ele para cá."
                 acao={<button type="button" onClick={() => setAba("padrao")} className="btn-secondary">Ver relatórios</button>} data-favoritos-vazio />
             ) : (
-              <div className="mt-4 space-y-3" data-lista-favoritos>
+              <div className="space-y-2" data-lista-favoritos>
                 {lista.map((g) => <Grupo key={g.id} g={g} favoritos={favoritos} alternar={alternar} abre />)}
               </div>
             )
           ) : (
-            <div className="mt-4 space-y-3" data-lista-padrao>
+            <div className="space-y-2" data-lista-padrao>
               {grupos.map((g) => <Grupo key={g.id} g={g} favoritos={favoritos} alternar={alternar} configurar={configura ? CONFIGURAR[g.id] : null} />)}
             </div>
           )}
