@@ -29,10 +29,10 @@ export async function registrarFeitoAntesDoCancelamento(p: { empresaId: string; 
   });
   const cancelada = a?.ordemServico.status === "CANCELADA" ? await horaDoCancelamento(a.ordemServicoId) : null;
   if (!a || !cancelada) return false;
-  const daVisita = { atividadeId: p.atividadeId };
+  const daVisita = { empresaId: p.empresaId, atividadeId: p.atividadeId };
   const [fotosEq, fotosOs, respostas, assinou, materiais] = await Promise.all([
     prisma.fotoAtendimento.count({ where: daVisita }),
-    prisma.osAnexo.count({ where: daVisita }),
+    prisma.osAnexo.count({ where: { atividadeId: p.atividadeId, ordemServico: { empresaId: p.empresaId } } }),
     prisma.checklistResposta.count({ where: daVisita }),
     prisma.osAceite.count({ where: { ...daVisita, situacao: "CONFIRMADO" } }),
     prisma.atividadeMaterial.findMany({ where: { ...daVisita, removidoEm: null }, select: { quantidade: true, baixado: true, osMaterialId: true, produtoId: true, doCliente: true } }),

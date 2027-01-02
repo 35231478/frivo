@@ -739,7 +739,7 @@ function AvisoOsAbertas({ os }: { os: EntregaTela["osAbertas"] }) {
             {` · ${LABELS_STATUS_OS[o.status] ?? o.status}${o.dia ? ` · ${dataBR(o.dia)}` : ""}`}
           </li>
         ))}
-        {resto > 0 && <li>{mostra.length ? `E mais ${resto}.` : "Sem permissão para ver quais."}</li>}
+        {resto > 0 && <li>{mostra.length ? `E mais ${resto}.` : "Sem permissão para ver quais. Fale com o administrador."}</li>}
       </ul>
     </div>
   );

@@ -264,7 +264,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
   async function criarCargo(valores: Record<string, string>) {
     const r = await fetch("/api/cadastros/cargos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(valores) });
     const d = await r.json().catch(() => null);
-    if (!r.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível criar o cargo.");
+    if (!r.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível criar o cargo. Tente de novo.");
     return { value: d.id as string, label: d.nome as string };
   }
   function usarCargoNovo(o: { value: string; label: string }) {

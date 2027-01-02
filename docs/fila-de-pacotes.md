@@ -1,4 +1,4 @@
-# Fila de pacotes: onde parou (01/01/2027, fim da noite)
+# Fila de pacotes: onde parou (02/01/2027, madrugada)
 
 Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. O BC (#2403), o BD (#2418), o BE (#2479), o BF (#2493), o BG (#2498), o BH (#2502), o BI (#2530), o BJ (#2546), o BK (#2567), o BL (#2598), o BM (#2637), o BN (#2676) o BO (#2728, commit `d593cf197`) e o BP (#2749, commit `de57ebaba`) também já entraram. Na fila: BQ.
 
@@ -35,9 +35,10 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | BN | 28: de #2625 a #2636, de #2638 a #2652 e o #2682 | `claude/pacote-bn`, sobre a master com o BM | `9b0270f65` | #2676, já na master |
 | BO | 47: de #2653 a #2675, de #2677 a #2681 e de #2683 a #2701 | `claude/pacote-bo`, sobre a master com o BN | `0e6f2f766` | #2728, já na master |
 | BP | 27: de #2702 a #2727 e o #2729 | `claude/pacote-bp`, sobre a master com o BO | `9c40a7a98` | #2749, já na master |
-| BQ | 42: de #2730 a #2748 e de #2750 a #2772 | `claude/pacote-bq`, sobre a master com o BP | a ponta do ramo | em PR, à espera da CI e do merge |
+| BQ | 42: de #2730 a #2748 e de #2750 a #2772 | `claude/pacote-bq`, sobre a master com o BP | `33608dcad` | #2790, já na master |
+| BR | 21: de #2773 a #2789 e de #2791 a #2794 | `claude/pacote-br`, sobre a master com o BQ | a ponta do ramo | em PR, à espera da CI e do merge |
 
-- **O que chegar agora:** a lista do BQ está fechada. O que vier depois do #2772 vai para o BR.
+- **O que chegar agora:** a lista do BR está fechada. O que vier depois do #2794 vai para o BS.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -551,9 +552,22 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - mesma obra com aditivo aprovado: entrada do orçamento, valor vigente e custo do aditivo (#2748, #2754 e #2761);
   - coluna Terceiros igual na tela da Margem de lucro e no Exportar (#2752).
 
+### BR
+
+- **PRs, na ordem:** #2773, #2774, #2775, #2787, #2789, #2776 a #2786, #2788, #2791, #2793, #2794 e #2792.
+- **Inter:** nenhuma linha da emissão mudou.
+- **Conflitos:** no documento do orçamento vale o desenho do #2774, com o CPF mascarado do #2744. No envio, a regra do retorno (#2775) foi para a função que a tela e a Frivo IA usam (#2756). Na página do link e nos avisos, ficam os dois lados (#2787 com #2755 e #2772).
+- **Acertos da soma:**
+  - o e-mail que falha devolve também a data e a anotação do retorno (#2775 com o #2756);
+  - empresa em todas as consultas novas (#2781, #2791, #2794), próximo passo em três mensagens (#2780, #2784 e #2787) e "Editar retorno" no menu, como no glossário (#2775).
+- **Cruzamentos com teste:**
+  - do modelo até a OS: equipamento no item, envio, aprovação pelo link com dias indicados e entrada paga. O rascunho nunca mostra pagamento (#2773, #2774, #2775, #2787, #2789 e #2755);
+  - OS gerada depois da obra, entrega e primeira preventiva um período depois (#2780, #2782 e #2788);
+  - dia inteiro sem sinal com as regras D-78 a D-81 somadas (#2791 a #2794).
+
 ## Arquivos de SQL
 
-Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB, o BC, o BH e o BP não têm SQL. Os do BI ao BQ já estão em produção.
+Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB, o BC, o BH e o BP não têm SQL. Os do BI ao BR já estão em produção.
 
 | Pacote | Arquivo em `prisma/sql/` |
 |---|---|
@@ -597,6 +611,11 @@ Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, 
 | BO | `2027-07-29_indices_os_e_app.sql`, já aplicado em produção |
 | BQ | `2027-07-30_aprovacao_ip_navegador.sql`, já aplicado em produção |
 | BQ | `2027-07-30_pagamento_no_orcamento.sql`, já aplicado em produção |
+| BR | `2027-07-30_equipamento_do_item.sql`, já aplicado em produção |
+| BR | `2027-07-31_documento_do_orcamento.sql`, já aplicado em produção |
+| BR | `2027-08-01_retorno_do_orcamento.sql`, já aplicado em produção |
+| BR | `2027-08-02_dias_indicados_pelo_cliente.sql`, já aplicado em produção |
+| BR | `2027-08-03_modelos_de_orcamento.sql`, já aplicado em produção |
 
 ## Decisões de 24/12
 
@@ -606,7 +625,7 @@ Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, 
 
 ## Como retomar
 
-1. **BQ:** esperar a CI e o merge. O BR começa depois, com o que chegar após o #2772.
+1. **BR:** esperar a CI e o merge. O BS começa depois, com o que chegar após o #2794.
 2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
 3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.

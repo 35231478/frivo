@@ -28,7 +28,7 @@ export const arrumarDias = (dias: readonly string[]) => [...new Set(dias.filter(
 export const diasDoClienteSchema = z.object({
   dias: z.array(z.string().max(10)).max(MAX_DIAS, `Indique até ${MAX_DIAS} dias.`).default([]).transform(arrumarDias)
     .superRefine((dias, ctx) => { const p = dias.map((d) => problemaNoDia(d)).find(Boolean); if (p) ctx.addIssue({ code: z.ZodIssueCode.custom, message: p }); }),
-  periodo: z.enum(["MANHA", "TARDE"], { message: "Período inválido." }).nullish().transform((p) => p ?? null),
+  periodo: z.enum(["MANHA", "TARDE"], { message: "Período inválido. Escolha manhã ou tarde." }).nullish().transform((p) => p ?? null),
 });
 
 const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];

@@ -124,7 +124,7 @@ export function CartaoRetorno({ orcamentoId, codigo, retorno, podeEditar }: { or
       </div>
       {podeEditar && (
         <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:[&>button]:flex-1">
-          <Button type="button" variant="secondary" onClick={r.alterar} data-alterar-retorno>{retorno.em ? "Alterar" : "Definir data"}</Button>
+          <Button type="button" variant="secondary" onClick={r.alterar} data-alterar-retorno>{retorno.em ? "Editar" : "Definir data"}</Button>
           <Button type="button" variant="secondary" onClick={r.abrirWhatsapp} loading={r.abrindo} data-whatsapp-retorno><MessageCircle className="h-4 w-4" aria-hidden /> WhatsApp</Button>
         </div>
       )}

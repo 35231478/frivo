@@ -22,14 +22,14 @@ export async function cancelarFatura(tx: Tx, p: {
   const id = medicao.id;
   // O dinheiro já se mexeu numa parcela (ou parte da conta entrou): resolver no Contas a Receber antes
   await travarMedicaoComCobrancas(tx, id);
-  const agora = await tx.medicao.findUniqueOrThrow({ where: { id }, select: { status: true } });
+  const agora = await tx.medicao.findUniqueOrThrow({ where: { id, empresaId }, select: { status: true } });
   if (agora.status === "CANCELADA") return { recusa: { erro: "Esta fatura já está cancelada. Atualize a página." } };
   const travam = await cobrancasQueTravamMedicao(id, tx);
   if (travam.length) return { recusa: { erro: `Há recebimento ou boleto emitido em ${travam.map((t) => t.numero).join(", ")}. Resolva no Contas a Receber antes de cancelar.` } };
   if (agora.status === "PAGO") return { recusa: { erro: "Fatura paga não pode ser cancelada. Estorne o recebimento no Contas a Receber antes." } };
   // A NFS-e continua valendo na prefeitura depois que a fatura sai: a que está a caminho espera a resposta; a
   // autorizada pede a confirmação de que foi cancelada lá (pelo Frivo, a nota cancelada já não entra nesta lista)
-  const notas = await tx.notaFiscal.findMany({ where: { medicaoId: id, status: { in: ["ENVIANDO", "PROCESSANDO", "CONCLUIDO"] } }, select: { id: true, numero: true, status: true } });
+  const notas = await tx.notaFiscal.findMany({ where: { empresaId, medicaoId: id, status: { in: ["ENVIANDO", "PROCESSANDO", "CONCLUIDO"] } }, select: { id: true, numero: true, status: true } });
   if (notas.some((n) => n.status !== "CONCLUIDO")) return { recusa: { erro: "Há NFS-e em processamento na prefeitura. Aguarde a resposta antes de cancelar a fatura." } };
   if (notas.length && !p.notaCancelada) {
     const quais = notas.map((n) => n.numero ?? "sem número").join(", ");
@@ -38,7 +38,7 @@ export async function cancelarFatura(tx: Tx, p: {
   for (const n of notas) {
     await tx.notaFiscalEvento.create({ data: { notaId: n.id, tipo: "FATURA_CANCELADA", status: n.status, mensagem: `${rotuloMedicao(medicao)} cancelada, com a confirmação de que a nota foi cancelada na prefeitura.`, usuarioId } });
   }
-  await tx.medicao.update({ where: { id }, data: { status: "CANCELADA" } });
+  await tx.medicao.update({ where: { id, empresaId }, data: { status: "CANCELADA" } });
   await desfazerContasDaMedicao({ id, numero: medicao.numero, empresaId }, usuarioId, tx);
   // QA-38: o que a venda sem OS tinha baixado volta ao estoque
   await acertarVendaDaFatura(tx, { empresaId, usuarioId }, id);

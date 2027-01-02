@@ -11,6 +11,7 @@ type ComEquipamento = { equipamentoIds?: string[] };
 export async function soEquipamentosDoCliente(db: Db, orcamentoId: string, linhas: ComEquipamento[]): Promise<void> {
   const ids = equipamentosDasLinhas(linhas);
   if (!ids.length) return;
+  // sem-empresa: o orçamento acabou de ser gravado por quem chama, na mesma transação, e é dele que a empresa sai
   const o = await db.orcamento.findUniqueOrThrow({ where: { id: orcamentoId }, select: { empresaId: true, clienteId: true } });
   const valem = new Set((await db.equipamento.findMany({
     where: { empresaId: o.empresaId, id: { in: ids }, unidade: { clienteId: o.clienteId } }, select: { id: true },

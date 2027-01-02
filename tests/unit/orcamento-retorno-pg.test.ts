@@ -7,17 +7,21 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
+import { criptografar } from "@/lib/crypto";
 import { hojeDiaCivil } from "@/lib/fuso";
 import { whereListaOrcamentos } from "@/lib/listas/filtros";
 import { lerPeriodo } from "@/lib/periodo";
 
 const URL_PG = process.env.PG_TESTE_URL;
+process.env.NEXTAUTH_SECRET ||= "segredo-de-teste-0123456789abcdef";
 const SCHEMA = `teste_retorno_${process.pid}`;
 const RAIZ = path.resolve(__dirname, "../..");
 const em = (dias: number) => hojeDiaCivil(new Date(), dias);
 const dia = (d: Date) => d.toISOString().slice(0, 10);
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
+// O Resend recusa todo envio: só o teste do e-mail que falha liga a configuração
+vi.mock("resend", () => ({ Resend: class { emails = { send: async () => ({ error: { message: "Domínio não verificado" } }) }; } }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 const logar = (permissoes: Permissoes = permissoesTotais(), empresaId = "e1", id = "u1") => { sessao.atual = { user: { id, name: "Ana", email: "a@ficticio.test", empresaId, role: "OPERADOR", permissoes } }; };
 
@@ -69,6 +73,18 @@ describe.skipIf(!URL_PG)("Retornos do orçamento (PostgreSQL real)", () => {
     const b = await criar({ status: "REPROVADO", enviadoEm: em(-9), retornoEm: em(12), retornoNota: "antiga" });
     await chamar("enviar", "POST", b.id, { canal: "LINK" });
     expect(await ler(b.id)).toMatchObject({ status: "ENVIADO", retornoEm: em(5), retornoNota: null });
+  });
+
+  it("o e-mail que falha devolve o retorno e a anotação junto com a situação, também no recusado que sairia de novo", async () => {
+    await prisma.emailConfig.updateMany({ where: { empresaId: "e1" }, data: { ativo: true, apiKey: criptografar("re_teste"), remetente: "orcamentos@ficticio.test", nomeRemetente: "Empresa e1" } });
+    await prisma.cliente.update({ where: { id: "c-e1" }, data: { email: "cliente@ficticio.test" } });
+    try {
+      for (const status of ["ENVIADO", "REPROVADO"]) {
+        const a = await criar({ status, enviadoEm: em(-9), retornoEm: em(-1), retornoNota: "ligar cedo" });
+        expect((await chamar("enviar", "POST", a.id, { canal: "EMAIL" })).json).toMatchObject({ emailEnviado: false, erroEmail: "Domínio não verificado" });
+        expect(await ler(a.id)).toMatchObject({ status, enviadoEm: em(-9), retornoEm: em(-1), retornoNota: "ligar cedo" });
+      }
+    } finally { await prisma.emailConfig.updateMany({ where: { empresaId: "e1" }, data: { ativo: false } }); }
   });
 
   it("a venda aprovada enviada não ganha retorno", async () => {

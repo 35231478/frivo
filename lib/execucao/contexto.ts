@@ -190,10 +190,10 @@ export async function registrarFeitaAntesDaRemarcacao(ctx: ContextoExecucao, ini
   const texto = (d: Date) => (a.semHorario ? formatarInstante(d) : formatarDataHora(d));
   await prisma.$transaction(async (tx) => {
     // Só a partir da data lida: o escritório que mexeu de novo nesse instante não perde a alteração
-    const { count } = await tx.atividadeOs.updateMany({ where: { id, dataAgendada: de }, data: { dataAgendada: para } });
+    const { count } = await tx.atividadeOs.updateMany({ where: { id, empresaId: ctx.empresaId, dataAgendada: de }, data: { dataAgendada: para } });
     if (!count) return;
-    const visitas = await tx.atividadeOs.findMany({ where: { ordemServicoId }, select: { status: true, dataAgendada: true } });
-    await tx.ordemServico.update({ where: { id: ordemServicoId }, data: { previsaoConclusao: ultimaVisita(visitas) } });
+    const visitas = await tx.atividadeOs.findMany({ where: { ordemServicoId, empresaId: ctx.empresaId }, select: { status: true, dataAgendada: true } });
+    await tx.ordemServico.update({ where: { id: ordemServicoId, empresaId: ctx.empresaId }, data: { previsaoConclusao: ultimaVisita(visitas) } });
     await tx.osHistorico.create({ data: {
       ordemServicoId, usuarioId: ctx.usuarioId, acao: "Data da visita voltou para o dia em que foi feita",
       detalhes: `"${titulo}": de ${texto(de)} para ${texto(para)}. Iniciada sem sinal em ${formatarInstante(inicio)} às ${horaBR(inicio)}, antes da remarcação.`,

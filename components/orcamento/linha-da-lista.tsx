@@ -37,7 +37,7 @@ export function AcoesDaNegociacao({ linha: l, cartao = false, retornos = false }
           <ItensMenuDesconto desconto={l.desconto ?? null} decidir={decidir} fechar={f} />
           <ItemMenu id="editar" icone={Pencil} href={`/orcamentos/${l.id}/editar`} onClick={f} desabilitado={!!semEditar} motivo={semEditar} dados={{ "data-editar-orcamento": l.id }}>Editar</ItemMenu>
           <ItemMenu id="enviar" icone={Send} onClick={() => { f(); setEnviando(true); }} desabilitado={!!semEnvio} motivo={semEnvio}>Enviar</ItemMenu>
-          {l.retorno && editar && <ItemMenu id="retorno" icone={CalendarClock} onClick={() => { f(); retorno.alterar(); }} dados={{ "data-retorno-da-linha": l.id }}>Alterar retorno</ItemMenu>}
+          {l.retorno && editar && <ItemMenu id="retorno" icone={CalendarClock} onClick={() => { f(); retorno.alterar(); }} dados={{ "data-retorno-da-linha": l.id }}>Editar retorno</ItemMenu>}
           <ItemMenu id="clonar" icone={Copy} href={`/orcamentos/novo?copiarDe=${encodeURIComponent(l.id)}`} onClick={f} desabilitado={!criar} motivo={criar ? null : "Sem permissão para criar orçamentos. Fale com o administrador."}>Clonar</ItemMenu>
           <ItemMenu id="imprimir" icone={Printer} href={`/orcamento/${l.tokenPublico}/imprimir`} novaAba onClick={f} desabilitado={!!trava} motivo={trava}>Imprimir</ItemMenu>
           {!l.venda && (

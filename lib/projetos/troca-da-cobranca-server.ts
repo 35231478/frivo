@@ -35,14 +35,14 @@ export const podeTrocarCobranca = (u: { permissoes?: unknown; role?: string | nu
   pode(u.permissoes as Permissoes, "financeiro", "medicoes", u.role ?? undefined) && pode(u.permissoes as Permissoes, "projetos", "medicoes", u.role ?? undefined);
 
 /** As cobranças da fatura que valem: a conta ou, parcelada, as parcelas dela */
-const contasDaFatura = (db: Db, medicaoId: string) => db.contaReceber.findMany({
-  where: { excluidaEm: null, status: { notIn: ["CANCELADO", "PARCELADO"] }, OR: [{ medicaoId }, { lancamento: { medicaoId } }] },
+const contasDaFatura = (db: Db, empresaId: string, medicaoId: string) => db.contaReceber.findMany({
+  where: { empresaId, excluidaEm: null, status: { notIn: ["CANCELADO", "PARCELADO"] }, OR: [{ medicaoId }, { lancamento: { medicaoId } }] },
   orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }], select: SELECT_COBRANCA,
 });
 
 /** Por que a fatura não está mais intacta; null = sem boleto, sem nota e sem recebimento */
-async function motivoDaFatura(db: Db, medicaoId: string, contas: Awaited<ReturnType<typeof contasDaFatura>>): Promise<string | null> {
-  const m = await db.medicao.findUniqueOrThrow({ where: { id: medicaoId }, select: { status: true, nfNumero: true, notasFiscais: { select: { status: true } }, _count: { select: { nfs: true } } } });
+async function motivoDaFatura(db: Db, empresaId: string, medicaoId: string, contas: Awaited<ReturnType<typeof contasDaFatura>>): Promise<string | null> {
+  const m = await db.medicao.findUniqueOrThrow({ where: { id: medicaoId, empresaId }, select: { status: true, nfNumero: true, notasFiscais: { select: { status: true } }, _count: { select: { nfs: true } } } });
   if (m.status === "PAGO" || contas.some((c) => c.status === "RECEBIDO" || Number(c.valorRecebido ?? 0) > 0)) return "A fatura já tem recebimento.";
   if (contas.some((c) => c.boletoStatus === "EMITIDO" || c.boletoStatus === "PAGO" || emDuvida(c.boletoPedidoSituacao) || c.boletoPedidoSituacao === "ENVIANDO")) return "A fatura já tem boleto.";
   if (m.nfNumero || m._count.nfs || temDocumentoFiscal(m.notasFiscais) || contas.some((c) => temDocumentoFiscal(c.notasFiscais) || c.notasProduto.some((n) => !NOTA_DESFEITA.has(n.status)))) return "A fatura já tem nota fiscal.";
@@ -60,8 +60,8 @@ export async function cobrancaDoOrcamento(empresaId: string, orcamentoId: string
   const valor = r2(faturas.reduce((s, f) => s + Number(f.valorLiquido), 0));
   const unica = faturas.length === 1 && faturas[0].avulsa && !faturas[0].faturaParcial ? faturas[0] : null;
   if (!unica) return { medicaoId: null, numeros, valor, parcelas: 1, motivo: "O orçamento foi faturado em partes ou junto com outra cobrança." };
-  const contas = await contasDaFatura(db, unica.id);
-  const motivo = await motivoDaFatura(db, unica.id, contas);
+  const contas = await contasDaFatura(db, empresaId, unica.id);
+  const motivo = await motivoDaFatura(db, empresaId, unica.id, contas);
   return { medicaoId: motivo ? null : unica.id, numeros, valor, parcelas: contas.length, motivo };
 }
 
@@ -74,7 +74,7 @@ export async function trocarCobrancaPeloPlano(tx: Prisma.TransactionClient, p: {
   await tx.$queryRaw`SELECT id FROM contas_receber WHERE medicao_id = ${medicao.id} OR lancamento_id IN (SELECT id FROM contas_receber WHERE medicao_id = ${medicao.id}) ORDER BY id FOR UPDATE`;
   const atual = await cobrancaDoOrcamento(p.empresaId, p.orcamentoId, tx);
   if (atual?.medicaoId !== medicao.id) throw new ErroProjeto(null, `${atual?.motivo ?? "A cobrança do orçamento mudou."} A troca não foi feita. Atualize a página.`, 409);
-  const contas = await contasDaFatura(tx, medicao.id);
+  const contas = await contasDaFatura(tx, p.empresaId, medicao.id);
   // O plano é pelo valor cobrado do cliente: a retenção é de cada nota, quando ela sair
   const linhas = contas.map((c) => ({ tipo: "PARCELA" as const, vencimento: chaveDiaCivil(c.dataVencimento!) ?? chaveHojeBR(), valor: 0, bruto: Number(c.valor) }));
   const soma = r2(linhas.reduce((s, l) => s + l.bruto, 0)), total = Number(medicao.valorLiquido);

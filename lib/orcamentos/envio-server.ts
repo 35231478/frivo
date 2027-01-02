@@ -115,7 +115,7 @@ export async function enviarOrcamentoAoCliente(o: PedidoDeEnvio): Promise<{ stat
           data: {
             status: orcamento.status, enviadoEm: orcamento.enviadoEm, visualizadoEm: orcamento.visualizadoEm, visualizacoes: orcamento.visualizacoes,
             respostaVistaEm: orcamento.respostaVistaEm, totalLembretes: orcamento.totalLembretes, lembreteEnviadoEm: orcamento.lembreteEnviadoEm,
-            retornoEm: orcamento.retornoEm,
+            retornoEm: orcamento.retornoEm, retornoNota: orcamento.retornoNota,
           },
         });
         return resposta(200, { orcamento, publicUrl, mailtoUrl, whatsappUrl, emailEnviado, para: emailDest || null, erroEmail, confirmarEnvio: !!mailtoUrl });
