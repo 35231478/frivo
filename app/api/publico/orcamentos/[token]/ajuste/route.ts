@@ -10,11 +10,14 @@ import { guardarAntesDeReabrir } from "@/lib/orcamentos/versoes-server";
 import { orcamentoVencidoNoLink, respostaLinkVencido, SELECT_VALIDADE_ORCAMENTO } from "@/lib/publico/validade-server";
 import { corpoJaRespondido, corpoVersaoNova, fraseDoOrcamentoRespondido, respondeVersaoAntiga } from "@/lib/publico/ja-respondido";
 import { ONDE_DESCONTO_LIVRE, travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
+import { rotaDoLink } from "@/lib/publico/limite-do-link-server";
 
 const ajusteSchema = z.object({
   nome: z.string().trim().min(3, "Informe seu nome.").max(120),
   comentario: z.string().trim().min(AJUSTE_MIN, "Conte o que precisa mudar.").max(AJUSTE_MAX, "Comentário muito longo."),
 });
+
+const NAO_VALEU = new Error("resposta a uma versão que mudou");
 
 /** Já respondido (a resposta de antes pode ter se perdido na internet do cliente): 409, e a tela mostra o que vale */
 function naoResponde(status: string) {
@@ -30,7 +33,7 @@ function naoResponde(status: string) {
  * rascunho (como o "Reabrir" do escritório: o ciclo recomeça), a linha do tempo guarda o pedido e o responsável
  * recebe o aviso por e-mail e no celular.
  */
-export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+async function responder(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const corpo = await req.json().catch(() => null);
   const parsed = ajusteSchema.safeParse(corpo);
@@ -50,13 +53,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const r = await prisma.$transaction(async (tx) => {
     // A versão que o cliente leu fica guardada, para comparar com a próxima
     await guardarAntesDeReabrir(tx, { empresaId: orcamento.empresaId, orcamentoId: orcamento.id, usuarioId: null });
-    return tx.orcamento.updateMany({
-      where: { id: orcamento.id, status: "ENVIADO", ...ONDE_DESCONTO_LIVRE },
+    const r = await tx.orcamento.updateMany({
+      // A data do envio fecha a versão lida, como no aprovar e no recusar
+      where: { id: orcamento.id, status: "ENVIADO", enviadoEm: orcamento.enviadoEm, ...ONDE_DESCONTO_LIVRE },
       data: { status: "RASCUNHO", ...CICLO_RECOMECA },
     });
-  });
+    // Não valeu para a versão lida: desfaz também a versão guardada acima
+    if (r.count !== 1) throw NAO_VALEU;
+    return r;
+  }).catch((e) => { if (e === NAO_VALEU) return { count: 0 }; throw e; });
   if (r.count !== 1) {
-    const agora = await prisma.orcamento.findUnique({ where: { id: orcamento.id }, select: { status: true } });
+    const agora = await prisma.orcamento.findUnique({ where: { id: orcamento.id }, select: { status: true, enviadoEm: true } });
+    // Foi enviado de novo neste meio-tempo: a pessoa confere a versão nova antes de responder
+    if (agora?.status === "ENVIADO" && agora.enviadoEm?.getTime() !== orcamento.enviadoEm?.getTime()) return NextResponse.json(corpoVersaoNova(), { status: 409 });
     return naoResponde(agora?.status ?? "");
   }
   const { nome, comentario } = parsed.data;
@@ -67,3 +76,5 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
 
   return NextResponse.json({ ok: true, status: "RASCUNHO" });
 }
+
+export const POST = rotaDoLink(responder);

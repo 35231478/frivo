@@ -1,9 +1,11 @@
+import { paginaDoLink } from "@/lib/publico/limite-do-link-server";
 import { parcelasDaFatura } from "@/lib/faturamento/parcelas-da-fatura";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
 import { orgaoDaFatura } from "@/lib/contratos/publico-server";
 import { prisma } from "@/lib/prisma";
+import { comCpfMascarado } from "@/lib/publico/cpf-de-quem-assinou";
 import { MedicaoDocumento } from "@/components/medicao/medicao-documento";
 import { MedicaoEnvio } from "@/components/medicao/medicao-envio";
 import { AprovacaoMedicao } from "@/components/medicao/aprovacao-medicao";
@@ -18,28 +20,33 @@ import { referenciaNota } from "@/lib/faturamento/fatura";
 import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino";
 import { abertaPeloPortal, tituloDaFaturaNoPortal } from "@/lib/portal/fatura-portal";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
-import { medicaoCancelada, TITULO_CANCELADO } from "@/lib/publico/cancelado";
+import { medicaoCancelada } from "@/lib/publico/cancelado";
 import { escritorioLogado, medicaoVencidaNoLink } from "@/lib/publico/validade-server";
 import { empresaDoLink } from "@/lib/publico/empresa-do-link";
+import { DocumentoEmRevisao } from "@/components/public/documento-cancelado";
+import { metadataDoRascunho, rascunhoParaQuemAbre } from "@/lib/publico/rascunho-server";
 import { LinkVencido } from "@/components/public/link-vencido";
-import { metadataDaEmpresa } from "@/lib/publico/previa-server";
+import { metadataCancelado, metadataDaEmpresa, metadataLinkVencido } from "@/lib/publico/previa-server";
 
 type Busca = Promise<Record<string, string | string[] | undefined>>;
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Busca }): Promise<Metadata> {
+  const rascunho = await metadataDoRascunho("fatura", (await params).token);
+  if (rascunho) return rascunho;
   const [{ token }, sp] = await Promise.all([params, searchParams ?? Promise.resolve({})]);
-  const m = await prisma.medicao.findUnique({ where: { tokenPublico: token }, select: { numero: true, avulsa: true, status: true, empresaId: true } });
+  const m = await prisma.medicao.findUnique({ where: { tokenPublico: token }, select: { numero: true, avulsa: true, status: true, empresaId: true, clienteId: true, criadoEm: true, dataEnvio: true, linkEnviadoEm: true } });
   // G5: a prévia do link com a empresa da medição (nome e logo), nunca o Frivo
   const caminho = `/medicao/${encodeURIComponent(token)}`;
-  if (m && medicaoCancelada(m.status)) return metadataDaEmpresa(m.empresaId, { titulo: TITULO_CANCELADO, caminho });
+  if (m && medicaoCancelada(m.status)) return metadataCancelado(m.empresaId, caminho);
+  if (m && await medicaoVencidaNoLink(m)) return metadataLinkVencido(m.empresaId, caminho);
   // PC2-11: aberta pelo portal, "Fatura 9001" no título
   const titulo = !m ? "Fatura" : abertaPeloPortal(sp) ? tituloDaFaturaNoPortal(m.numero) : referenciaNota(m);
   return metadataDaEmpresa(m?.empresaId, { titulo, caminho });
 }
 
-export default async function MedicaoPublicaPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Busca }) {
+async function MedicaoPublicaPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Busca }) {
   const [{ token }, sp] = await Promise.all([params, searchParams ?? Promise.resolve({})]);
   // PC2-11: aberta pelo "Ver a fatura" do portal, a página diz Fatura e não oferece o envio por e-mail e WhatsApp,
   // que é ação do escritório (fica o Imprimir / PDF)
@@ -57,6 +64,7 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
   if (!medicao) notFound();
   // SEG-12: cancelada, o link mostra só "cancelado" (antes: o aviso em cima e o documento inteiro, com CNPJ e valores)
   if (medicaoCancelada(medicao.status)) return <DocumentoCancelado empresa={await empresaDoLink(medicao.empresaId)} />;
+  if (await rascunhoParaQuemAbre(medicao)) return <DocumentoEmRevisao empresa={await empresaDoLink(medicao.empresaId)} tipo="fatura" />;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
   if (await medicaoVencidaNoLink(medicao)) return <LinkVencido empresa={await empresaDoLink(medicao.empresaId)} />;
 
@@ -69,7 +77,8 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
   const [relatorios, contatos, comEnvio, marca, orgao, parcelas] = await Promise.all([
     relatoriosDaMedicao(medicao),
     Promise.all([emailCobranca(medicao.cliente), whatsappCobranca(medicao.cliente)]),
-    escritorioLogado(medicao.empresaId),
+    // Em rascunho, o envio fica na ficha da fatura, que a marca como enviada: por aqui o cliente receberia um link só com o aviso
+    medicao.status !== "RASCUNHO" && escritorioLogado(medicao.empresaId),
     getPortalBranding(medicao.empresaId),
     orgaoDaFatura(medicao.empresaId, medicao.contratoId),
     parcelasDaFatura(medicao),
@@ -100,7 +109,7 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
           )}
 
           <div className="bg-white rounded-card shadow-card p-6 md:p-10 print:p-0 print:shadow-none">
-            <MedicaoDocumento medicao={medicao} empresa={medicao.empresa} cliente={medicao.cliente} fatura={peloPortal} orgao={orgao} parcelas={parcelas} />
+            <MedicaoDocumento medicao={comCpfMascarado(medicao)} empresa={medicao.empresa} cliente={medicao.cliente} fatura={peloPortal} orgao={orgao} parcelas={parcelas} />
           </div>
 
           <RelatoriosDaMedicaoSecoes dados={relatorios} classeCartao="bg-white rounded-card shadow-card p-6 md:p-10 print:p-0 print:shadow-none" />
@@ -120,3 +129,5 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
     </div>
   );
 }
+
+export default paginaDoLink(MedicaoPublicaPage);

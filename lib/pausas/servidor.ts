@@ -84,7 +84,7 @@ export async function pausarAtividade(ctx: ContextoExecucao, d: DadosPausar, rel
   }
   await prisma.osHistorico.create({
     data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: m.impedimento ? "Atividade pausada (impedimento)" : "Atividade pausada",
-      detalhes: `"${ctx.atividade.titulo}": ${m.motivo}${observacao ? ` — ${observacao}` : ""}` },
+      detalhes: `"${ctx.atividade.titulo}": ${m.motivo}${observacao ? ` — ${observacao}` : ""}`, criadoEm: inicio },
   });
   if (m.impedimento) {
     const { notificarImpedimento } = await import("@/lib/push/eventos");
@@ -107,7 +107,7 @@ export async function retomarAtividade(ctx: ContextoExecucao, d: { pausaClientId
   const fim = new Date(Math.max(momentoDaConclusao(relogio).getTime(), p.inicio.getTime()));
   const { count } = await prisma.atividadePausa.updateMany({ where: { id: p.id, fim: null }, data: { fim, retomadoPorId: ctx.usuarioId } });
   if (count) {
-    await prisma.osHistorico.create({ data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Atividade retomada", detalhes: `"${ctx.atividade.titulo}": depois de “${p.motivo}”` } });
+    await prisma.osHistorico.create({ data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Atividade retomada", detalhes: `"${ctx.atividade.titulo}": depois de “${p.motivo}”`, criadoEm: fim } });
   }
   return ok({ pausaId: p.id });
 }
@@ -147,7 +147,7 @@ export async function naoConcluirAtividade(ctx: ContextoExecucao, d: { pausaClie
     if (!count) return false;
     await tx.atividadeEquipamento.updateMany({ where: { atividadeId: ctx.atividade.id, feito: false, observacao: null }, data: { observacao: texto } });
     await tx.atividadeOs.updateMany({ where: { id: ctx.atividade.id, status: "EM_ANDAMENTO" }, data: { status: "AGENDADA", dataAgendada: null, iniciadaEm: null, concluidaEm: null } });
-    await tx.osHistorico.create({ data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Visita não concluída — reagendar", detalhes: `"${ctx.atividade.titulo}": ${texto}` } });
+    await tx.osHistorico.create({ data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Visita não concluída — reagendar", detalhes: `"${ctx.atividade.titulo}": ${texto}`, criadoEm: fim } });
     return true;
   });
   if (!feito) {
@@ -158,7 +158,7 @@ export async function naoConcluirAtividade(ctx: ContextoExecucao, d: { pausaClie
     .catch((e) => console.error("[obra] custo da não concluída falhou:", e instanceof Error ? e.message : "erro"));
   ctx.atividade.status = "AGENDADA";
   ctx.atividade.concluidaEm = null;
-  await sincronizarStatusOs(ctx.atividade.ordemServico.id, ctx.empresaId, ctx.usuarioId);
+  await sincronizarStatusOs(ctx.atividade.ordemServico.id, ctx.empresaId, ctx.usuarioId, fim);
   return ok({ pausaId: p.id, status: "AGENDADA" });
 }
 

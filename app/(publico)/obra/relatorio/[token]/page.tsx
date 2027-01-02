@@ -1,3 +1,4 @@
+import { paginaDoLink } from "@/lib/publico/limite-do-link-server";
 import type { Metadata } from "next";
 import { formatarDocumento } from "@/lib/documento";
 import { headers } from "next/headers";
@@ -13,7 +14,7 @@ import { DiarioCliente } from "@/components/projetos/diario-cliente";
 import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { relatorioObraVencidoNoLink } from "@/lib/publico/validade-server";
-import { metadataDaEmpresa } from "@/lib/publico/previa-server";
+import { metadataDaEmpresa, metadataLinkVencido } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
 
@@ -22,15 +23,17 @@ type Props = { params: Promise<{ token: string }>; searchParams: Promise<Record<
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { token } = await params;
   const p = TOKEN_RELATORIO_OBRA.test(token) ? await prisma.projeto.findFirst({ where: { relatorioToken: token, ativo: true }, select: { numero: true, empresaId: true } }) : null;
+  const caminho = `/obra/relatorio/${encodeURIComponent(token)}`;
+  if (p && await relatorioObraVencidoNoLink(token)) return metadataLinkVencido(p.empresaId, caminho);
   // G5: a prévia do link com a empresa da obra, nunca o Frivo
-  return metadataDaEmpresa(p?.empresaId, { titulo: p ? `Relatório da obra ${p.numero}` : "Relatório da obra", caminho: `/obra/relatorio/${encodeURIComponent(token)}` });
+  return metadataDaEmpresa(p?.empresaId, { titulo: p ? `Relatório da obra ${p.numero}` : "Relatório da obra", caminho });
 }
 
 /**
  * O relatório geral da obra que o cliente abre pelo link (só com o token): avanço, etapas, medições (opcional) e as OS.
  * O diário de obra só entra com as opções assinadas do envio (`o`), no período assinado.
  */
-export default async function RelatorioObraPublicoPage({ params, searchParams }: Props) {
+async function RelatorioObraPublicoPage({ params, searchParams }: Props) {
   const { token } = await params;
   const q = await searchParams;
   const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? null;
@@ -78,3 +81,5 @@ export default async function RelatorioObraPublicoPage({ params, searchParams }:
     </div>
   );
 }
+
+export default paginaDoLink(RelatorioObraPublicoPage);

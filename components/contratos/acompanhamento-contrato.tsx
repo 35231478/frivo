@@ -7,7 +7,7 @@ import { LinkSePode } from "@/components/ui/link-se-pode";
 /** Até aqui, o cronograma de cada plano sai aberto */
 const PLANOS_ABERTOS = 3;
 
-export interface PlanoDoCronograma { id: string; nome: string; dataExpiracao: string }
+export interface PlanoDoCronograma { id: string; nome: string; dataExpiracao: string; /** Publicar nesta mesma página relê o cronograma */ status?: string }
 
 /**
  * O CRONOGRAMA do contrato, como no Field: os itens de cada plano ligado, com Novo item, Editar e Reagendar atividades
@@ -37,7 +37,7 @@ export function PainelCronograma({ planos }: { planos: PlanoDoCronograma[] }) {
             </h3>
             {abrir(p.id)}
           </div>
-          <CronogramaDoPlano id={p.id} dataExpiracao={p.dataExpiracao} />
+          <CronogramaDoPlano key={`${p.status}-${p.dataExpiracao}`} id={p.id} dataExpiracao={p.dataExpiracao} />
         </section>
       ))}
     </>

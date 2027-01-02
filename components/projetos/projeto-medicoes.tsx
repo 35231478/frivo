@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { EscolherArquivo } from "@/components/ui/escolher-arquivo";
 import { FormField } from "@/components/ui/form-field";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -628,7 +629,7 @@ function EnviarMedicao({ url, pdf, reenvio, onFechar, onEnviado }: { url: string
 /* ───────── aprovar no escritório ───────── */
 
 /** O-6: o aditivo usa o mesmo diálogo (`sucesso` troca o aviso) */
-export function AprovarMedicao({ url, titulo, sucesso, aviso, onFechar, onAprovada }: { url: string; titulo: string; sucesso?: string; aviso?: string | null; onFechar: () => void; onAprovada: () => void }) {
+export function AprovarMedicao({ url, titulo, janela = "Marcar como aprovada", sucesso, aviso, onFechar, onAprovada }: { url: string; titulo: string; /** O título da janela */ janela?: string; sucesso?: string; aviso?: string | null; onFechar: () => void; onAprovada: () => void }) {
   const [nome, setNome] = useState("");
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -650,7 +651,7 @@ export function AprovarMedicao({ url, titulo, sucesso, aviso, onFechar, onAprova
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
   return (
-    <Modal aberto onFechar={onFechar} titulo="Marcar como aprovada" tamanho="sm">
+    <Modal aberto onFechar={onFechar} titulo={janela} tamanho="sm">
       <ErrosDoFormulario valor={erros}>
         <div ref={erros.ref} className="space-y-3" data-aprovar-dialogo>
           {erros.temErros && <ResumoDeErros />}
@@ -659,7 +660,7 @@ export function AprovarMedicao({ url, titulo, sucesso, aviso, onFechar, onAprova
             <Input value={nome} onChange={(e) => { setNome(e.target.value); erros.limpar("nome"); }} maxLength={120} data-campo-aprovado-por />
           </FormField>
           <FormField label="Documento de aprovação do cliente" required name="arquivo" valor={arquivo?.name}>
-            <input type="file" accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx" onChange={(e) => { setArquivo(e.target.files?.[0] ?? null); erros.limpar("arquivo"); }} className="block w-full text-sm" data-campo-arquivo-aprovacao />
+            <EscolherArquivo arquivo={arquivo} onChange={(f) => { setArquivo(f); erros.limpar("arquivo"); }} aceita="application/pdf,image/*,.doc,.docx,.xls,.xlsx" data-arquivo="aprovacao" />
           </FormField>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onFechar}>Cancelar</Button>

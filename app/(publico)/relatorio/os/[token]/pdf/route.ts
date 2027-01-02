@@ -4,6 +4,7 @@ import { respostaPdfIndisponivel } from "@/lib/publico/pdf-indisponivel";
 import { pdfDoAlvoJaGuardado, pdfGuardado, prepararPdfDoAlvo, type AlvoPdf } from "@/lib/relatorio-atividade-pdf-server";
 import { pedidoDoPdfDaOs } from "@/lib/relatorio-os/pdf-os-server";
 import { urlBasePublica } from "@/lib/acesso/recuperacao";
+import { rotaDoLink } from "@/lib/publico/limite-do-link-server";
 
 export const dynamic = "force-dynamic";
 /** A primeira geração lê e reduz as fotos de todas as atividades; depois o PDF é o guardado */
@@ -23,7 +24,7 @@ const CABECALHOS = { "Cache-Control": "private, no-store", "Referrer-Policy": "n
  *  - `etapa=estado`: { guardado } (o PDF desta versão já existe? Não: o botão avisa que leva alguns segundos);
  *  - `etapa=preparar`: gera e guarda quando falta, e responde { pronto: true }; o arquivo sai depois, já pronto.
  */
-export async function GET(req: NextRequest, { params }: Params) {
+async function responder(req: NextRequest, { params }: Params) {
   const { token } = await params;
   const q = req.nextUrl.searchParams;
   const p = await pedidoDoPdfDaOs(token, urlBasePublica(req.nextUrl.origin));
@@ -55,3 +56,5 @@ export async function GET(req: NextRequest, { params }: Params) {
     },
   });
 }
+
+export const GET = rotaDoLink(responder);

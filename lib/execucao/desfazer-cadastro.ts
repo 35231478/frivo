@@ -81,12 +81,14 @@ export async function desfazerCadastroEquipamento(ctx: ContextoExecucao, d: Desf
     where: { id: d.equipamentoId, empresaId },
     select: { id: true, criadoEm: true, atualizadoEm: true, projetoId: true, fotos: true, nome: true, marca: true, modelo: true },
   });
-  const vinculo = equipamento && await prisma.atividadeEquipamento.findFirst({ where: { atividadeId, equipamentoId: equipamento.id }, select: { id: true } });
+  const vinculo = equipamento && await prisma.atividadeEquipamento.findFirst({ where: { atividadeId, equipamentoId: equipamento.id }, select: { id: true, criadoEm: true } });
   // Já fora da OS (o escritório tirou, ou já foi desfeito): nada a fazer — o técnico só fica sabendo
   if (!equipamento || !vinculo) return { ok: true, status: 200, dados: { equipamentoId: d.equipamentoId, equipamentoApagado: false, aviso: MSG_JA_DESFEITO } };
 
   if (!(await cadastradosEmCampoPor(empresaId, osId, usuarioId, [equipamento.id])).has(equipamento.id)) return { ok: false, status: 403, erro: MSG_DESFAZER_NAO_FOI_VOCE };
-  if (equipamento.atualizadoEm.getTime() - equipamento.criadoEm.getTime() > MARGEM_EDICAO_MS) return { ok: false, status: 409, erro: MSG_DESFAZER_ESCRITORIO_MEXEU };
+  // O vínculo nasce junto do cadastro, na hora do servidor; o "criado em" do equipamento é a hora do toque no aparelho
+  const gravadoEm = Math.max(equipamento.criadoEm.getTime(), vinculo.criadoEm.getTime());
+  if (equipamento.atualizadoEm.getTime() - gravadoEm > MARGEM_EDICAO_MS) return { ok: false, status: 409, erro: MSG_DESFAZER_ESCRITORIO_MEXEU };
   if (await execucaoNoVinculo(atividadeId, equipamento.id)) return { ok: false, status: 409, erro: MSG_VINCULO_COM_EXECUCAO };
 
   const apagado = await prisma.$transaction(async (tx) => {

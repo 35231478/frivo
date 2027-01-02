@@ -3,15 +3,17 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { etapaCiclo, ipDaRequisicao } from "@/lib/orcamentos/ciclo";
 import { registrarVisualizacao } from "@/lib/orcamentos/ciclo-server";
+import { rascunhoParaQuemAbre } from "@/lib/publico/rascunho-server";
 import { travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
 import { orcamentoVencidoNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
+import { rotaDoLink } from "@/lib/publico/limite-do-link-server";
 
 /**
  * O orçamento pelo link público (JSON). Só o que o cliente vê no documento: nada de observações
- * internas, CPF de quem assinou, IPs, navegador ou dados de quem criou. Abrir conta como
+ * internas, CPF de quem assinou, CPF/CNPJ e contato do cliente, IPs, navegador ou dados de quem criou. Abrir conta como
  * visualização (a não ser que seja alguém da própria empresa logado).
  */
-export async function GET(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+async function responder(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
 
   const orcamento = await prisma.orcamento.findUnique({
@@ -31,7 +33,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
       },
       cliente: {
         select: {
-          nome: true, nomeFantasia: true, cpfCnpj: true, email: true, telefone: true,
+          nome: true, nomeFantasia: true,
           endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true,
         },
       },
@@ -49,6 +51,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
   }
   // Desconto à espera de aprovação: nada vai ao cliente
   if (travaDoDesconto(orcamento)) return NextResponse.json({ erro: "Orçamento em revisão" }, { status: 409 });
+  if (await rascunhoParaQuemAbre(orcamento)) return NextResponse.json({ erro: "Orçamento em revisão" }, { status: 409 });
   if (await orcamentoVencidoNoLink(orcamento)) return respostaLinkVencido();
 
   const sessao = await auth().catch(() => null);
@@ -57,3 +60,5 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
   const { id: _id, empresaId: _e, clienteId: _c, descontoAprovacao: _d, ...publico } = orcamento;
   return NextResponse.json({ ...publico, etapa: etapaCiclo(orcamento) });
 }
+
+export const GET = rotaDoLink(responder);

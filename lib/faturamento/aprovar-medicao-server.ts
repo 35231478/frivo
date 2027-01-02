@@ -10,7 +10,7 @@ import { acertarVendaDaFatura } from "@/lib/estoque/venda-server";
 import { ErroCobrancaMedicao, cobrarMedicaoNaTransacao } from "@/lib/financeiro-server";
 import { vencimentoDaMedicao } from "@/lib/faturamento/medicao-contrato-server";
 
-export type Assinatura = { assinadoPor: string; assinadoCpf: string; assinaturaUrl?: string | null };
+export type Assinatura = { assinadoPor: string; assinadoCpf: string; assinaturaUrl?: string | null; ip?: string | null; userAgent?: string | null };
 
 /** RASCUNHO/AGUARDANDO → AGUARDANDO_APROVACAO (guarda a 1ª data de envio). false = não estava num status que envia */
 export async function marcarEnviada(medicaoId: string): Promise<boolean> {
@@ -43,7 +43,8 @@ export async function aprovarMedicao(medicaoId: string, assinatura?: Assinatura)
         data: {
           status: proximo, dataAprovacao: new Date(), dataVencimento: vencimento,
           ...(pcNumero ? { pcNumero, pcRecebidoEm: new Date() } : {}),
-          ...(assinatura ? { assinadoPor: assinatura.assinadoPor, assinadoCpf: assinatura.assinadoCpf, assinaturaUrl: assinatura.assinaturaUrl ?? null } : {}),
+          ...(assinatura ? { assinadoPor: assinatura.assinadoPor, assinadoCpf: assinatura.assinadoCpf, assinaturaUrl: assinatura.assinaturaUrl ?? null,
+            aprovadoIp: assinatura.ip ?? null, aprovadoUserAgent: assinatura.userAgent?.slice(0, 300) ?? null } : {}),
         },
       });
       if (r.count !== 1) return null;

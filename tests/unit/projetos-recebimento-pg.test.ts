@@ -89,6 +89,16 @@ describe.skipIf(!URL_PG)("Projetos O-4, PR A — o plano de recebimento (Postgre
       "Plano: — → Entrada + parcelas; Nova: entrada de R$ 145.950,00 (05/12/2026); Nova: parcela de R$ 170.275,00 (10/01/2027); Nova: parcela de R$ 170.275,00 (10/02/2027)");
   });
 
+  it("a obra de um orçamento com entrada: o plano já traz a entrada e o saldo combinados; sem entrada, nada", async () => {
+    expect((await chamar("plano", "GET", { id: obra })).json.doOrcamento).toEqual([]);
+    const orc = await prisma.orcamento.create({ data: {
+      empresaId: "e1", clienteId: "c1", criadoPorId: "uA", codigo: "ORC-77", tokenPublico: "t77", nome: "Sede (fictícia)", status: "APROVADO", totalGeral: 486500,
+      parcelasPlano: [{ vencimento: "2026-12-05", valor: 145950, entrada: { tipo: "PERCENTUAL", valor: 30 } }, { vencimento: "2027-01-05", valor: 340550 }],
+    } });
+    await prisma.projeto.update({ where: { id: obra }, data: { orcamentoId: orc.id } });
+    expect((await chamar("plano", "GET", { id: obra })).json.doOrcamento).toEqual([{ vencimento: "2026-12-05", valor: 145950 }, { vencimento: "2027-01-05", valor: 340550 }]);
+  });
+
   it("editar a linha muda a conta; a linha que sai cancela a conta; trocar o plano para Por medição tira as linhas", async () => {
     const r1 = (await salvar({ plano: "ENTRADA_PARCELAS", linhas: [linha("ENTRADA", "2026-12-05", 145950), linha("PARCELA", "2027-01-10", 340550)] })).json;
     const [e, p] = r1.linhas;

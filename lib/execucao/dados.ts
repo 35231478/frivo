@@ -8,6 +8,7 @@
 import { itemNaFaixaDoEquipamento } from "@/lib/equipamento/temperatura";
 import { observacaoDestaVisita } from "@/lib/pausas/regras";
 import { variosLocais } from "@/lib/listagem/em-lotes";
+import { conferirConcluidas } from "@/lib/execucao/checklist-mudou";
 import { avisaNaoAtendidosDoTipo } from "@/lib/tecnico/conferir-conclusao";
 import type { Prisma } from "@prisma/client";
 import { SELECT_CONDICOES } from "@/lib/formularios/condicoes-server";
@@ -418,7 +419,8 @@ export async function verificarConclusaoOs(empresaId: string, osId: string): Pro
     where: { ordemServicoId: osId, empresaId, status: { not: "CANCELADA" } },
     orderBy: { criadoEm: "asc" }, select: { id: true, titulo: true },
   });
-  const execs = [...(await carregarExecucoes(empresaId, osId, atividades.map((a) => a.id))).values()];
+  // A concluída com itens que o aparelho não conhecia confere com o checklist que o técnico viu (lib/execucao/checklist-mudou)
+  const execs = await conferirConcluidas(empresaId, [...(await carregarExecucoes(empresaId, osId, atividades.map((a) => a.id))).values()]);
   const atendidos = execs.reduce((n, x) => n + x.conclusao.atendidos, 0);
   if (!atendidos) {
     const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { origem: true, semEquipamentoMotivo: true } });

@@ -612,17 +612,29 @@ export async function orcamentoTemEmail(empresaId: string, orcamentoId: string):
   return !!o && !!(await destinatariosDoOrcamento(o));
 }
 
-export async function enviarOrcamento(orcamentoId: string): Promise<ResultadoEmail> {
+/** O e-mail do orçamento como ele sai agora: para quem, o modelo e as variáveis */
+export interface EmailDoOrcamento { empresaId: string; para: string; cc: string[]; tipo: string; variaveis: Record<string, string> }
+
+export async function emailDoOrcamento(orcamentoId: string): Promise<EmailDoOrcamento | { erro: string }> {
   const o = await prisma.orcamento.findUnique({ where: { id: orcamentoId }, include: { cliente: true, contatoCliente: { select: { email: true, ativo: true } } } });
-  if (!o) return { ok: false, erro: "Orçamento não encontrado. Atualize a página." };
-  if (!o.cliente.emailReceberOrcamentos) return { ok: false, erro: "Cliente não recebe orçamentos." };
+  if (!o) return { erro: "Orçamento não encontrado. Atualize a página." };
+  if (!o.cliente.emailReceberOrcamentos) return { erro: "Cliente não recebe orçamentos." };
   const dest = await destinatariosDoOrcamento(o);
-  if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
-  const r = await enviarEmail(o.empresaId, {
-    tipo: o.status === "APROVADO" && o.dataVenda ? "VENDA_ENVIADA" : "ORCAMENTO_ENVIADO", para: dest.para, cc: dest.cc, referenciaId: o.id, referenciaTipo: "Orcamento",
+  if (!dest) return { erro: "Destinatário sem e-mail." };
+  return {
+    empresaId: o.empresaId, para: dest.para, cc: dest.cc, tipo: o.status === "APROVADO" && o.dataVenda ? "VENDA_ENVIADA" : "ORCAMENTO_ENVIADO",
     variaveis: { cliente_nome: nomeExibido(o.cliente), cliente_cnpj: formatarCpfCnpj(o.cliente.cpfCnpj), numero_orcamento: numeroDoOrcamentoParaOCliente(o.codigo), valor: valorComFrequencia(o), link_orcamento: `${baseUrl()}/orcamento/${o.tokenPublico}` },
-  });
-  return { ...r, para: dest.para, cc: dest.cc };
+  };
+}
+
+/** `conferir`: o que a pessoa leu antes de confirmar. A frase devolvida diz o que mudou, e nada sai */
+export async function enviarOrcamento(orcamentoId: string, conferir?: () => Promise<string | null>): Promise<ResultadoEmail> {
+  const e = await emailDoOrcamento(orcamentoId);
+  if ("erro" in e) return { ok: false, erro: e.erro };
+  const mudou = await conferir?.();
+  if (mudou) return { ok: false, erro: mudou };
+  const r = await enviarEmail(e.empresaId, { tipo: e.tipo, para: e.para, cc: e.cc, referenciaId: orcamentoId, referenciaTipo: "Orcamento", variaveis: e.variaveis });
+  return { ...r, para: e.para, cc: e.cc };
 }
 
 type TipoLembreteOrc = "nao_respondido" | "vencendo" | "vencido" | "aprovado_sem_os";

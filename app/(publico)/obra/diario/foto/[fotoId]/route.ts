@@ -5,6 +5,7 @@ import { dataISO } from "@/lib/projetos/regras";
 import { lerOpcoesDiario } from "@/lib/projetos/opcoes-link";
 import { medicaoObraVencidaNoLink, relatorioObraVencidoNoLink } from "@/lib/publico/validade-server";
 import { respostaFotoClienteDiario } from "@/lib/projetos/diario-server";
+import { rotaDoLink } from "@/lib/publico/limite-do-link-server";
 
 const TOKEN = /^[A-Za-z0-9_-]{20,80}$/;
 const naoEncontrada = () => NextResponse.json({ erro: "Foto não encontrada. Confira o link com a empresa." }, { status: 404 });
@@ -15,7 +16,7 @@ const naoEncontrada = () => NextResponse.json({ erro: "Foto não encontrada. Con
  * opções assinadas daquele link ligam o diário e a foto é de uma atividade das OS daquela obra, no período do diário do
  * link (o assinado no relatório; o da medição no boletim). Qualquer outra coisa: 404. `&tam=mini`: a miniatura da tela.
  */
-export async function GET(req: NextRequest, { params }: { params: Promise<{ fotoId: string }> }) {
+async function responder(req: NextRequest, { params }: { params: Promise<{ fotoId: string }> }) {
   const { fotoId } = await params;
   const q = new URL(req.url).searchParams;
   const r = q.get("r"), m = q.get("m"), o = q.get("o"), tam = { miniatura: q.get("tam") === "mini" };
@@ -41,3 +42,5 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ foto
   }
   return naoEncontrada();
 }
+
+export const GET = rotaDoLink(responder, { soConfere: true });

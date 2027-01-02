@@ -145,9 +145,10 @@ describe("Gerar OS", () => {
     expect(texto($("[data-confirmar-gerar]"))).toBe("Gerar 7 OS");
     await clicar($("[data-gerar-domingo]"));
     expect($("[data-confirmar-gerar]")).toBeNull(); // mudou: precisa de outra prévia
-    respostas["POST /api/projetos/p1/os/gerar false"] = { status: 200, corpo: { total: 8, criadas: [], previa: [] } };
+    respostas["POST /api/projetos/p1/os/gerar false"] = { status: 200, corpo: { total: 8, criadas: [], previa: [{ etapaId: "et1", nome: "Instalação dos aparelhos", novas: 8, jaGeradas: 0, primeira: "2026-12-02", ultima: "2026-12-08", problema: null, semTecnico: "a equipe Norte não faz este tipo de OS" }] } };
     respostas["POST /api/projetos/p1/os/gerar true"] = { status: 201, corpo: { total: 8, previa: [], criadas: Array.from({ length: 8 }, (_, i) => ({ id: `n${i}`, numero: `OS-${200 + i}` })) } };
     await clicar($("[data-ver-previa]"));
+    expect(texto($("[data-gerar-etapa='et1'] [data-previa-sem-tecnico]"))).toBe("As OS nascem sem técnico: a equipe Norte não faz este tipo de OS.");
     await clicar($("[data-confirmar-gerar]"));
     expect(pedidos.at(-1)?.corpo).toMatchObject({ incluiDomingo: true, confirmar: true });
     expect(navegacao.refresh).toHaveBeenCalled();

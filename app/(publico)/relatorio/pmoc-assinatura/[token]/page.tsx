@@ -9,10 +9,11 @@ import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
 import { getPortalBranding } from "@/lib/portal-server";
 import { caminhoPublicoDocumento } from "@/lib/pmoc-avisos";
 import { pedidoPeloToken } from "@/lib/pmoc-assinatura-server";
-import { metadataDaEmpresa } from "@/lib/publico/previa-server";
+import { metadataDaEmpresa, metadataLinkVencido } from "@/lib/publico/previa-server";
 import { linkVencido } from "@/lib/publico/validade";
 import { abreSemValidade } from "@/lib/publico/validade-server";
 import { formatarData, formatarDataHora } from "@/lib/utils";
+import { paginaDoLink } from "@/lib/publico/limite-do-link-server";
 
 export const dynamic = "force-dynamic";
 
@@ -20,11 +21,13 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const { token } = await params;
   const p = await pedidoPeloToken(token);
-  return metadataDaEmpresa(p?.empresaId, { titulo: "Planos de manutenção", detalhe: p ? `Contrato ${p.contratoNumero}` : null, caminho: `/relatorio/pmoc-assinatura/${encodeURIComponent(token)}` });
+  const caminho = `/relatorio/pmoc-assinatura/${encodeURIComponent(token)}`;
+  if (p && linkVencido([p.enviadoEm, p.assinado?.em]) && !(await abreSemValidade(p))) return metadataLinkVencido(p.empresaId, caminho);
+  return metadataDaEmpresa(p?.empresaId, { titulo: "Planos de manutenção", detalhe: p ? `Contrato ${p.contratoNumero}` : null, caminho });
 }
 
 /** PMOC do zero: o cliente confere o documento de cada plano do contrato e assina uma vez, por todos. */
-export default async function AssinaturaDosPlanosPage({ params }: { params: Promise<{ token: string }> }) {
+async function AssinaturaDosPlanosPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const p = await pedidoPeloToken(token);
   if (!p) notFound();
@@ -67,3 +70,5 @@ export default async function AssinaturaDosPlanosPage({ params }: { params: Prom
     </div>
   );
 }
+
+export default paginaDoLink(AssinaturaDosPlanosPage);

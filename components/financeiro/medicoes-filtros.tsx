@@ -27,7 +27,7 @@ export function FiltrosMedicoes({ periodo, opcoes, resumoPedido = null }: {
   const sp = useSearchParams();
   const nome = (param: string, opcoesDele: Opcao[]) => opcoesDele.find((o) => o.value === sp.get(param))?.label;
   return (
-    <BarraFiltros
+    <BarraFiltros enxuta
       periodo={<BarraPeriodo rotulo="Criação" periodo={periodo} navegar={navegar} permitirTodos dica="Pela data de criação da fatura." />}
       busca={<BuscaUrl lista="medicoes" placeholder="Pesquisar" rotulo="Pesquisar faturas" />}
       paramBusca="busca" navegar={navegar}

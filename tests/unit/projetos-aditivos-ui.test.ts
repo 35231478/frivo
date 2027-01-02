@@ -181,6 +181,27 @@ describe("a aba Aditivos", () => {
     expect($("[data-campo-nome=prazoNovo]")).toBeTruthy();
   });
 
+  it("com Ver custo e margem, o acréscimo também leva o custo (a supressão não)", async () => {
+    respostas[`GET ${API}`] = { status: 200, corpo: LISTA() };
+    respostas[`GET ${API}/a2`] = { status: 200, corpo: ADITIVO_RASCUNHO };
+    respostas[`POST ${API}`] = { status: 201, corpo: { id: "a2", numero: 2 } };
+    const [{ ProjetoAditivos }, { PermissoesProvider }] = await Promise.all([import("@/components/projetos/projeto-aditivos"), import("@/components/providers/permissoes-provider")]);
+    await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(ProjetoAditivos, { projeto: PROJETO(COM_ADITIVO), verCusto: true }) }));
+    await clicar($("[data-novo-aditivo]"));
+    await digitar($("[data-campo-motivo-aditivo]"), "Mais uma sala (fictício)");
+    await clicar($("[data-nova-alteracao]"));
+    await escolher($("[data-cel-aditivo='1-itemId']"), "iC");
+    await digitar($("[data-cel-aditivo='1-quantidade']"), "-1");
+    expect($("[data-cel-aditivo='1-custoUnitario']")).toBeNull();
+    await digitar($("[data-cel-aditivo='1-quantidade']"), "1");
+    await digitar($("[data-cel-aditivo='1-custoUnitario']"), "4.200,00");
+    await digitar($("[data-cel-aditivo='0-descricao']"), "Dreno");
+    await digitar($("[data-cel-aditivo='0-quantidade']"), "1");
+    await digitar($("[data-cel-aditivo='0-valorUnitario']"), "10");
+    await clicar($("[data-salvar-aditivo]"));
+    expect(pedidos.filter((p) => p.metodo === "POST").at(-1)!.corpo.linhas[1]).toMatchObject({ tipo: "ALTERACAO", itemId: "iC", quantidade: "1", custoUnitario: "4.200,00" });
+  });
+
   it("o rascunho aberto: enviar, aprovar e excluir; quem só visualiza vê a leitura", async () => {
     respostas[`GET ${API}`] = { status: 200, corpo: LISTA({ aditivos: [{ ...LISTA().aditivos[0], id: "a2", numero: 2, titulo: "Aditivo 2", situacao: "RASCUNHO", tipos: ["VALOR"], valor: -13980, prazoNovo: null }] }) };
     respostas[`GET ${API}/a2`] = { status: 200, corpo: ADITIVO_RASCUNHO };
@@ -191,6 +212,11 @@ describe("a aba Aditivos", () => {
     expect($("[data-excluir-aditivo]")).toBeTruthy();
     expect($("[data-cancelar-aditivo]")).toBeNull();
     expect(texto($("[data-valor-aditivo]"))).toBe("−R$ 13.980,00");
+    // O aditivo é "aprovado" no botão e na janela; o arquivo pelo botão do sistema, sem o seletor do navegador à vista
+    await clicar($("[data-aprovar-aditivo]"));
+    expect(document.body.textContent).not.toContain("Marcar como aprovada");
+    expect(texto($("[data-aprovar-dialogo] label.btn-secondary"))).toBe("Escolher arquivo");
+    expect($("[data-aprovar-dialogo] input[type=file]")!.className).toBe("sr-only");
     await abrir(PROJETO(COM_ADITIVO), montarPermissoes({ projetos: ["visualizar"] }), "aditivos");
     expect($("[data-novo-aditivo]")).toBeNull();
     await clicar($("[data-aditivo='2']"));

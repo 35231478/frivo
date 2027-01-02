@@ -30,7 +30,7 @@ import { arred } from "@/lib/estoque/regras";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { medicaoValida } from "@/lib/os/status";
 import { prepararCobrancaCampo, sincronizarItemCampo, type CobrancaCampo } from "@/lib/os/material-campo-cobranca-server";
-import type { ContextoExecucao } from "@/lib/execucao/contexto";
+import { horaDaGravacao, type ContextoExecucao } from "@/lib/execucao/contexto";
 import {
   baixaDoUso, deltaBaixaDireta, escolherSeparacao, identificado, MSG_EQUIP_FORA, MSG_SEM_MATERIAL, MSG_MATERIAL_REMOVIDO, MSG_PRODUTO_INVALIDO, MSG_SO_O_SEU, MSG_SOBRA_DEVOLVIDA,
   planoAjusteConsumo, separadoParaUso, textoQuantidade, type DadosMaterial, type MaterialDoEscritorio, type MaterialTela, type SeparacaoCandidata,
@@ -258,7 +258,7 @@ export async function gravarMaterial(ctx: ContextoExecucao, d: DadosMaterial): P
       data: {
         empresaId, ordemServicoId: osId, atividadeId, equipamentoId: d.equipamentoId ?? null, produtoId: produto?.id ?? null,
         descricao: produto?.nome ?? (d.descricao ?? "").trim(), unidade: produto?.unidade ?? ((d.unidade ?? "").trim() || "un"),
-        quantidade: qtd, clientId: d.clientId, veiculoId: controla || doCliente || !produto ? veiculoId : null, osMaterialId, criadoPorId: usuarioId, doCliente,
+        quantidade: qtd, clientId: d.clientId, veiculoId: controla || doCliente || !produto ? veiculoId : null, osMaterialId, criadoPorId: usuarioId, doCliente, criadoEm: horaDaGravacao(ctx),
       },
       select: SELECT_LINHA,
     });
@@ -271,7 +271,7 @@ export async function gravarMaterial(ctx: ContextoExecucao, d: DadosMaterial): P
   });
   if (ehErro(r)) return r;
   // Consumo informado: o status automático da OS pode destravar (igual ao "Informar consumo" do Estoque)
-  if (mexeu) await sincronizarStatusOs(osId, empresaId, usuarioId).catch(() => null);
+  if (mexeu) await sincronizarStatusOs(osId, empresaId, usuarioId, ctx.momento).catch(() => null);
   return ok(r, existe ? 200 : 201);
 }
 

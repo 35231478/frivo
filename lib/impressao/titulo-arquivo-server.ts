@@ -8,6 +8,8 @@ import { prisma } from "@/lib/prisma";
 import { limparNomeArquivo } from "@/lib/orcamentos/proposta";
 import { rotuloDocumentoMedicao } from "@/lib/faturamento/fatura";
 import { medicaoCancelada, osCancelada, TITULO_CANCELADO } from "@/lib/publico/cancelado";
+import { textoLinkVencido } from "@/lib/publico/textos-do-link";
+import { medicaoVencidaNoLink, relatorioVencidoNoLink } from "@/lib/publico/validade-server";
 
 const SEM_INDICE = { index: false, follow: false } as const;
 
@@ -26,6 +28,7 @@ export async function metadataImpressaoRelatorio(token: string): Promise<Metadat
   // SEG-12: OS cancelada, nem o título leva o nome do cliente
   if (r && osCancelada(r.ordemServico.status)) return tituloDeArquivo([], TITULO_CANCELADO);
   // Relatório único (d): o número é o da OS ("Relatório OS-1287 - Cliente"); o REL-n fica só no banco
+  if (r && await relatorioVencidoNoLink(token)) return tituloDeArquivo([], textoLinkVencido().titulo);
   return tituloDeArquivo(r ? [`Relatório ${r.ordemServico.numero}`, r.ordemServico.cliente?.nome] : [], "Relatório");
 }
 
@@ -41,9 +44,10 @@ export async function metadataImpressaoRelatorioDaOs(id: string, empresaId: stri
 export async function metadataImpressaoMedicao(token: string, comoFatura = false): Promise<Metadata> {
   const m = await prisma.medicao.findUnique({
     where: { tokenPublico: token },
-    select: { numero: true, avulsa: true, status: true, cliente: { select: { nome: true } } },
+    select: { numero: true, avulsa: true, status: true, empresaId: true, clienteId: true, criadoEm: true, dataEnvio: true, linkEnviadoEm: true, cliente: { select: { nome: true } } },
   });
   if (m && medicaoCancelada(m.status)) return tituloDeArquivo([], TITULO_CANCELADO);
+  if (m && await medicaoVencidaNoLink(m)) return tituloDeArquivo([], textoLinkVencido().titulo);
   // PC2-12: impressa pelo portal, a medição é a "Fatura 9001"
   return tituloDeArquivo(m ? [rotuloDocumentoMedicao(m), m.cliente.nome] : [], "Fatura");
 }

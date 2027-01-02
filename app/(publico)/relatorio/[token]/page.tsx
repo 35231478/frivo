@@ -5,6 +5,7 @@ import { destinoDoRelatorioAntigo } from "@/lib/relatorio-os/destino-unico-serve
 import { carregarRelatorioComFotosPeloLink } from "@/lib/relatorio-server";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
 import { osCancelada } from "@/lib/publico/cancelado";
+import { comCpfMascarado } from "@/lib/publico/cpf-de-quem-assinou";
 import { RelatorioDocumento } from "@/components/relatorio/relatorio-documento";
 import { executadoPorDoRelatorio } from "@/lib/relatorio-os/executado-por-server";
 import { AprovacaoRelatorio } from "@/components/relatorio/aprovacao-relatorio";
@@ -20,6 +21,7 @@ import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { portalSemValores } from "@/lib/portal/valores-server";
 import { metadataDoRelatorioPorToken } from "@/lib/publico/previa-server";
+import { paginaDoLink } from "@/lib/publico/limite-do-link-server";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +31,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
   return metadataDoRelatorioPorToken(token, `/relatorio/${encodeURIComponent(token)}`);
 }
 
-export default async function RelatorioPublicoPage({ params }: { params: Promise<{ token: string }> }) {
+async function RelatorioPublicoPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
   if (await relatorioVencidoNoLink(token)) return <LinkVencido empresa={await empresaDoToken("relatorio", token)} />;
@@ -83,7 +85,7 @@ export default async function RelatorioPublicoPage({ params }: { params: Promise
           )}
 
           <div className="bg-white rounded-card shadow-card p-6 md:p-10 print:p-0 print:shadow-none">
-            <RelatorioDocumento relatorio={relatorio} empresa={empresa} os={os} equipamentos={equipamentos} blocos={blocos} adicionais={adicionais} fotosServico={fotosServico} executadoPor={executadoPor} />
+            <RelatorioDocumento relatorio={comCpfMascarado(relatorio)} empresa={empresa} os={os} equipamentos={equipamentos} blocos={blocos} adicionais={adicionais} fotosServico={fotosServico} executadoPor={executadoPor} />
           </div>
 
           {podeAprovar && <div className="print:hidden"><AprovacaoRelatorio token={token} /></div>}
@@ -93,3 +95,5 @@ export default async function RelatorioPublicoPage({ params }: { params: Promise
     </div>
   );
 }
+
+export default paginaDoLink(RelatorioPublicoPage);

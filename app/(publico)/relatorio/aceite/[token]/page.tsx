@@ -1,3 +1,4 @@
+import { paginaDoLink } from "@/lib/publico/limite-do-link-server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -21,7 +22,7 @@ import { aceiteVencidoNoLink } from "@/lib/publico/validade-server";
 import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { RelatorioEmRevisao } from "@/components/public/relatorio-em-revisao";
-import { metadataDaOs } from "@/lib/publico/previa-server";
+import { metadataCancelado, metadataDaOs, metadataLinkVencido } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,10 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const { token } = await params;
   const aceite = await aceitePorToken(token);
-  return metadataDaOs(aceite?.ordemServico.id, { caminho: `/relatorio/aceite/${encodeURIComponent(token)}` });
+  const caminho = `/relatorio/aceite/${encodeURIComponent(token)}`;
+  if (aceite && osCancelada(aceite.ordemServico.status)) return metadataCancelado(aceite.empresaId, caminho);
+  if (aceite && await aceiteVencidoNoLink(token)) return metadataLinkVencido(aceite.empresaId, caminho);
+  return metadataDaOs(aceite?.ordemServico.id, { caminho });
 }
 
 /**
@@ -37,7 +41,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
  * equipamentos atendidos — o próprio relatório da OS, versão do cliente) e SÓ ENTÃO confirma.
  * Sem login: quem tem o token confirma. Depois de confirmado, a página mostra quem confirmou e quando.
  */
-export default async function AceitePage({ params }: { params: Promise<{ token: string }> }) {
+async function AceitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
   if (await aceiteVencidoNoLink(token)) return <LinkVencido empresa={await empresaDoToken("aceite", token)} />;
@@ -125,3 +129,5 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
     </div>
   );
 }
+
+export default paginaDoLink(AceitePage);

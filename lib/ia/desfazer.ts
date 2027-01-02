@@ -21,6 +21,7 @@ export const SEM_DESFAZER: Partial<Record<TipoAcaoTela, string>> = {
   emitir_nota: "Sem Desfazer: a nota emitida se cancela na prefeitura.",
   enviar_contador: "Sem Desfazer: e-mail enviado não volta.",
   avisar_atraso: "Sem Desfazer: e-mail enviado não volta.",
+  enviar_orcamento: "Sem Desfazer: e-mail enviado não volta.",
   fechar_os: "Sem Desfazer: cada passo se corrige na tela dele.",
 };
 

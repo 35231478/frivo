@@ -274,6 +274,7 @@ O que liga, desliga, limita ou escreve algo padrão no Frivo, opção por opçã
 | Orçamentos | Mostrar a lista de materiais ao cliente | `orcamentoMostrarMateriais` | ligado | sim/não | padroes-server.ts | não | orcamento-leva-d-pg |
 | Orçamentos | Gerar a OS sozinho | `aprovacaoGeraOs` | ligado | sim/não | lib/orcamentos/aprovado-server.ts, na aprovação pelo cliente e pelo escritório | a OS aparece nele | orcamento-aprovado-automatico |
 | Orçamentos | Gerar a cobrança sozinho | `aprovacaoGeraCobranca` | ligado | sim/não | Aprovação pelo cliente e pelo escritório (lib/orcamentos/aprovado-server.ts) | não | orcamento-aprovado-automatico |
+| Orçamentos | Mostrar o pagamento ao cliente | `orcamentoPagamentoNoLink` | ligado | sim/não | lib/orcamentos/pagamento-publico-server.ts: a página do orçamento aprovado e a aba Orçamentos do portal | sim | orcamento-pagamento-publico-pg |
 | Orçamentos | Avisar no sino depois de (dias) | `pedidoClienteDiasAlerta` | 7 | 1 a 90 na tela e no servidor | lib/pedido-cliente/server.ts (mais de N dias) | não | pedido-cliente-pg |
 | Orçamentos | Lembrar o contato de compras por e-mail | `pedidoLembretesAtivo` | ligado | sim/não (e por cliente) | lib/pedido-cliente/lembretes-server.ts | não | pedido-cliente-portal-pg |
 | Orçamentos | Enviar nos dias | `pedidoLembretesDias` | 3, 7, 15 | 1 a 90, até 6 | lib/pedido-cliente/lembretes.ts | não | pedido-cliente-portal-pg |

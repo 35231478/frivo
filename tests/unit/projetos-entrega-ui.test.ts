@@ -215,6 +215,28 @@ describe("o modal da entrega (Marcar como entregue)", () => {
     expect(navegacao.refresh).toHaveBeenCalled();
   });
 
+  it("o aparelho cadastrado em campo e fora da obra: a janela avisa e liga; depois de entregar, a aba mostra a garantia sem recarregar", async () => {
+    respostas[`GET ${URL_E}`] = { status: 200, corpo: ENTREGA() };
+    respostas[`POST ${URL_E}/equipamentos`] = { status: 201, corpo: { criados: 0, vinculados: 1 } };
+    await abrir(PROJETO(), permissoesTotais(), "entrega");
+    await clicar($("[data-acao-principal='ENTREGUE']"));
+    expect(texto($("[data-aviso-do-campo] p"))).toBe("1 equipamento cadastrado em campo fora da obra: fica sem a garantia.");
+    await clicar($("[data-ligar-do-campo]"));
+    expect(pedidos.find((p) => p.metodo === "POST")).toMatchObject({ url: `${URL_E}/equipamentos`, corpo: { vincular: ["eqCampo"], linhas: [] } });
+    expect($("[data-aviso-do-campo]")).toBeNull();
+    // A obra passou a Entregue pelo cabeçalho: a aba relê
+    const antes = pedidos.filter((p) => p.metodo === "GET" && p.url === URL_E).length;
+    const { ProjetoEntrega } = await import("@/components/projetos/projeto-entrega");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const aba = (situacao: Projeto["situacao"]) => createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(ProjetoEntrega, { projeto: PROJETO({ situacao }), opcoes: OPCOES, podeEditar: true }) });
+    await montar(aba("EM_EXECUCAO"));
+    respostas[`GET ${URL_E}`] = { status: 200, corpo: ENTREGA({ projeto: { ...ENTREGA().projeto, situacao: "ENTREGUE", dataEntrega: "2027-03-15", garantiaAte: "2028-03-15" } }) };
+    await act(async () => { root.render(aba("ENTREGUE")); });
+    await esperar();
+    expect(pedidos.filter((p) => p.metodo === "GET" && p.url === URL_E).length).toBe(antes + 2);
+    expect(texto($("[data-garantia-obra]"))).toContain("15/03/2028");
+  });
+
   it("enviar o termo: os canais, com os meses; anexar: quem assinou e o arquivo no campo", async () => {
     respostas[`GET ${URL_E}`] = { status: 200, corpo: ENTREGA() };
     await abrir();

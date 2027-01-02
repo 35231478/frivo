@@ -10,7 +10,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { carregarExecucao } from "@/lib/execucao/dados";
-import type { ContextoExecucao } from "@/lib/execucao/contexto";
+import { horaDaGravacao, type ContextoExecucao } from "@/lib/execucao/contexto";
 import {
   ACAO_HISTORICO_FOTOS, detalheHistoricoFotos, msgSemPermissaoFotos, regraDeFotos, salasSemFotos, semReavaliar, textoFaltaFotos,
   type FaltaFotos, type FotosMinimas,
@@ -38,7 +38,7 @@ export async function registrarConclusaoSemFotos(ctx: ContextoExecucao, f: Fotos
   await prisma.osHistorico.create({
     data: {
       ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: ACAO_HISTORICO_FOTOS,
-      detalhes: detalheHistoricoFotos(ctx.atividade.titulo, f.regra, f.salas), ...(em && { criadoEm: em }),
+      detalhes: detalheHistoricoFotos(ctx.atividade.titulo, f.regra, f.salas), criadoEm: em ?? horaDaGravacao(ctx),
     },
   });
 }

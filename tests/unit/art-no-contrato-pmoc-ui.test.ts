@@ -79,6 +79,13 @@ describe("a ART no contrato e no PMOC (campo ART)", () => {
     expect($("[data-campo-cliente-art]")).toBeNull();
   });
 
+  it("Cadastrar ART abre com o responsável técnico, o registro e a vigência que a tela já tem", async () => {
+    await campoArt({ artId: null, sugestao: { responsavelTecnicoId: "t1", registroRt: "CREA-SP 1", inicio: "2027-02-18", termino: "2028-02-17" } });
+    await clicarCom($("[data-cadastrar-art]"));
+    expect($<HTMLSelectElement>("select[data-campo-rt-art], [data-campo-rt-art] select")!.value).toBe("t1");
+    expect([...document.querySelectorAll<HTMLInputElement>("[data-form-art] input")].map((i) => i.value)).toEqual(expect.arrayContaining(["CREA-SP 1", "18/02/2027", "17/02/2028"]));
+  });
+
   it("na tela só de leitura (fieldset desligado, como o PMOC para quem não edita) a ART também abre", async () => {
     await campoArt({ podeCadastrar: false }, montarPermissoes({ clientes: ["visualizar"], pmoc: ["visualizar"] }), true);
     expect($("[data-cadastrar-art]")).toBeNull();

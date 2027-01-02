@@ -86,6 +86,33 @@ describe("o plano de recebimento", () => {
     expect(texto($("[data-pelas-medicoes]"))).toBe("Pelas medições: R$ 486.500,00");
   });
 
+  it("com aditivo aprovado e a entrada do orçamento: as linhas vêm prontas e a conta é contra o valor vigente", async () => {
+    respostas[`GET ${BASE}`] = { status: 200, corpo: PLANO({ aditivos: { valor: 8000, vigente: 494500 }, doOrcamento: [{ vencimento: "2026-12-10", valor: 145950 }, { vencimento: "2027-01-10", valor: 340550 }] }) };
+    await montar();
+    await escolher($("[data-campo-plano]"), "MISTO");
+    expect($$("[data-linha]").map((_, k) => campo(k, "valor")!.value)).toEqual(["145.950,00"]);
+    expect(texto($("[data-pelas-medicoes]"))).toBe("Pelas medições: R$ 348.550,00");
+    await escolher($("[data-campo-plano]"), "MEDICAO");
+    await escolher($("[data-campo-plano]"), "ENTRADA_PARCELAS");
+    expect($$("[data-linha]").map((_, k) => campo(k, "valor")!.value)).toEqual(["145.950,00", "340.550,00"]);
+    expect(texto($("[data-aviso-plano]"))).toBe("O plano soma R$ 486.500,00: R$ 8.000,00 abaixo do valor vigente (contrato + aditivos).");
+  });
+
+  it("com aditivo aprovado, o plano usa o valor vigente: o bloco, Pelas medições, Tudo na entrega, Gerar parcelas e o aviso", async () => {
+    respostas[`GET ${BASE}`] = { status: 200, corpo: PLANO({ aditivos: { valor: 8000, vigente: 494500 } }) };
+    await montar();
+    expect([texto($("[data-valor-fechado]")), texto($("[data-valor-original]"))]).toEqual(["R$ 494.500,00", "Original: R$ 486.500,00"]);
+    await escolher($("[data-campo-plano]"), "MEDICAO");
+    expect(texto($("[data-pelas-medicoes]"))).toBe("Pelas medições: R$ 494.500,00");
+    await escolher($("[data-campo-plano]"), "ENTRADA_PARCELAS");
+    await clicar($("[data-gerar-parcelas]"));
+    expect($<HTMLInputElement>("[data-gerar-total]")!.value).toBe("494.500,00");
+    await escolher($("[data-campo-plano]"), "ENTREGA");
+    expect(campo(0, "valor")!.value).toBe("494.500,00");
+    await digitar(campo(0, "valor"), "486.500,00");
+    expect(texto($("[data-aviso-plano]"))).toBe("O plano soma R$ 486.500,00: R$ 8.000,00 abaixo do valor vigente (contrato + aditivos).");
+  });
+
   it("gerar a entrada e as parcelas (o centavo na última); o aviso do total; o que vai ao servidor", async () => {
     respostas[`PUT ${BASE}`] = { status: 200, corpo: PLANO({ plano: "ENTRADA_PARCELAS" }) };
     await montar();
@@ -151,6 +178,22 @@ describe("o plano de recebimento", () => {
     await clicar($("[data-salvar-plano]"));
     expect($("[data-divisao-materiais]")!.getAttribute("aria-invalid")).toBe("true");
     expect(texto($("[data-bloco-recebimento]"))).toContain("O percentual precisa ficar abaixo de 100%.");
+  });
+
+  it("a entrada do orçamento aprovado vem pronta: só ela no Misto; com as parcelas do saldo no plano com parcelas; nada por cima do que já existe", async () => {
+    const doOrcamento = [{ vencimento: "2026-12-10", valor: 145950 }, { vencimento: "2027-01-10", valor: 340550 }];
+    respostas[`GET ${BASE}`] = { status: 200, corpo: PLANO({ doOrcamento }) };
+    await montar();
+    const linhas = () => $$("[data-linha]").map((_, k) => [campo(k, "vencimento")!.value, campo(k, "valor")!.value]);
+    await escolher($("[data-campo-plano]"), "MISTO");
+    expect(linhas()).toEqual([["10/12/2026", "145.950,00"]]);
+    await escolher($("[data-campo-plano]"), "MEDICAO");
+    expect($$("[data-linha]")).toHaveLength(0);
+    await escolher($("[data-campo-plano]"), "ENTRADA_PARCELAS");
+    expect(linhas()).toEqual([["10/12/2026", "145.950,00"], ["10/01/2027", "340.550,00"]]);
+    await digitar(campo(0, "valor"), "100.000,00");
+    await escolher($("[data-campo-plano]"), "MISTO");
+    expect(linhas()).toEqual([["10/12/2026", "100.000,00"]]);
   });
 
   it("sem Projetos › Medições: só lê (sem salvar, sem mexer nas linhas)", async () => {

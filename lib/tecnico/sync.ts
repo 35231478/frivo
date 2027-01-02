@@ -51,10 +51,13 @@ import { gravarMaterial, removerMaterial } from "@/lib/execucao/materiais-campo"
 import { comentarioSchema } from "@/lib/tecnico/comentarios";
 import { comentarDoApp, comentarSemOsDoApp, corrigirEquipamentoDaFoto, ondeTecnicoVe } from "@/lib/execucao/comentarios";
 import { ENTRAM_DEPOIS_DA_TROCA, ENTRAM_DEPOIS_DE_CONCLUIDA, FECHAM_ATIVIDADE, NAO_TRAVAM, STATUS_JA_CONCLUIDA, STATUS_TECNICO_TROCADO, esperaRecusada, seguraOFechamento } from "@/lib/tecnico/offline/trava";
+import { toqueSemSinal } from "@/lib/execucao/sem-sinal";
 import { concluirSemEquipamento } from "@/lib/execucao/concluir-sem-equipamento";
 import { motivoSemEquipamentoSchema } from "@/lib/os/sem-equipamento";
 import { lerAoResponderTecnico } from "@/lib/chat/pessoas-servidor";
+import { registrarNaoEntrou } from "@/lib/tecnico/nao-entrou-server";
 import { conferirSimultanea } from "@/lib/execucao/simultaneas-server";
+import { momentoDaConclusao } from "@/lib/os/conclusao-atividade";
 import { precisaOrcamentoSchema } from "@/lib/tecnico/precisa-orcamento";
 import { acompanhanteSchema } from "@/lib/tecnico/acompanhante";
 import { gravarAcompanhante } from "@/lib/execucao/acompanhante";
@@ -107,7 +110,7 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("avisoCliente"), dados: avisoClienteSchema }).strict(),
   z.object({ ...base, tipo: z.literal("resposta"), equipamentoId: id, itemId: id, dados: respostaSchema }).strict(),
   z.object({ ...base, tipo: z.literal("audio"), equipamentoId: id, itemId: id, dataUrl: z.string().min(30).nullable() }).strict(),
-  z.object({ ...base, tipo: z.literal("tudoOk"), equipamentoId: id }).strict(),
+  z.object({ ...base, tipo: z.literal("tudoOk"), equipamentoId: id, /** Os itens que o toque marcou (ausente = versão anterior do app: os de hoje) */ itens: z.array(id).max(500).optional() }).strict(),
   z.object({ ...base, tipo: z.literal("foto"), equipamentoId: id, dados: fotoSchema }).strict(),
   z.object({ ...base, tipo: z.literal("fotoRemover"), dados: ref }).strict(),
   // A1: a foto do equipamento muda de grupo (ANTES ↔ DEPOIS), arrastando ou pelo menu; quem pode é quem pode excluir
@@ -197,7 +200,7 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("recado"), dados: z.object({ texto: z.string().max(RECADO_MAX, `Recado com no máximo ${RECADO_MAX} caracteres.`).nullable() }).strict() }).strict(),
   // N13: OS sem equipamento quando o tipo exige — o motivo vai JUNTO da conclusão (sem sinal também; quem conclui OS)
   // Item 4 (2ª rodada): "Acompanhado por" confirmado ou digitado no Concluir vai JUNTO da conclusão (só do app)
-  z.object({ ...base, tipo: z.literal("concluir"), dados: concluirSchema.extend({ semEquipamentoMotivo: motivoSemEquipamentoSchema.optional(), acompanhante: acompanhanteSchema.optional() }).strict() }).strict(),
+  z.object({ ...base, tipo: z.literal("concluir"), /** A hora do retrato que o técnico viu (ausente = versão anterior do app) */ vistoEm: z.string().datetime({ offset: true }).optional(), dados: concluirSchema.extend({ semEquipamentoMotivo: motivoSemEquipamentoSchema.optional(), acompanhante: acompanhanteSchema.optional() }).strict() }).strict(),
   // Aceite do cliente no local: nome + assinatura desenhada no aparelho, depois de concluir
   z.object({ ...base, tipo: z.literal("aceite"), dados: aceiteLocalSchema }).strict(),
   // O cliente estava no local e não assinou: o motivo (o aceite segue pendente)
@@ -280,6 +283,14 @@ const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
   precisaOrcamento: "o pedido de orçamento",
   presentes: "quem estava junto", concluir: "a conclusão",
 };
+/** O nome da gravação no histórico do que não entrou; null = não é do serviço da visita (chat, despesa, cadastro próprio) */
+function oqueDaGravacao(op: Operacao): string | null {
+  if (op.tipo === "avisoCliente") return op.dados.evento === "CHEGOU" ? "a chegada" : "o “A caminho”";
+  if (op.tipo === "foto") return "a foto do equipamento";
+  if (op.tipo === "resposta") return "a resposta do checklist";
+  if (op.tipo === "aceite") return "a assinatura do cliente";
+  return OQUE_ATRASADA[op.tipo] ?? null;
+}
 /**
  * O que passa a atividade concluída (ou cancelada) por regra própria — quem decide é a ação. A23: a etiqueta lida
  * depois do cadastro também (o técnico pode ter concluído sem sinal antes de a leitura sair; só a cancelada recusa)
@@ -345,6 +356,12 @@ async function registrarAtrasada(ctx: ContextoExecucao): Promise<void> {
 async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<ResultadoAcao<unknown>> {
   const visto: { ctx?: ContextoExecucao } = {};
   const r = await aplicar(ator, op, lote, visto);
+  // O "A caminho" da OS que já é de outro não tem o que resolver: sai da fila sozinho (lib/tecnico/offline/motor)
+  const oque = !r.ok && !(r.status === STATUS_TECNICO_TROCADO && op.tipo === "avisoCliente" && op.dados.evento !== "CHEGOU") ? oqueDaGravacao(op) : null;
+  if (!r.ok && oque) {
+    await registrarNaoEntrou({ empresaId: ator.empresaId, usuarioId: ator.usuarioId, atividadeId: op.atividadeId, oque, em: op.em, agoraAparelho: lote.agoraAparelho, status: r.status, erro: r.erro, solta: NAO_TRAVAM.has(op.tipo) })
+      .catch((e) => console.error("[sync técnico] recusa sem histórico", e));
+  }
   if (r.ok && visto.ctx?.atrasada) await registrarAtrasada(visto.ctx).catch((e) => console.error("[sync técnico] registro atrasado sem histórico", e));
   return r;
 }
@@ -399,9 +416,12 @@ async function aplicar(ator: Ator, op: Operacao, lote: OpcoesLote, visto: { ctx?
   if (!ctx.ok) return { ok: false, status: ctx.status, erro: ctx.erro };
   if ((ctx.saiu || ctx.atrasada) && await respondidoPorOutro(ctx, op)) return { ok: true, status: 200, dados: { mantida: true } };
   visto.ctx = ctx;
+  // Sem sinal, a fila chega horas depois: tudo o que esta gravação cria leva a hora do toque no aparelho
+  ctx.momento = momentoDaConclusao({ em: op.em, agoraAparelho: lote.agoraAparelho });
   // OS simultâneas (leva campo, item 18): "A caminho", "Cheguei" e "Retomar" voltam a ocupar o técnico — a regra da
   // empresa é conferida aqui de novo (o aparelho decidiu com o que sabia sem sinal)
-  if (op.tipo === "avisoCliente" || op.tipo === "retomar") {
+  // O que foi feito sem sinal já aconteceu: uma visita que ficou aberta por outro motivo não segura o resto do dia
+  if ((op.tipo === "avisoCliente" || op.tipo === "retomar") && !toqueSemSinal({ em: op.em, agoraAparelho: lote.agoraAparelho })) {
     const recusa = await conferirSimultanea(ctx);
     if (recusa) return { ok: false, status: 409, erro: recusa };
   }
@@ -417,7 +437,7 @@ async function aplicar(ator: Ator, op: Operacao, lote: OpcoesLote, visto: { ctx?
     case "avisoCliente": return avisarCliente(ctx, op.dados, { em: op.em, agoraAparelho: lote.agoraAparelho });
     case "resposta": return responderItem(ctx, op.itemId, op.dados);
     case "audio": return gravarAudio(ctx, op.itemId, op.dataUrl);
-    case "tudoOk": return tudoOk(ctx);
+    case "tudoOk": return tudoOk(ctx, op.itens);
     case "foto": return adicionarFoto(ctx, op.dados);
     case "fotoRemover": return removerFoto(ctx, { fotoId: op.dados.id, clientId: op.dados.clientId });
     case "fotoMomento": return moverFotoDeGrupo(ctx, op.dados);
@@ -504,7 +524,7 @@ async function aplicar(ator: Ator, op: Operacao, lote: OpcoesLote, visto: { ctx?
       // Item 4 (2ª rodada): o "Acompanhado por" grava ANTES da conclusão (o que nasce ao concluir já o tem); a atividade
       // já concluída (reenvio) não regrava — depois da conclusão, quem corrige é o escritório (aba Relatórios)
       if (acompanhante && ctx.atividade.status !== "CONCLUIDA") await gravarAcompanhante(ctx, acompanhante);
-      const relogio = { em: op.em, agoraAparelho: lote.agoraAparelho };
+      const relogio = { em: op.em, agoraAparelho: lote.agoraAparelho, ...(op.vistoEm && { vistoEm: op.vistoEm }) };
       let r: ResultadoAcao<unknown>;
       if (semEquipamentoMotivo === undefined) r = await concluirAtividade(ctx, dados, relogio);
       // N13: justificou a falta de equipamento no Concluir — o mesmo núcleo da rota da OS (grava o motivo e conclui)
@@ -530,7 +550,7 @@ async function aplicar(ator: Ator, op: Operacao, lote: OpcoesLote, visto: { ctx?
     }
     case "aceite":
       if (lote.podeColherAceite === false) return { ok: false, status: 403, erro: MSG_SEM_PERMISSAO_ACEITE };
-      return aceiteNoLocal(ctx, op.dados, { ip: lote.ip, userAgent: lote.userAgent });
+      return aceiteNoLocal(ctx, op.dados, { ip: lote.ip, userAgent: lote.userAgent }, ctx.momento);
     case "aceiteRecusado":
       if (lote.podeColherAceite === false) return { ok: false, status: 403, erro: MSG_SEM_PERMISSAO_ACEITE };
       return recusaNoLocal(ctx, op.dados, horarioDoToque(op.em, Date.now(), lote.agoraAparelho).registradoEm);

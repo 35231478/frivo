@@ -7,11 +7,13 @@ import { erroValidacaoPublica } from "@/lib/publico/erro-validacao";
 import { corpoJaRespondido } from "@/lib/publico/ja-respondido";
 import { agendarPush, notificarFaturaAprovada } from "@/lib/push/eventos";
 import { medicaoVencidaNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
+import { ipDaRequisicao } from "@/lib/orcamentos/ciclo";
 import { recusaPeloPortal } from "@/lib/portal/aprovar-pelo-portal-server";
+import { rotaDoLink } from "@/lib/publico/limite-do-link-server";
 
 const JA_APROVADA = "Esta fatura já foi aprovada. Atualize a página.";
 
-export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+async function responder(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const parsed = aprovacaoMedicaoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return erroValidacaoPublica(parsed.error, "Faltam dados da aprovação. Confira o nome, o CPF e a assinatura.");
@@ -36,7 +38,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   // QA-49/50: sem a conta a receber nada é aprovado; o cliente não vê o motivo interno, só que a empresa precisa ajustar
   let aprovada: Awaited<ReturnType<typeof aprovarMedicao>>;
   try {
-    aprovada = await aprovarMedicao(medicao.id, { assinadoPor: parsed.data.nome.trim(), assinadoCpf: cpfLimpo, assinaturaUrl: parsed.data.assinaturaUrl });
+    aprovada = await aprovarMedicao(medicao.id, { assinadoPor: parsed.data.nome.trim(), assinadoCpf: cpfLimpo, assinaturaUrl: parsed.data.assinaturaUrl,
+      ip: ipDaRequisicao(req.headers), userAgent: req.headers.get("user-agent") });
   } catch (e) {
     if (e instanceof ErroCobrancaMedicao) {
       return NextResponse.json({ erro: "Esta fatura precisa de um ajuste da empresa antes da aprovação. Fale com quem a enviou." }, { status: 409 });
@@ -49,3 +52,5 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
 
   return NextResponse.json({ ok: true, status: aprovada.status });
 }
+
+export const POST = rotaDoLink(responder);

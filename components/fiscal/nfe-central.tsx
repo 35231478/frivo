@@ -130,7 +130,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
       )}
 
       <PainelDaLista>
-      <BarraFiltros
+      <BarraFiltros enxuta
         periodo={<BarraPeriodo rotulo="Data da nota" periodo={filtros.periodo} navegar={navegar} permitirTodos dica="Pela data de autorização da nota (ou de envio, se ainda não autorizada)." />}
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         paramBusca="q" navegar={navegar}

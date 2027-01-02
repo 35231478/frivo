@@ -78,8 +78,11 @@ export function ProjetoFinanceiro({ projeto, podeEditar: podeEditarObra }: { pro
   const mexer = <T,>(f: (v: T) => void) => (v: T) => { f(v); setSujo(true); };
   const tipos = plano ? TIPOS_DO_PLANO[plano] : [];
   const total = useMemo(() => Math.round(linhas.reduce((s, l) => s + (lerNumero(l.valor) ?? 0), 0) * 100) / 100, [linhas]);
-  const aviso = plano ? avisoDoPlano(plano, total, projeto.valorFechado) : null;
-  const pelasMedicoes = plano === "MISTO" ? aReceberPelasMedicoes(projeto.valorFechado, total) : plano === "MEDICAO" ? projeto.valorFechado : null;
+  // O-6: com aditivo aprovado, o que se planeja receber é o valor vigente (o mesmo do Resumo e do servidor)
+  const comAditivo = !!dados?.aditivos;
+  const vigente = dados?.aditivos?.vigente ?? projeto.valorFechado;
+  const aviso = plano ? avisoDoPlano(plano, total, vigente, comAditivo ? "valor vigente (contrato + aditivos)" : undefined) : null;
+  const pelasMedicoes = plano === "MISTO" ? aReceberPelasMedicoes(vigente, total) : plano === "MEDICAO" ? vigente : null;
   const forma = { faturamento, divisaoTipo: faturamento === "SEPARADO" ? divisaoTipo : null, divisaoMateriais: faturamento === "SEPARADO" ? lerNumero(divisao) : null };
   const previaDivisao = faturamento === "SEPARADO" && projeto.valorFechado !== null && forma.divisaoMateriais ? documentosDaCobranca(projeto.valorFechado, forma, projeto.valorFechado) : null;
   const temTravada = linhas.some((l) => l.travada);
@@ -91,9 +94,12 @@ export function ProjetoFinanceiro({ projeto, podeEditar: podeEditarObra }: { pro
     // As linhas que o plano novo não aceita saem (a travada fica e o servidor explica)
     setLinhas((ls) => {
       const ficam = ls.filter((l) => l.travada || aceitos.includes(l.tipo));
-      if (p === "ENTREGA" && !ficam.length) return [{ chave: chave(), id: null, tipo: "ENTREGA", vencimento: projeto.dataFim ?? hoje(), valor: projeto.valorFechado !== null ? textoValor(projeto.valorFechado) : "", contas: [], travada: null }];
+      if (p === "ENTREGA" && !ficam.length) return [{ chave: chave(), id: null, tipo: "ENTREGA", vencimento: projeto.dataFim ?? hoje(), valor: vigente !== null ? textoValor(vigente) : "", contas: [], travada: null }];
       return ficam;
     });
+    // Sem linha nenhuma, a entrada que o orçamento já tem vem pronta (no plano com parcelas, o saldo também)
+    const combinado = aceitos.includes("ENTRADA") ? (dados?.doOrcamento ?? []).slice(0, aceitos.includes("PARCELA") ? undefined : 1) : [];
+    if (combinado.length) setLinhas((ls) => (ls.length ? ls : combinado.map((l, k) => ({ chave: chave(), id: null, tipo: k === 0 ? "ENTRADA" as const : "PARCELA" as const, vencimento: l.vencimento, valor: textoValor(l.valor), contas: [], travada: null }))));
   }
   const setLinha = (k: number, c: Partial<LinhaEd>) => { setLinhas((ls) => ls.map((l, j) => (j === k ? { ...l, ...c } : l))); setSujo(true); for (const x of Object.keys(c)) erros.limpar(`linhas.${k}.${x}`); };
   const novaLinha = () => { setLinhas((ls) => [...ls, { chave: chave(), id: null, tipo: tipos.includes("PARCELA") && ls.some((l) => l.tipo === "ENTRADA") ? "PARCELA" : tipos[0], vencimento: "", valor: "", contas: [], travada: null }]); setSujo(true); };
@@ -141,8 +147,9 @@ export function ProjetoFinanceiro({ projeto, podeEditar: podeEditarObra }: { pro
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" data-aba-financeiro>
       <section className="card p-4 space-y-1" data-bloco-valor>
-        <h2 className="text-sm font-semibold text-ink">Valor fechado</h2>
-        <p className="text-lg font-semibold text-ink tabular-nums" data-valor-fechado>{projeto.valorFechado === null ? "—" : formatarMoeda(projeto.valorFechado)}</p>
+        <h2 className="text-sm font-semibold text-ink">{comAditivo ? "Valor vigente" : "Valor fechado"}</h2>
+        <p className="text-lg font-semibold text-ink tabular-nums" data-valor-fechado>{vigente === null ? "—" : formatarMoeda(vigente)}</p>
+        {comAditivo && projeto.valorFechado !== null && <p className="text-xs text-ink-muted" data-valor-original>Original: {reais(projeto.valorFechado)}</p>}
         {pelasMedicoes !== null && <p className="text-xs text-ink-muted" data-pelas-medicoes>Pelas medições: {reais(pelasMedicoes)}</p>}
       </section>
       <section className="card p-4 lg:col-span-2" data-bloco-recebimento>
@@ -257,7 +264,7 @@ export function ProjetoFinanceiro({ projeto, podeEditar: podeEditarObra }: { pro
         )}
       </section>
       {gerando && (
-        <GerarParcelas total={projeto.valorFechado} inicio={projeto.dataInicio} onFechar={() => setGerando(false)}
+        <GerarParcelas total={vigente} inicio={projeto.dataInicio} onFechar={() => setGerando(false)}
           onGerar={(ls) => { setLinhas(ls.map((l) => ({ chave: chave(), id: null, tipo: l.tipo, vencimento: l.vencimento, valor: textoValor(l.valor), contas: [], travada: null }))); setSujo(true); setGerando(false); }} />
       )}
     </div>

@@ -11,7 +11,7 @@ import { agendarPush } from "@/lib/push/eventos";
 import { notificarSaidaDaVisita } from "@/lib/push/saida-visita";
 import { avisarClienteRemarcacao } from "@/lib/despacho/aviso-cliente-server";
 import {
-  ACAO_HISTORICO_TROCA, ACOES_LOTE_ATIVIDADES, MAX_LOTE_ATIVIDADES, MSG_MESMO_TECNICO, MSG_SEM_HORA_LIVRE, TEMPLATE_OUTRO_TECNICO,
+  ACAO_HISTORICO_TROCA, ACOES_LOTE_ATIVIDADES, MAX_LOTE_ATIVIDADES, MSG_MESMO_TECNICO, MSG_SEM_HORA_LIVRE, MSG_TEM_TECNICO, SEM_TECNICO_ATIVO, TEMPLATE_OUTRO_TECNICO,
 } from "@/lib/despacho/regras";
 
 export const maxDuration = 60;
@@ -26,7 +26,7 @@ const corpoSchema = z.object({
   hora: z.string().regex(/^\d{2}:\d{2}$/).optional(),
   /** Remarcar: "Chuva"; vai no Histórico e no e-mail ao cliente */
   motivo: z.string().trim().max(80).optional(),
-  /** Trocar técnico: quem sai e quem entra */
+  /** Trocar técnico: quem sai (SEM_TECNICO_ATIVO: o responsável inativo de cada visita, ou ninguém) e quem entra */
   de: id.optional(),
   para: id.optional(),
   /** Trocar técnico, um para cada visita (quem está livre e perto): { visita: técnico } no lugar de `para` */
@@ -81,8 +81,12 @@ export async function POST(req: NextRequest) {
 
   // O rótulo de cada linha do resultado (a OS da visita, só desta empresa)
   const lidas = await prisma.atividadeOs.findMany({
-    where: { id: { in: ids }, empresaId }, select: { id: true, ordemServicoId: true, ordemServico: { select: { numero: true } } },
+    where: { id: { in: ids }, empresaId }, select: { id: true, ordemServicoId: true, tecnicoId: true, tecnico: { select: { ativo: true } }, ordemServico: { select: { numero: true } } },
   });
+  const visitaDe = new Map(lidas.map((a) => [a.id, a]));
+  // Lista de OS sem técnico: quem sai muda de visita para visita, e a que já tem técnico ativo fica com ele
+  const cadaUma = de === SEM_TECNICO_ATIVO;
+  const quemSai = (x: string) => (cadaUma ? visitaDe.get(x)?.tecnicoId ?? null : de!);
   const osDa = new Map(lidas.map((a) => [a.id, a.ordemServicoId]));
   const rotulos = new Map(lidas.map((a) => [a.id, rotuloDaOs(a.ordemServico.numero)]));
 
@@ -96,18 +100,19 @@ export async function POST(req: NextRequest) {
       horaLivre = (await sugestaoDeHorario(prisma, empresaId, osDa.get(atividadeId)!, atividadeId, dia!))?.hora ?? null;
       if (!horaLivre) { itens.push({ id: atividadeId, rotulo, ok: false, motivo: MSG_SEM_HORA_LIVRE, conflito: true }); continue; }
     }
+    if (cadaUma && visitaDe.get(atividadeId)?.tecnico?.ativo) { itens.push({ id: atividadeId, rotulo, ok: false, motivo: MSG_TEM_TECNICO }); continue; }
     const r = await moverAtividade({ empresaId, usuarioId }, {
       atividadeId,
       dia: acao === "remarcar" ? dia : null,
       hora: acao === "remarcar" ? horaLivre ?? hora ?? null : null,
-      ...(acao === "trocar-tecnico" && { troca: { de: de!, para: para! }, exigirDe: true, acaoSoTroca: ACAO_HISTORICO_TROCA, avisarSaida: false }),
+      ...(acao === "trocar-tecnico" && { troca: { de: quemSai(atividadeId), para: para! }, exigirDe: !!quemSai(atividadeId), acaoSoTroca: ACAO_HISTORICO_TROCA, avisarSaida: false }),
       ...(acao === "remarcar" && lido.data.naTela?.[atividadeId] && { naTela: lido.data.naTela[atividadeId] }),
       confirmarConflito,
       // Remarcar sem escolher a hora ou trocar o técnico: a visita sem hora continua sem hora
       manterSemHora: true,
       // Um técnico para cada visita
-      ...(acao === "trocar-tecnico" && { troca: { de: de!, para: destinos?.[atividadeId] ?? para! } }),
-      origem: `pela lista de Atividades${acao === "remarcar" && motivo ? ` (motivo: ${motivo})` : ""}`,
+      ...(acao === "trocar-tecnico" && { troca: { de: quemSai(atividadeId), para: destinos?.[atividadeId] ?? para! } }),
+      origem: `${cadaUma ? "pela lista de OS" : "pela lista de Atividades"}${acao === "remarcar" && motivo ? ` (motivo: ${motivo})` : ""}`,
     });
     if (!r.ok) { itens.push({ id: atividadeId, rotulo, ok: false, motivo: r.erro, ...(r.conflitos && { conflito: true }) }); continue; }
     const item: (typeof itens)[number] = { id: atividadeId, rotulo, ok: true, ...(horaLivre && { hora: horaLivre }) };
@@ -117,7 +122,7 @@ export async function POST(req: NextRequest) {
   }
   // Quem saiu recebe um aviso só, com todas as visitas trocadas
   const trocadas = acao === "trocar-tecnico" ? itens.filter((i) => i.ok).map((i) => i.id) : [];
-  if (trocadas.length) agendarPush(() => notificarSaidaDaVisita({ empresaId, tecnicoId: de!, atividadeIds: [...new Set([...(lido.data.jaTrocadas ?? []), ...trocadas])], trocou: true }));
+  if (trocadas.length && !cadaUma) agendarPush(() => notificarSaidaDaVisita({ empresaId, tecnicoId: de!, atividadeIds: [...new Set([...(lido.data.jaTrocadas ?? []), ...trocadas])], trocou: true }));
   // Os e-mails só depois de todas as visitas gravadas (o envio lento não deixa visita sem remarcar), 5 de cada vez
   for (let i = 0; i < avisos.length; i += AVISOS_POR_VEZ) {
     await Promise.all(avisos.slice(i, i + AVISOS_POR_VEZ).map(async ({ item, osId, quando, semHora }) => {

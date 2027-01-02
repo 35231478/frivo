@@ -4,23 +4,28 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { OrcamentoDocumento } from "@/components/orcamento/orcamento-documento";
 import { anexosDoDocumento, INCLUDE_DOCUMENTO_ORCAMENTO, metadataDocumentoOrcamento } from "@/lib/orcamentos/documento-server";
+import { comCpfMascarado } from "@/lib/publico/cpf-de-quem-assinou";
 import { PropostaDocumento } from "@/components/orcamento/proposta-documento";
 import { EstiloFolha } from "@/components/documento/estilo-documento";
 import { AutoPrint } from "@/components/orcamento/auto-print";
-import { DocumentoCancelado, OrcamentoEmRevisao } from "@/components/public/documento-cancelado";
+import { DocumentoCancelado, DocumentoEmRevisao, OrcamentoEmRevisao } from "@/components/public/documento-cancelado";
 import { orcamentoCancelado } from "@/lib/publico/cancelado";
+import { rascunhoParaQuemAbre } from "@/lib/publico/rascunho-server";
 import { travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
 import { enviosDoOrcamento, linkVencidoParaQuemAbre } from "@/lib/publico/validade-server";
 import { empresaDoLink } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
+import { paginaDoLink, tituloDoLimite } from "@/lib/publico/limite-do-link-server";
 
 export const dynamic = "force-dynamic";
 // Título = nome do arquivo ao salvar em PDF: "Orçamento 2026-0015 - CLIENTE" (antes: "Imprimir Orçamento | Frivo")
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const limite = await tituloDoLimite();
+  if (limite) return limite;
   return { ...(await metadataDocumentoOrcamento((await params).token)), robots: { index: false, follow: false } };
 }
 
-export default async function ImprimirOrcamentoPage({
+async function ImprimirOrcamentoPage({
   params,
 }: {
   params: Promise<{ token: string }>;
@@ -37,6 +42,7 @@ export default async function ImprimirOrcamentoPage({
   if (orcamentoCancelado(orcamento.status)) return <DocumentoCancelado empresa={await empresaDoLink(orcamento.empresaId)} />;
   // Desconto acima do limite sem aprovação: nem o link nem o PDF saem, para ninguém
   if (travaDoDesconto(orcamento)) return <OrcamentoEmRevisao empresa={await empresaDoLink(orcamento.empresaId)} />;
+  if (await rascunhoParaQuemAbre(orcamento)) return <DocumentoEmRevisao empresa={await empresaDoLink(orcamento.empresaId)} tipo="orcamento" />;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
   if (await linkVencidoParaQuemAbre(orcamento, enviosDoOrcamento(orcamento))) return <LinkVencido empresa={await empresaDoLink(orcamento.empresaId)} />;
 
@@ -55,7 +61,7 @@ export default async function ImprimirOrcamentoPage({
         <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0" data-folhas>
           {proposta ? (
             <PropostaDocumento
-              orcamento={orcamento}
+              orcamento={comCpfMascarado(orcamento)}
               empresa={orcamento.empresa}
               cliente={orcamento.cliente}
               responsavelTecnico={orcamento.responsavelTecnico}
@@ -63,7 +69,7 @@ export default async function ImprimirOrcamentoPage({
             />
           ) : (
             <OrcamentoDocumento
-              orcamento={orcamento}
+              orcamento={comCpfMascarado(orcamento)}
               empresa={orcamento.empresa}
               cliente={orcamento.cliente}
               anexos={anexosDoDocumento(orcamento.anexos, `/api/publico/orcamentos/${token}/anexos`)}
@@ -75,3 +81,5 @@ export default async function ImprimirOrcamentoPage({
     </>
   );
 }
+
+export default paginaDoLink(ImprimirOrcamentoPage);

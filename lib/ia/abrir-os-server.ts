@@ -79,12 +79,13 @@ async function acharEquipamento(dito: string, clienteId: string, unidadeId: stri
 
 const SELECT_EQUIPE = { id: true, nome: true, liderId: true, lider: { select: { nome: true } } } as const;
 
-async function acharEquipe(dito: string, ctx: ContextoIA, soPeloNome = false) {
+export async function acharEquipe(dito: string, ctx: ContextoIA, soPeloNome = false) {
   const equipes = await prisma.equipe.findMany({
     where: { empresaId: ctx.empresaId, status: "ATIVA" }, orderBy: { nome: "asc" },
     select: SELECT_EQUIPE,
   });
-  const nome = dito.replace(/^\s*(?:a\s+|o\s+)?(?:equipe|time|turma|pessoal)\s+(?:d[aeo]\s+)?/i, "").trim() || dito;
+  // "eq. alfa", "eqp alfa", "ekipe alfa": a palavra equipe abreviada ou com erro de digitação
+  const nome = dito.replace(/^\s*(?:a\s+|o\s+)?(?:eq(?:u?i?pe?)?\.?|e(?:k|qu?)ip[ea]?|time|turma|pessoal)\s+(?:d[aeo]\s+)?/i, "").trim() || dito;
   const porNome = citados(nome, equipes, (e) => [e.nome, rotuloEquipe(e.nome), e.nome.replace(/^equipe\s+/i, "")]);
   // "A equipe do Rafael": sem equipe com esse nome, a que ele lidera
   const achadas = porNome.length || soPeloNome ? porNome : citados(nome, equipes.filter((e) => e.lider), (e) => [e.lider!.nome]);

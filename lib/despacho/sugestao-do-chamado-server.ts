@@ -24,6 +24,8 @@ export interface PedidoDeSugestao {
   contratoId: string | null;
   /** Quem pede pode ver o Mapa (Equipes › Gerenciar): a distância parte da última posição */
   verPosicao: boolean;
+  /** Só esta pessoa, ou só esta equipe (a Frivo IA, quando quem pede já disse quem vai): a habilidade não a tira, como na escolha da tela */
+  so?: { executor: ConcorrenteDoChamado["executor"]; tecnicoIds: string[] };
   agora?: Date;
 }
 
@@ -38,6 +40,7 @@ async function quemJaAtende(empresaId: string, clienteId: string, agora: Date): 
 
 /** Cada colaborador apto; nos tipos que usam a equipe do contrato, também ela e a reserva. A corretiva não a usa */
 async function executoresPossiveis(p: PedidoDeSugestao, aptos: readonly Candidato[]): Promise<Executor[]> {
+  if (p.so) return p.so.tecnicoIds.length ? [{ chave: `${p.so.executor.tipo}:${p.so.executor.id}`, ...p.so, doContrato: null }] : [];
   const lista: Executor[] = aptos.map((c) => ({ chave: `tecnico:${c.id}`, executor: { tipo: "tecnico", id: c.id, nome: c.nome }, tecnicoIds: [c.id], doContrato: null }));
   if (!p.contratoId || !p.tipoOs) return lista;
   const doContrato = await equipesDoContrato(p.empresaId, p.contratoId);
@@ -82,7 +85,8 @@ export async function sugestaoDoChamado(p: PedidoDeSugestao): Promise<SugestaoDo
     p.os.unidadeId ? prisma.unidade.findFirst({ where: { id: p.os.unidadeId, empresaId: p.empresaId }, select: { latitude: true, longitude: true } }) : null,
   ]);
   // A folga do dia é da fila, que procura o próximo dia; aqui só sai quem não tem a habilidade
-  const aptos = deHoje.filter((c) => !motivoDeNaoIr({ ...c, ausente: null }, p.tipoOs?.id ?? null));
+  const habilidade = p.so ? null : p.tipoOs?.id ?? null;
+  const aptos = deHoje.filter((c) => !motivoDeNaoIr({ ...c, ausente: null }, habilidade));
   const [prazo, deSempre] = await Promise.all([limitesPrometidos(prisma, { ...p.os, empresaId: p.empresaId, contratoId: p.contratoId }), executoresPossiveis(p, aptos)]);
   const textoDoPrazo = prazo.comparecerAte ?? prazo.resolverAte;
   const vazia: SugestaoDoChamado = { opcoes: [], prazo: textoDoPrazo && formatarDataHora(textoDoPrazo) };
@@ -103,7 +107,7 @@ export async function sugestaoDoChamado(p: PedidoDeSugestao): Promise<SugestaoDo
     const l = lugares.get(e.chave);
     // A fila que não achou lugar devolve o começo do dia: não é uma sugestão
     if (!l || l.inicioMin === 0 || (l.dia === hoje && l.inicioMin < agoraMin)) return [];
-    const quem = quemPode({ id: "", inicioMin: l.inicioMin, duracaoMin: null, tipoOsId: p.tipoOs?.id ?? null, local: localDe(unidade) }, (porDia.get(l.dia) ?? []).filter((c) => e.tecnicoIds.includes(c.id))
+    const quem = quemPode({ id: "", inicioMin: l.inicioMin, duracaoMin: null, tipoOsId: habilidade, local: localDe(unidade) }, (porDia.get(l.dia) ?? []).filter((c) => e.tecnicoIds.includes(c.id))
       .map((c) => (e.plantao ? { ...c, ausente: null } : c))); // a madrugada do plantão é do dia seguinte, em que a pessoa pode não trabalhar
     if (quem.length !== e.tecnicoIds.length || quem.some((q) => !q.livre)) return [];
     const responsavel = quem.find((q) => q.id === e.tecnicoIds[0])!;

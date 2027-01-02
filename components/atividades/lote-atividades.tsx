@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { CalendarClock, TriangleAlert, UserRoundCog, X } from "lucide-react";
@@ -17,9 +17,9 @@ import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import { useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { DistribuirVisitas, type Destinos } from "@/components/atividades/distribuir-visitas";
 import { chaveDiaBR as diaDaVisita } from "@/lib/fuso";
-import { formatarData } from "@/lib/utils";
+import { cn, formatarData } from "@/lib/utils";
 import type { LinhaAtividade } from "@/lib/atividades/lista";
-import { MSG_NAO_E_DO_TECNICO, MSG_SEM_HORA_LIVRE, ROTULO_ACAO_LOTE, resumoAvisos, resumoLote, type AcaoLoteAtividades } from "@/lib/despacho/regras";
+import { MSG_NAO_E_DO_TECNICO, MSG_SEM_HORA_LIVRE, SEM_TECNICO_ATIVO, ROTULO_ACAO_LOTE, resumoAvisos, resumoLote, type AcaoLoteAtividades } from "@/lib/despacho/regras";
 
 /**
  * O DIA DO DESPACHANTE (auditoria Field, lote 9): com visitas marcadas na lista de Atividades, a barra de baixo
@@ -37,15 +37,37 @@ const DICA_AVISO_TROCA = "Vai o e-mail \"Outro técnico na visita\", com o mesmo
 const pedirLote = (extras: object, { body, ...pedido }: { method: string; headers: Record<string, string>; body: string }) =>
   fetch("/api/atividades/lote", { ...pedido, body: JSON.stringify({ ...JSON.parse(body), ...extras }) });
 
-export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
+interface DadosDoLote {
   linhas: LinhaAtividade[];
   /** Os técnicos (o mesmo filtro "Colaborador") */
   colaboradores: OpcaoBusca[];
   /** O colaborador filtrado na lista: é quem sai, no "Trocar técnico" */
   tecnicoDoFiltro: string;
+}
+
+export function LoteAtividades(p: DadosDoLote) {
+  const { selecionados, limpar } = useSelecaoLinhas();
+  return <Lote {...p} selecionados={selecionados} limpar={limpar} />;
+}
+
+const nada = () => {};
+/**
+ * A mesma janela "Trocar técnico" aberta de fora da lista de Atividades, com as visitas já escolhidas: a demissão e a lista
+ * de OS sem técnico (components/atividades/trocar-tecnico-das-abertas). `de`: quem sai, já sabido.
+ */
+export function JanelaTrocarTecnico({ linhas, colaboradores, de, aviso, onFechar }: {
+  linhas: LinhaAtividade[]; colaboradores: OpcaoBusca[]; de: string; aviso?: ReactNode; onFechar: (mudou: boolean) => void;
+}) {
+  const [todas] = useState(() => new Set(linhas.map((l) => l.id)));
+  return <Lote linhas={linhas} colaboradores={colaboradores} tecnicoDoFiltro={de} selecionados={todas} limpar={nada} direto={{ aviso, onFechar }} />;
+}
+
+function Lote({ linhas, colaboradores, tecnicoDoFiltro, selecionados, limpar, direto }: DadosDoLote & {
+  selecionados: ReadonlySet<string>; limpar: () => void;
+  /** Sem a barra de baixo: abre no "Trocar técnico" e avisa quem chamou ao fechar */
+  direto?: { aviso?: ReactNode; onFechar: (mudou: boolean) => void };
 }) {
   const router = useRouter();
-  const { selecionados, limpar } = useSelecaoLinhas();
   const [acao, setAcao] = useState<AcaoLoteAtividades | null>(null);
   const [dia, setDia] = useState("");
   const [hora, setHora] = useState("");
@@ -94,6 +116,8 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
     // Chuva: o próximo dia útil e o motivo; técnico que faltou: cada visita com quem está livre e perto, sem avisar o cliente de fábrica
     if (a === "remarcar") { setMotivo(""); verProximoDia(); } else { setUmSo(false); setDestinos({}); setAvisar(false); }
   }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (direto) abrir("trocar-tecnico"); }, []);
   async function verProximoDia(depois?: string) {
     setProximoDia("");
     const ultimo = depois ?? escolhidas.map((l) => (l.agendada ? diaDaVisita(l.agendada) : "")).sort().at(-1) ?? "";
@@ -105,6 +129,7 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
     const mudou = mudouAntes || itens?.some((i) => i.ok);
     setAcao(null); setItens(null); setSobraram(null);
     if (mudou) { limpar(); router.refresh(); }
+    direto?.onFechar(!!mudou);
   }
 
   /** Só as que não couberam, com o motivo e o aviso já escolhidos: falta o dia */
@@ -114,6 +139,8 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
     setItens(null); setErro(""); setDia("");
   }
 
+  // OS sem técnico: ninguém sai da visita, então não há "outro técnico" a contar ao cliente
+  const semSaida = de === SEM_TECNICO_ATIVO;
   const faltando = acao === "remarcar" ? (!dia ? "Informe o novo dia." : horaTexto && !hora ? MSG_HORA_INVALIDA : "") : !umSo ? (!de ? "Escolha quem sai." : !Object.values(destinos).some(Boolean) ? "Escolha quem entra em pelo menos uma visita." : "") : !de || !para ? "Escolha quem sai e quem entra." : de === para ? "Escolha outro técnico para cobrir." : "";
 
   async function enviar(ids: string[], conflito?: "mesmo-assim" | "horario-livre") {
@@ -156,7 +183,7 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
 
   return (
     <>
-      {n > 0 && typeof document !== "undefined" && createPortal(
+      {!direto && n > 0 && typeof document !== "undefined" && createPortal(
         <div className="fixed z-40 inset-x-2 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 bottom-20 lg:bottom-6 sm:w-max"
           role="region" aria-label="Ações nas visitas marcadas" data-barra-lote-atividades>
           <div className="rounded-card bg-white text-ink border border-surface-border shadow-elevated px-3 sm:px-4 py-2.5 flex items-center gap-2 sm:gap-3">
@@ -202,10 +229,13 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
             )}
             {!itens && acao === "trocar-tecnico" && (
               <div className="grid grid-cols-2 gap-2">
+                {direto?.aviso && <div className="col-span-2">{direto.aviso}</div>}
+                {!direto && (
                 <label className="flex flex-col gap-1 text-xs text-ink-muted">Sai
                   <BuscaSelect value={de} onChange={(v) => setDe(v || "")} options={quemSai} placeholder="Escolha" rotulo="Sai" />
                 </label>
-                <label className="flex flex-col gap-1 text-xs text-ink-muted">Quem entra
+                )}
+                <label className={cn("flex flex-col gap-1 text-xs text-ink-muted", direto && "col-span-2")}>Quem entra
                   <select value={umSo ? "um" : "livres"} onChange={(e) => setUmSo(e.target.value === "um")} data-modo-troca className="h-9 max-lg:h-11 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink">
                     <option value="livres">Quem está livre e perto</option>
                     <option value="um">Um técnico só</option>
@@ -215,10 +245,10 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
                 {umSo && <label className="col-span-2 flex flex-col gap-1 text-xs text-ink-muted">Entra
                   <BuscaSelect value={para} onChange={(v) => setPara(v || "")} options={colaboradores.filter((c) => c.value !== de)} placeholder="Escolha" rotulo="Entra" />
                 </label>}
-                <p className="col-span-2 text-xs text-ink-muted">O dia e a hora não mudam. Quem sai e quem entra recebem aviso no app; a visita que já começou fica.</p>
+                <p className="col-span-2 text-xs text-ink-muted">{semSaida ? "O dia e a hora não mudam. Quem entra recebe aviso no app." : "O dia e a hora não mudam. Quem sai e quem entra recebem aviso no app; a visita que já começou fica."}</p>
               </div>
             )}
-            {!itens && (
+            {!itens && !semSaida && (
               <label className="flex items-center gap-2 text-sm text-ink" data-lote-avisar>
                 <input type="checkbox" checked={avisar} onChange={(e) => setAvisar(e.target.checked)} className="w-4 h-4 accent-acento" />
                 Avisar os clientes por e-mail <Dica texto={acao === "remarcar" ? DICA_AVISO : DICA_AVISO_TROCA} rotulo="Avisar os clientes" />

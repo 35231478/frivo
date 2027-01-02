@@ -16,8 +16,11 @@
 import { falaDespesa } from "@/lib/ia/pedido-despesa";
 import { normalizarFala } from "@/lib/ia/contar";
 import { semEntrada } from "@/lib/ia/entrada-da-fala";
-import { valoresFalados } from "@/lib/ia/valor-falado";
+import { PEDE_ENVIO_DO_ORCAMENTO } from "@/lib/ia/pedido-envio";
 import { PEDE_AVISO_DE_ATRASO } from "@/lib/ia/pedido-atraso";
+import { PEDE_ACEITE } from "@/lib/ia/pedido-chamado";
+import { PEDE_SEPARACAO } from "@/lib/ia/pedido-separacao";
+import { valoresFalados } from "@/lib/ia/valor-falado";
 import { semCapacidade, semPrazoNemMedida } from "@/lib/ia/orcar-fala";
 import { PEDE_CADASTRO } from "@/lib/ia/pedido-cadastro";
 import { AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha } from "@/lib/ia/falhas-mensagens";
@@ -134,10 +137,12 @@ const PEDIDO: Record<string, Pick<RegExp, "test">> = {
   preparar_troca_tecnico: /\b(tro[ckq]\w*|q?u?em vai|substitu\w*|mud[ae]r?|coloc\w*|poe|bot[ae]r?|mand[ae]r?|no lugar|pass?[ae]r?|assum\w*|deix[ae]r?)\b/,
   preparar_visita: /\b(marc[ao]r?|marqu\w*|agend\w*|encaix\w*|(?:mais uma|outra|nova) vi[sz]ita)\b/,
   preparar_aviso_atraso: PEDE_AVISO_DE_ATRASO,
+  preparar_aceite_chamado: PEDE_ACEITE,
   preparar_cancelamento_visita: /\b(can[cs]el\w*|desmarc\w*|suspend\w*|tir[ae]r?)\b/,
   preparar_ajuste_os: /\b(poe|coloc\w*|bot[ae]r?|mud[ae]r?|alter[ae]r?|deix[ae]r?|pass?[ae]r?|sub[ei]r?|baix[ae]r?|tro[ckq]\w*|aument\w*|estend\w*|prorrog\w*|adi[ae]r?)\b.{0,60}\b(ur[gj]\w*|priori\w*|prazo\w*|critic\w*|emergenc\w*|alta|baixa|normal)\b|\bprioriz\w*|\be urgente\b/,
   // "fecha a OS da padaria", "conclui a 107", "terminei no Sabor da Terra, usei 2 m de tubo", "dá baixa na OS". "Já foi concluída?" não é pedido
   preparar_fechamento_os: /\b(fe[iy]?(ch|x)(a|ar|e|ei)|conclu(i|ir|a|e)|encerr?(a|ar|e|ei)|finali[sz](a|ar|e|ei)|termin(a|ar|e|ei)|acab(a|ar|e|ei))\b|\bd(a|ar|e)\b.{0,20}\b(bai?xa|por (concluid|encerrad|terminad|fechad)[ao])\b/,
+  preparar_separacao: PEDE_SEPARACAO,
   preparar_comentario: /\b(anot\w*|coment\w*|registr\w*|avis[ae]r?|escrev\w*|poe|coloc\w*|bot[ae]r?|deix[ae]r?|recado|observacao)\b/,
   preparar_os_pmoc: /\b([gj]er\w*|cri[ae]r?|abr[aei]\w*|fa[czs]\w*|lanc\w*|prepar\w*|solt\w*)\b.{0,60}\bpmo\w*/,
   // Orçamento, faturamento e cadastro (grupo 3): "orsamento", "jera", "fas"
@@ -149,6 +154,7 @@ const PEDIDO: Record<string, Pick<RegExp, "test">> = {
     // Só o serviço e o aparelho ou a quantidade, sem verbo: "instalação de 3 splits de 12 mil na clínica". Pergunta não vale
     String.raw`^(?!.*\?)(?:.{0,60}\b(?:quer|pediu|pede|preciso de|precisa de) (?:a |uma? )?)?(?:\d+ )?(?:(?:des|re)?instala[crs]\w*|higieniza[crs]\w*|limpe[zs]a\w*|limpar|manuten[cs]\w*|troca)\b.{0,40}?(?:\b\d+\b|\bsplits?\b|\bcassetes?\b|\bar[- ]condicionado|\baparelhos?\b)`,
   ].join("|")),
+  preparar_envio_orcamento: PEDE_ENVIO_DO_ORCAMENTO,
   preparar_aprovacao: /\b(aprov(a|ar|e|ou|o|aram|ado)|aceit(a|ar|e|ou|aram|o)|autoriz(ou|aram|ado)|fechou|topou)\b/,
   preparar_os_orcamento: /\b([gj]er[ae]\w*|abr[aei]\w*|cri[ae]r?|fa[czs]\w*|vir[ae]r?|transform\w*)\b.{0,50}\bor[cs]\w*ment\w*/,
   preparar_faturamento_os: /\bfatur(a|ar|e|em)\b|\bcobr(a|ar|e)\b/,

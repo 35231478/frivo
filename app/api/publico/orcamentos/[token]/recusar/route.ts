@@ -8,6 +8,7 @@ import { avisarResponsavel, registrarEvento } from "@/lib/orcamentos/ciclo-serve
 import { orcamentoVencidoNoLink, respostaLinkVencido, SELECT_VALIDADE_ORCAMENTO } from "@/lib/publico/validade-server";
 import { corpoJaRespondido, corpoVersaoNova, fraseDoOrcamentoRespondido, respondeVersaoAntiga } from "@/lib/publico/ja-respondido";
 import { ONDE_DESCONTO_LIVRE, travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
+import { rotaDoLink } from "@/lib/publico/limite-do-link-server";
 
 const recusaSchema = z.object({
   nome: z.string().trim().min(3, "Informe seu nome.").max(120),
@@ -26,7 +27,7 @@ function naoResponde(status: string) {
  * Recusa no link público: nome de quem recusa e o motivo, com data/hora e IP. Mesmas regras do
  * aceite (só ENVIADO e dentro da validade; troca atômica). Avisa o responsável (e-mail + sino).
  */
-export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+async function responder(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const corpo = await req.json().catch(() => null);
   const parsed = recusaSchema.safeParse(corpo);
@@ -44,11 +45,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
 
   const ip = ipDaRequisicao(req.headers);
   const r = await prisma.orcamento.updateMany({
-    where: { id: orcamento.id, status: "ENVIADO", ...ONDE_DESCONTO_LIVRE },
+    // A data do envio fecha a versão lida, como no aprovar: reaberto e enviado de novo entre a leitura e aqui, não recusa
+    where: { id: orcamento.id, status: "ENVIADO", enviadoEm: orcamento.enviadoEm, ...ONDE_DESCONTO_LIVRE },
     data: { status: "REPROVADO", recusadoEm: new Date(), recusadoPor: parsed.data.nome, recusaMotivo: parsed.data.motivo, recusadoIp: ip },
   });
   if (r.count !== 1) {
-    const agora = await prisma.orcamento.findUnique({ where: { id: orcamento.id }, select: { status: true } });
+    const agora = await prisma.orcamento.findUnique({ where: { id: orcamento.id }, select: { status: true, enviadoEm: true } });
+    // Foi enviado de novo neste meio-tempo: a pessoa confere a versão nova antes de responder
+    if (agora?.status === "ENVIADO" && agora.enviadoEm?.getTime() !== orcamento.enviadoEm?.getTime()) return NextResponse.json(corpoVersaoNova(), { status: 409 });
     return naoResponde(agora?.status ?? "");
   }
   await registrarEvento({ empresaId: orcamento.empresaId, orcamentoId: orcamento.id, tipo: "RECUSADO", detalhe: `${parsed.data.nome}: ${parsed.data.motivo}`, ip });
@@ -58,3 +62,5 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
 
   return NextResponse.json({ ok: true, status: "REPROVADO" });
 }
+
+export const POST = rotaDoLink(responder);

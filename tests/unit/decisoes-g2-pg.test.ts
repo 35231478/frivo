@@ -153,6 +153,7 @@ describe.skipIf(!URL_PG)("N6: desfazer o cadastro em campo (PostgreSQL real)", (
     const eq = await prisma.equipamento.findUnique({ where: { id: editado } });
     // (o cadastro "foi" há 30 s: a edição de agora fica bem depois dele)
     await prisma.equipamento.update({ where: { id: editado }, data: { nome: "Split da recepção", criadoEm: new Date(eq.criadoEm.getTime() - 30_000) } });
+    await prisma.atividadeEquipamento.updateMany({ where: { equipamentoId: editado }, data: { criadoEm: new Date(eq.criadoEm.getTime() - 30_000) } });
     expect((await sync([desfazer("a1", editado)]))[0]).toMatchObject({ ok: false, status: 409, erro: MSG_DESFAZER_ESCRITORIO_MEXEU });
     expect(await prisma.equipamento.findUnique({ where: { id: editado } })).toBeTruthy();
 

@@ -335,6 +335,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Atendimento · Conversas | `components/atendimento/atendimento-tela.tsx` | sim: “Nenhuma conversa aberta.” | sim | sim | sim |
 | Atendimento · Modelos | `components/atendimento/enviar-modelo.tsx` | sim: “Nenhum modelo cadastrado.” | sem pesquisa | página | sim |
 | Atendimento · OS e OS orçamentos | `components/atendimento/painel-os.tsx` | sim: “Nada ligado a esta conversa.” | sem pesquisa | página | sim |
+| Atividades · remarcar e trocar técnico em lote | `components/atividades/lote-atividades.tsx` | não se aplica: a janela abre com as visitas marcadas | sem pesquisa | página | não se aplica: a falha do envio aparece na própria janela |
 | Atividades · Rotas | `components/atividades/otimizador-rotas.tsx` | sim: “Nenhuma visita por fazer neste dia.” | sem pesquisa | sim | sim |
 | Atividades | `components/atividades/atividades-lista-client.tsx` | sim: “Nenhuma atividade agendada.” | sim | página | página |
 | Atividades do dia · atividades do dia | `components/atividades/atividades-do-dia-client.tsx` | sim: “Nenhuma atividade neste dia.” | sim | página | página |

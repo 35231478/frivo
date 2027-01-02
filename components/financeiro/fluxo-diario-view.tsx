@@ -17,7 +17,7 @@ import { SeletorContas } from "@/components/financeiro/seletor-contas";
 import { GraficoFluxoDiario } from "@/components/financeiro/grafico-fluxo-diario";
 import { MenuNovoLancamento } from "@/components/financeiro/menu-novo-lancamento";
 import { TransferenciaGaveta, type ContaTransferencia } from "@/components/financeiro/transferencia-gaveta";
-import { AlternarVisaoFluxo } from "@/components/financeiro/alternar-visao-fluxo";
+import { AlternarVisaoFluxo, ROTULOS_DA_BARRA } from "@/components/financeiro/alternar-visao-fluxo";
 import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
 import { hrefAnalise } from "@/lib/financeiro/analise-categorias";
 import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
@@ -90,7 +90,7 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
 
   return (
     <div className="space-y-3">
-      <CabecalhoRelatorio id="fluxo-diario" cartaoUnico={false} titulo="Fluxo de caixa diário"
+      <CabecalhoRelatorio id="fluxo-diario" compacto cartaoUnico={false} titulo="Fluxo de caixa diário"
         acoes={(
           <>
         <MenuAcoes rotulo="Acessar relatório avançado" semIcones largura="min-w-56" dadosGatilho={{ "data-relatorio-avancado": "menu" }} classeGatilho={botao}
@@ -103,7 +103,7 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
 
       {/* Filtros, gráfico e tabela num painel só, como no Conta Azul */}
       <PainelDaLista>
-      <div className="p-3 flex flex-wrap items-end gap-3" data-barra-fluxo>
+      <div className={cn("p-3 flex flex-wrap items-end gap-3 max-md:gap-y-2", ROTULOS_DA_BARRA)} data-barra-fluxo>
         {/* A ordem do Conta Azul: o mês, Diário|Mensal e a conta (docs/financeiro/auditoria-padrao-ca.md) */}
         <BarraPeriodo atualizar rotulo="Mês" periodo={p.periodo} navegar={navegar} somenteMes />
         <AlternarVisaoFluxo visao="diario" hrefDiario={hrefFluxoDiario(p.mes, p.contasParam || null)} hrefMensal={hrefFluxoMensal(Number(p.mes.slice(0, 4)), p.contasParam || null)} />
@@ -118,7 +118,7 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
         </div>
       )}
 
-      <div className="p-3 !border-t-0">
+      <div className="px-3 pb-2 !border-t-0">
         <GraficoFluxoDiario dias={p.dias} contasParam={p.contasParam} />
         {!!p.comprasPrevistas && (
           <p className="mt-2 text-xs text-ink-muted" data-compras-previstas>
@@ -157,7 +157,7 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
                 </li>
               ) : (
                 <li key={b.d.dia} data-cartao-dia={b.d.dia}>
-                  <Link prefetch={false} href={hrefDiaNoExtrato(b.d.dia, p.contasParam)} className="block px-4 py-3 space-y-1.5">
+                  <Link prefetch={false} href={hrefDiaNoExtrato(b.d.dia, p.contasParam)} className="block px-4 py-2.5 space-y-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className={cn("text-sm tabular-nums", corDia(b.d))}>{formatarData(b.d.dia)}{b.d.ehHoje && " · hoje"}</span>
                       <span className={cn("text-base font-bold tabular-nums", corSaldo(b.d))}>{formatarMoeda(b.d.saldoFinal)}</span>

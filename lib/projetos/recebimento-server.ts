@@ -19,6 +19,8 @@ import { cancelarConta, motivoContaTravada, SELECT_CONTA, viva } from "@/lib/pro
 import { atualizarRascunhos, travar } from "@/lib/projetos/medicao-server";
 import { recusaPlanoJaFaturado } from "@/lib/projetos/obra-que-cobra-server";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
+import { lerPlano } from "@/lib/orcamentos/venda";
+import { entradaDoPlano } from "@/lib/orcamentos/entrada";
 import { comMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
@@ -32,7 +34,7 @@ export async function carregarPlano(empresaId: string, projetoId: string) {
   const p = await prisma.projeto.findFirst({
     where: { id: projetoId, empresaId },
     select: {
-      planoRecebimento: true, faturamento: true, divisaoTipo: true, divisaoMateriais: true, valorFechado: true, recebimentoObs: true, formaRecebimento: true,
+      planoRecebimento: true, faturamento: true, divisaoTipo: true, divisaoMateriais: true, valorFechado: true, recebimentoObs: true, formaRecebimento: true, orcamento: { select: { parcelasPlano: true } },
       aditivos: { where: { situacao: "APROVADO" }, select: { valor: true } },
       parcelas: { orderBy: [{ ordem: "asc" }, { vencimento: "asc" }], select: { id: true, tipo: true, vencimento: true, valor: true, contas: { where: { empresaId }, select: SELECT_CONTA, orderBy: { projetoDocumento: "asc" } } } },
     },
@@ -52,7 +54,10 @@ export async function carregarPlano(empresaId: string, projetoId: string) {
   const aditivos = Math.round(p.aditivos.reduce((s, a) => s + Number(a.valor), 0) * 100) / 100;
   const vigente = valorFechado === null ? null : Math.round((valorFechado + aditivos) * 100) / 100;
   const rotulo = p.aditivos.length ? "valor vigente (contrato + aditivos)" : "valor fechado";
+  // A entrada e o saldo combinados no orçamento aprovado: a tela já os traz ao escolher o plano, sem digitar de novo
+  const combinado = lerPlano(p.orcamento?.parcelasPlano);
   return {
+    doOrcamento: entradaDoPlano(combinado) ? combinado!.map((l) => ({ vencimento: l.vencimento, valor: l.valor })) : [],
     plano, faturamento: p.faturamento as Faturamento, divisaoTipo: (p.divisaoTipo as Divisao | null) ?? null, divisaoMateriais: num(p.divisaoMateriais),
     recebimentoObs: p.recebimentoObs, formaRecebimentoAntiga: p.formaRecebimento, valorFechado, linhas, total,
     /** O-6: os aditivos aprovados e o valor vigente (null = sem aditivo aprovado) */

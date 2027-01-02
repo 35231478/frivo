@@ -4,6 +4,7 @@ import { getPortalSession } from "@/lib/auth-portal";
 import { aceitePublicoSchema } from "@/lib/os/aceite";
 import { ErroAceite, confirmarAceitePublico } from "@/lib/os/aceite-server";
 import { aceiteVencidoNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
+import { rotaDoLink } from "@/lib/publico/limite-do-link-server";
 
 /**
  * Aceite pelo link público: quem tem o token confirma, sem login. Grava o nome de quem confirmou, a
@@ -11,7 +12,7 @@ import { aceiteVencidoNoLink, respostaLinkVencido } from "@/lib/publico/validade
  * (dois cliques não confirmam duas vezes). Se quem confirma está logado no portal do mesmo cliente,
  * o contato fica registrado junto.
  */
-export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+async function responder(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const parsed = aceitePublicoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos. Confira os campos e tente de novo." }, { status: 400 });
@@ -26,3 +27,5 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     throw e;
   }
 }
+
+export const POST = rotaDoLink(responder);

@@ -209,11 +209,11 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
   // A compra direta para a OS que não passou pelo estoque; a obra que já conta por outro caminho não conta de novo
   for (const c of compras) {
     const k = daOs(c.osId);
-    if (k) empurrar({ tipo: "material", valor: c.valor, dia: c.dia, ...k, ...(c.naObra && { obra: null }) });
+    if (k) empurrar({ tipo: c.servico ? "terceiros" : "material", valor: c.valor, dia: c.dia, ...k, ...(c.naObra && { obra: null }) });
   }
   const custoDosItens = await custosNaObra(empresaId, notas.map((n) => ({ notaId: n.nota_id, numeroItem: n.numero_item, valor: n.valor })), db);
   for (const [k, n] of notas.entries()) empurrar({ tipo: "material", valor: custoDosItens[k], dia: chaveDiaCivil(n.data), obra: n.projeto_id });
-  for (const c of await comprasSemNotaNaObra(db, empresaId, { faixa: larga })) empurrar({ tipo: "material", valor: c.valor, dia: c.dia, obra: c.projetoId });
+  for (const c of await comprasSemNotaNaObra(db, empresaId, { faixa: larga })) empurrar({ tipo: c.servico ? "terceiros" : "material", valor: c.valor, dia: c.dia, obra: c.projetoId });
   // A conta que já conta por outra fonte (nota, compra sem nota da obra, reembolso, colaborador) não entra de novo
   for (const c of pagar) {
     if (!contaAceitaObra(c)) continue;

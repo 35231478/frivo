@@ -8,9 +8,11 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
 import { servicoDaOs } from "@/lib/os/aceite";
 import { formatarData } from "@/lib/utils";
 import { tituloArquivoOrcamento } from "@/lib/orcamentos/proposta";
-import { orcamentoCancelado, TITULO_CANCELADO } from "@/lib/publico/cancelado";
-import { textoEmRevisao } from "@/lib/publico/textos-do-link";
+import { orcamentoCancelado, osCancelada, TITULO_CANCELADO } from "@/lib/publico/cancelado";
+import { textoEmRevisao, textoLinkVencido } from "@/lib/publico/textos-do-link";
+import { orcamentoVencidoNoLink, relatorioVencidoNoLink, SELECT_VALIDADE_ORCAMENTO } from "@/lib/publico/validade-server";
 import { travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
+import { tituloDoLimite } from "@/lib/publico/limite-do-link-server";
 import { contaDoToken, conferirTokenDoBoleto } from "@/lib/financeiro/boleto-link";
 
 /**
@@ -55,6 +57,8 @@ export const nomeDaEmpresa = (e: { nome: string; nomeFantasia: string | null }) 
  * `caminho`: o endereço da página, para o og:url.
  */
 export async function metadataDaEmpresa(empresaId: string | null | undefined, p: { titulo: string; detalhe?: string | null; caminho?: string | null }): Promise<Metadata> {
+  const limite = await tituloDoLimite();
+  if (limite) return limite;
   const e = empresaId
     ? await prisma.empresa.findUnique({ where: { id: empresaId }, select: { id: true, nome: true, nomeFantasia: true, logo: true } })
     : null;
@@ -70,11 +74,17 @@ export async function metadataDaEmpresa(empresaId: string | null | undefined, p:
 
 export { METADATA_NEUTRA };
 
+/** O link que não abre mais: o título da aba e a prévia dizem o mesmo que a página, com a empresa e nada do documento */
+export const metadataLinkVencido = (empresaId: string | null | undefined, caminho?: string | null) => metadataDaEmpresa(empresaId, { titulo: textoLinkVencido().titulo, caminho });
+export const metadataCancelado = (empresaId: string | null | undefined, caminho?: string | null) => metadataDaEmpresa(empresaId, { titulo: TITULO_CANCELADO, caminho });
+
 /**
  * A prévia de um documento da OS (o aceite, o relatório): "Relatório de serviço - OS-4479", e na descrição a empresa,
  * o serviço, o local e a data da conclusão. `osId` null = documento não achado.
  */
 export async function metadataDaOs(osId: string | null | undefined, p: { titulo?: (numero: string) => string; caminho?: string | null } = {}): Promise<Metadata> {
+  const limite = await tituloDoLimite();
+  if (limite) return limite;
   const os = osId
     ? await prisma.ordemServico.findUnique({
       where: { id: osId },
@@ -97,20 +107,23 @@ export const tituloRelatorioDeServico = (os: string) => `Relatório de serviço 
 /** A prévia do link do relatório da OS pelo token público (/relatorio/<token>, /relatorio/os/<token>) */
 export async function metadataDoRelatorioPorToken(token: string, caminho: string): Promise<Metadata> {
   const rel = token && token.length <= 200
-    ? await prisma.relatorioOs.findUnique({ where: { tokenPublico: token }, select: { ordemServicoId: true } })
+    ? await prisma.relatorioOs.findUnique({ where: { tokenPublico: token }, select: { ordemServicoId: true, empresaId: true, ordemServico: { select: { status: true } } } })
     : null;
+  if (rel && osCancelada(rel.ordemServico.status)) return metadataCancelado(rel.empresaId, caminho);
+  if (rel && await relatorioVencidoNoLink(token)) return metadataLinkVencido(rel.empresaId, caminho);
   return metadataDaOs(rel?.ordemServicoId, { caminho });
 }
 
 /** A prévia do link do orçamento: "Orçamento 2026-0042" com a empresa (sem o cliente); cancelado, só "Documento cancelado" */
 export async function metadataDoOrcamento(token: string): Promise<Metadata> {
   const o = token && token.length <= 200
-    ? await prisma.orcamento.findUnique({ where: { tokenPublico: token }, select: { codigo: true, status: true, empresaId: true, nome: true, descontoAprovacao: true } })
+    ? await prisma.orcamento.findUnique({ where: { tokenPublico: token }, select: { ...SELECT_VALIDADE_ORCAMENTO, codigo: true, status: true, nome: true, descontoAprovacao: true } })
     : null;
   const caminho = `/orcamento/${encodeURIComponent(token)}`;
   if (!o) return metadataPublica({ titulo: "Orçamento", empresa: null });
-  if (orcamentoCancelado(o.status)) return metadataDaEmpresa(o.empresaId, { titulo: TITULO_CANCELADO, caminho });
+  if (orcamentoCancelado(o.status)) return metadataCancelado(o.empresaId, caminho);
   if (travaDoDesconto(o)) return metadataDaEmpresa(o.empresaId, { titulo: textoEmRevisao().titulo, caminho });
+  if (await orcamentoVencidoNoLink(o)) return metadataLinkVencido(o.empresaId, caminho);
   return metadataDaEmpresa(o.empresaId, { titulo: tituloArquivoOrcamento(o.codigo), detalhe: o.nome, caminho });
 }
 

@@ -5,7 +5,7 @@
  * condição (à vista ou em parcelas), o 1º vencimento, o intervalo e Editar parcelas, com o vencimento e o valor de cada uma.
  * As parcelas acompanham o total enquanto ninguém mexe nelas; depois de mexidas, o ajuste é proporcional.
  */
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { Select } from "@/components/ui/select";
 import { FormField } from "@/components/ui/form-field";
@@ -68,15 +68,22 @@ export type PagamentoCompra = ReturnType<typeof usePagamentoCompra>;
 
 export const DICA_GERAR_FINANCEIRO = "Ligado, a compra gera as contas a pagar, e o pedido entra como previsão no fluxo de caixa. Desligado, só o estoque muda.";
 
-export function BlocoPagamento({ p, obrigatorio = true, compacto }: { p: PagamentoCompra; obrigatorio?: boolean; compacto?: boolean }) {
+export function BlocoPagamento({ p, obrigatorio = true, compacto, titulo }: {
+  p: PagamentoCompra; obrigatorio?: boolean; compacto?: boolean;
+  /** O título do bloco, com o Gerar financeiro na mesma linha */
+  titulo?: ReactNode;
+}) {
   const parcelado = p.condicao !== "AVISTA" && p.condicao > 1;
   // Quem compra sem acesso às contas financeiras (o Almoxarife) não escolhe a conta: fica a do pedido ou a padrão
   const { pode } = usePermissoes();
   const veContas = CADASTROS["contas-bancarias"].permissoes.listar!.some(([m, a]) => pode(m, a));
   return (
     <div className="space-y-4" data-pagamento-compra>
-      <div className="w-fit" data-gerar-financeiro={p.gerar ? "sim" : "nao"}>
-        <ToggleSwitch checked={p.gerar} onChange={p.setGerar} label="Gerar financeiro" dica={DICA_GERAR_FINANCEIRO} />
+      <div className={cn(titulo && "flex flex-wrap items-center gap-x-8")}>
+        {titulo}
+        <div className={cn("w-fit", titulo && "sm:[&>label]:py-0")} data-gerar-financeiro={p.gerar ? "sim" : "nao"}>
+          <ToggleSwitch checked={p.gerar} onChange={p.setGerar} label="Gerar financeiro" dica={DICA_GERAR_FINANCEIRO} />
+        </div>
       </div>
       {p.gerar && (
         <>

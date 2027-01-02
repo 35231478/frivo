@@ -37,6 +37,7 @@ export function CustoRealCartao({ custo, className, projetoId, podeRecalcular = 
     ["compras-campo", "Compras em campo", m.despesas],
     ["mao-de-obra", `Mão de obra · ${horasTexto(mo.horas)}`, mo.valor],
     ["despesas", "Despesas de campo", custo.despesas],
+    ["servicos", "Serviços comprados", custo.servicos],
     ["contas", "Contas a pagar da obra", custo.contas.total],
   ] as const;
   return (

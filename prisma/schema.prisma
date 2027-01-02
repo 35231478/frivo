@@ -911,6 +911,9 @@ model Configuracao {
   /// Orçamentos 18d: o orçamento aprovado gera sozinho a cobrança (fatura avulsa + conta a receber, 100%).
   /// Desligado: fatura pela OS ou em partes pelo Faturar, como antes
   aprovacaoGeraCobranca     Boolean @default(true) @map("aprovacao_gera_cobranca")
+  /// O quadro Pagamento na página do orçamento aprovado (lib/orcamentos/pagamento-publico-server): a primeira cobrança em
+  /// aberto, com o boleto emitido ou o Pix da empresa. Desligado: o cliente paga pelo que a empresa enviar, como antes
+  orcamentoPagamentoNoLink  Boolean @default(true) @map("orcamento_pagamento_no_link")
 
   // ─────────────────────────────────────────────
   // App do colaborador (modo técnico) — o que o colaborador VÊ e PODE FAZER no app.
@@ -6301,6 +6304,9 @@ model Medicao {
   assinadoPor   String? @map("assinado_por")
   assinadoCpf   String? @map("assinado_cpf")
   assinaturaUrl String? @map("assinatura_url") @db.Text
+  /// De onde o cliente aprovou pelo link: endereço de rede e navegador, como no orçamento
+  aprovadoIp        String? @map("aprovado_ip")
+  aprovadoUserAgent String? @map("aprovado_user_agent")
 
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
@@ -8575,6 +8581,9 @@ model RelatorioOs {
   assinadoPor   String?   @map("assinado_por")
   assinadoCpf   String?   @map("assinado_cpf")
   assinaturaUrl String?   @map("assinatura_url") @db.Text
+  /// De onde o cliente aprovou pelo link: endereço de rede e navegador, como no orçamento
+  aprovadoIp        String? @map("aprovado_ip")
+  aprovadoUserAgent String? @map("aprovado_user_agent")
 
   medicaoId String? @map("medicao_id")
 

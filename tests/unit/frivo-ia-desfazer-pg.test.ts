@@ -75,6 +75,8 @@ const OPERACAO: Caso[] = [
   { tipo: "pedir_compra", ferramenta: "preparar_compra", entrada: { os: "OS-106", itens: [{ peca: "abraçadeira de 200 mm", quantidade: 10 }] }, volta: /^O pedido de compra fica cancelado\.$/, feito: /^Pedido de compra cancelado\.$/ },
   { tipo: "nova_visita", ferramenta: "preparar_visita", entrada: { os: "OS-106", tecnico: "Bruno", data: "2026-12-18", hora: "10:00" }, volta: /^A visita de 18\/12 às 10:00 fica cancelada\.$/, feito: /cancelada\.$/ },
   { tipo: "cancelar_visita", ferramenta: "preparar_cancelamento_visita", entrada: { os: "OS-105", motivo: "A escola fecha" }, volta: /^A visita volta para a agenda, 16\/12 às 08:00\.$/, feito: /de volta na agenda, 16\/12 às 08:00\.$/, muda: [["Situação", "Agendada", "Cancelada"]] },
+  { tipo: "aceitar_chamado", ferramenta: "preparar_aceite_chamado", entrada: { chamado: "OS-113", data: "2026-12-18", hora: "15:00", tecnicos: ["Bruno"] }, volta: /^A solicitação OS-113 volta para pendente e a visita de 18\/12 às 15:00 fica cancelada\./, feito: /^Solicitação OS-113 de volta para pendente\./ },
+  { tipo: "separar_material", ferramenta: "preparar_separacao", entrada: { os: "OS-106", itens: [{ peca: "rolamento" }] }, volta: /^Volta ao estoque, da OS-106: 1.un de Rolamento 6205\.$/, feito: /^Separação desfeita na OS-106/ },
   { tipo: "ajustar_os", ferramenta: "preparar_ajuste_os", entrada: { os: "OS-112", prioridade: "URGENTE", prazo: "2026-12-20" }, volta: /^A OS-112 volta para prioridade Normal e prazo /, feito: /^A OS-112 voltou para prioridade Normal/, muda: [["Prioridade", "Normal", "Urgente"]] },
   { tipo: "despesa_os", ferramenta: "preparar_despesa_os", entrada: { os: "OS-103", valor: 45, categoria: "ESTACIONAMENTO", quemPagou: "COLABORADOR" }, arquivo: PNG, volta: /^A despesa sai da OS\.$/, feito: /^Despesa excluída da OS\.$/ },
   { tipo: "novo_orcamento", ferramenta: "preparar_orcamento", entrada: { cliente: "Bom Preço", itens: [{ descricao: "Limpeza do self", valor: 1200 }] }, volta: /^O orçamento fica cancelado\.$/, feito: /^Orçamento cancelado\.$/ },
@@ -100,7 +102,15 @@ describe.skipIf(!URL_PG)("Frivo IA: a prévia do que muda e o Desfazer (PostgreS
       // A fatura já com a nota: é ela que deixa a conta em aberto como cobrança (sem a nota, a conta é previsão)
       await prisma.medicao.update({ where: { id: "med5" }, data: { status: "NF_EMITIDA", nfNumero: "88" } });
     }
-    else { await semearOperacao(prisma); await semearComercial(prisma); }
+    else {
+      await semearOperacao(prisma); await semearComercial(prisma);
+      // A OS-106 com uma peça prevista e em estoque: é o que a separação move
+      await (await import("@/lib/estoque/locais-server")).garantirLocalPrincipal("e1");
+      const peca = { ordemServicoId: "o106", produtoId: "pd-rol", descricao: "Rolamento 6205", quantidade: 1 };
+      await prisma.produto.create({ data: { id: "pd-rol", empresaId: "e1", codigo: 90, nome: peca.descricao, saldo: 8, unidade: "un" } });
+      await prisma.osItemOrcamento.create({ data: { id: "it-rol", ...peca, valorUnitario: 30, valorTotal: 30, ordem: 9 } });
+      await prisma.osMaterial.create({ data: { id: "om-rol", ...peca, osItemId: "it-rol", unidade: "un", comportamento: "VENDA_A_PARTE", valorVendaUnit: 30 } });
+    }
     entrar("dono");
   }
   /**
@@ -122,6 +132,7 @@ describe.skipIf(!URL_PG)("Frivo IA: a prévia do que muda e o Desfazer (PostgreS
       compras: await prisma.pedidoCompraInterno.findMany({ where: { status: { not: "CANCELADO" } }, orderBy: { id: "asc" }, select: { numero: true, status: true } }),
       despesas: await prisma.despesaCampo.findMany({ where: { status: { not: "EXCLUIDA" } }, orderBy: { id: "asc" }, select: { id: true, status: true, valor: true } }),
       transferencias: await prisma.transferenciaConta.findMany({ where: { excluidaEm: null }, orderBy: { id: "asc" }, select: { id: true, valor: true } }),
+      separado: (await prisma.osMaterial.findMany({ where: { quantidadeSeparada: { gt: 0 } }, orderBy: { id: "asc" }, select: { id: true, quantidadeSeparada: true } })),
       extrato: await prisma.extratoItem.findMany({ orderBy: { id: "asc" }, select: { id: true, situacao: true } }),
       cadastros: [await prisma.cliente.count({ where: { ativo: true } }), await prisma.unidade.count({ where: { ativo: true, cliente: { ativo: true } } }), await prisma.equipamento.count({ where: { ativo: true } })],
     }));

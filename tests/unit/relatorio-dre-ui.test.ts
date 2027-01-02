@@ -247,3 +247,14 @@ describe("DRE no celular", () => {
     expect(barra.className).not.toContain("[data-filtro-extra]");
   });
 });
+
+describe("02/01: o topo da DRE numa linha a menos", () => {
+  it("a volta e Acessar outro relatório dividem a linha com o texto da base; nada sai da tela", async () => {
+    await montar();
+    const linha = $("[data-legenda-dre]")!.closest("div")!;
+    expect(linha.className).toContain("md:flex");
+    expect(linha.querySelector("[data-voltar-relatorios]")).toBeTruthy();
+    expect(linha.querySelector("[data-acessar-outro]")).toBeTruthy();
+    expect(txt($("[data-barra-dre]"))).toContain("Filtrar período por");
+  });
+});

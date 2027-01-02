@@ -134,6 +134,15 @@ describe("Compras: a tabela", () => {
     expect(chamadas).toContainEqual({ url: "/api/pedidos-compra/c1/enviar", metodo: "POST" });
   });
 
+  it("sem filtro, nada fica embaixo da barra; no celular os seis quadros ficam à vista, três por linha", async () => {
+    await montar();
+    const barra = $("[data-barra-filtros]")!;
+    expect(barra.firstElementChild!.contains($("[data-limpar-filtros]"))).toBe(true);
+    expect(barra.children[1].classList.contains("hidden")).toBe(true);
+    expect($$("[data-faixa-quantidade] [data-card]").map((b) => b.dataset.card)).toEqual(["COTACAO", "RECORRENTE", "PEDIDO", "COMPRA", "CANCELADA", "TODOS"]);
+    expect($("[data-faixa-quantidade] [data-cards]")!.className).toContain("max-md:grid-cols-3");
+  });
+
   it("a barra da seleção está sempre à vista; Excluir liga com algo marcado", async () => {
     await montar();
     expect(document.body.textContent).toContain("0 registros selecionados");

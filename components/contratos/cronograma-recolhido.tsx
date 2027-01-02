@@ -14,7 +14,7 @@ export function CronogramaDoPlano({ id, dataExpiracao }: { id: string; dataExpir
 }
 
 /** Rede de lojas (mais de 3 planos no contrato): uma linha por plano; o cronograma só é buscado quando a linha abre */
-export function CronogramaRecolhido({ id, nome, dataExpiracao, children }: { id: string; nome: string; dataExpiracao: string; /** O "Abrir o plano" */ children: ReactNode }) {
+export function CronogramaRecolhido({ id, nome, dataExpiracao, status, children }: { id: string; nome: string; dataExpiracao: string; status?: string; /** O "Abrir o plano" */ children: ReactNode }) {
   const [aberto, setAberto] = useState(false);
   return (
     <section className="rounded-card border border-surface-border bg-white" data-cronograma-plano={id} data-recolhido={!aberto || undefined}>
@@ -25,7 +25,7 @@ export function CronogramaRecolhido({ id, nome, dataExpiracao, children }: { id:
       {aberto && (
         <div className="px-4 pb-4 space-y-3">
           <div className="flex justify-end">{children}</div>
-          <CronogramaDoPlano id={id} dataExpiracao={dataExpiracao} />
+          <CronogramaDoPlano key={`${status}-${dataExpiracao}`} id={id} dataExpiracao={dataExpiracao} />
         </div>
       )}
     </section>

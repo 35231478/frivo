@@ -38,6 +38,12 @@ export interface DreViewProps {
   configurar?: boolean;
 }
 
+/** Os rótulos da barra: o período já se explica (fica só para o leitor de tela) e, no computador, os outros vão para o lado do campo */
+const ROTULOS_DA_BARRA = cn(
+  "[&_[data-rotulo-ano]]:sr-only",
+  "xl:[&_label]:flex xl:[&_label]:items-center xl:[&_label]:gap-2 xl:[&_label]:space-y-0",
+);
+
 /** O que cada data mostra, numa linha */
 const SUB: Record<FiltroPeriodo, string> = {
   competencia: "O resultado pela data de competência, com o rateio das contas.",
@@ -98,19 +104,19 @@ export function DreView(p: DreViewProps) {
   };
   const celulas = (valores: ValoresDre, id: string, rotulo: string, destaque?: boolean) => colunas.map((c) => (
     <Fragment key={`${id}-${c.i}`}>
-      <td className={cn("px-3 py-1.5 text-right tabular-nums whitespace-nowrap border-l border-surface-border", destaque && valores[c.i] < 0 && "text-atrasado", c.i === n && "bg-surface-alt")} {...(c.i === n && TOTAL_PRESO)}
+      <td className={cn("px-3 max-sm:px-2 py-1.5 sm:py-1 text-right tabular-nums whitespace-nowrap border-l border-surface-border", destaque && valores[c.i] < 0 && "text-atrasado", c.i === n && "bg-surface-alt")} {...(c.i === n && TOTAL_PRESO)}
         data-periodo={c.periodo} data-valor-dre>
         <ValorClicavel valor={valores[c.i]} texto={valorSemMoeda(valores[c.i])} rotulo={`${rotulo}, ${c.rotulo}`} onAbrir={() => setCelula(hrefCelulaDre(p.base, p.params, id, c.periodo))} />
       </td>
-      {av && <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-xs text-ink-muted" data-av>{pct(analiseVertical(valores[c.i], p.receitaBruta[c.i]))}</td>}
+      {av && <td className="px-2 py-1.5 sm:py-1 text-right tabular-nums whitespace-nowrap text-xs text-ink-muted" data-av>{pct(analiseVertical(valores[c.i], p.receitaBruta[c.i]))}</td>}
       {ah && (
-        <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-xs text-ink-muted" data-ah>
+        <td className="px-2 py-1.5 sm:py-1 text-right tabular-nums whitespace-nowrap text-xs text-ink-muted" data-ah>
           {c.i < n ? variacao(valores, id, c.i) : sobreAnoAnterior(valores[n], id)}
         </td>
       )}
     </Fragment>
   ));
-  const nome = (fundo: string, recuo: string) => cn(PRIMEIRA_PRESA, fundo, recuo, "text-left pr-3 font-[inherit] max-sm:max-w-40 max-sm:text-xs sm:whitespace-nowrap");
+  const nome = (fundo: string, recuo: string) => cn(PRIMEIRA_PRESA, fundo, recuo, "text-left pr-3 max-sm:pr-2 font-[inherit] max-sm:max-w-40 max-sm:text-xs sm:whitespace-nowrap", mes && "max-sm:max-w-44");
   const abre = (id: string, rotulo: string, dado: Record<string, string>) => {
     const aberto = !fechados.has(id);
     return (
@@ -135,7 +141,7 @@ export function DreView(p: DreViewProps) {
 
   return (
     <div ref={tela} className="space-y-3" data-relatorio-dre={p.base}>
-      <div className={cn("flex flex-wrap items-end gap-3 max-md:gap-x-1.5 print:hidden", !maisFiltros && "max-md:[&_[data-filtro-extra]]:hidden")} data-barra-dre>
+      <div className={cn("flex flex-wrap items-end gap-3 max-md:gap-x-1.5 max-md:gap-y-2 print:hidden", ROTULOS_DA_BARRA, !maisFiltros && "max-md:[&_[data-filtro-extra]]:hidden")} data-barra-dre>
         <div className="contents" data-filtro-extra>
         <EscolhaRelatorio rotulo="Filtrar período por" dado="por" valor={p.params.por} travado={p.base === "caixa"} aoEscolher={(por) => ir({ por })}
           opcoes={POR.map((valor) => ({ valor, rotulo: ROTULO_FILTRO_PERIODO[valor] }))} />
@@ -162,7 +168,7 @@ export function DreView(p: DreViewProps) {
         </div>
       </div>
 
-      <MolduraRelatorio id={p.base === "competencia" ? "dre" : "visao-de-caixa"} titulo={TITULO_DRE[p.base]} grupo={p.base === "competencia" ? "DRE" : "Visão de caixa"} carregando={carregando}
+      <MolduraRelatorio id={p.base === "competencia" ? "dre" : "visao-de-caixa"} compacto titulo={TITULO_DRE[p.base]} grupo={p.base === "competencia" ? "DRE" : "Visão de caixa"} carregando={carregando}
         sub={<span className="inline-flex items-center gap-1.5" data-legenda-dre>{SUB[p.params.por]} <Dica rotulo="De onde vem cada seção" texto={AJUDA_SECOES} /></span>}
         exportar={(formato) => hrefExportarDre(p.base, p.params, formato)}
         niveis={{ tudoAberto, alternar: () => setFechados(tudoAberto ? new Set(queAbrem) : new Set()), vazio: !queAbrem.length }}
@@ -198,7 +204,7 @@ export function DreView(p: DreViewProps) {
               if (l.tipo === "resultado") {
                 return (
                   <tr key={l.id} className="bg-surface-alt font-semibold" data-resultado-dre={l.resultado}>
-                    <th scope="row" className={nome("bg-surface-alt text-ink", "pl-3 py-2")}>{l.rotulo}</th>
+                    <th scope="row" className={nome("bg-surface-alt text-ink", "pl-3 py-1.5 sm:py-1")}>{l.rotulo}</th>
                     {celulas(l.valores, l.id, l.rotulo, true)}
                   </tr>
                 );
@@ -207,7 +213,7 @@ export function DreView(p: DreViewProps) {
               return (
                 <Fragment key={s.id}>
                   <tr className={cn("font-semibold", s.secao === "FORA" && "text-ink-muted")} data-secao-dre={s.secao}>
-                    <th scope="row" className={nome("bg-white", "pl-3 py-2")}>
+                    <th scope="row" className={nome("bg-white", "pl-3 py-1.5 sm:py-1")}>
                       {s.grupos.length ? abre(s.id, s.rotulo, { "data-abrir-secao": s.secao }) : <span className="text-ink pl-[1.375rem] inline-block">{s.rotulo}</span>}
                     </th>
                     {celulas(s.valores, s.id, s.rotulo)}
@@ -215,12 +221,12 @@ export function DreView(p: DreViewProps) {
                   {!fechados.has(s.id) && s.grupos.map((g) => (
                     <Fragment key={g.id}>
                       <tr className="font-medium" data-grupo-dre={g.rotulo}>
-                        <th scope="row" className={nome("bg-white", "pl-4 sm:pl-8 py-1.5")}>{abre(g.id, g.rotulo, { "data-abrir-grupo-dre": g.rotulo })}</th>
+                        <th scope="row" className={nome("bg-white", "pl-4 sm:pl-8 py-1.5 sm:py-1")}>{abre(g.id, g.rotulo, { "data-abrir-grupo-dre": g.rotulo })}</th>
                         {celulas(g.valores, g.id, g.rotulo)}
                       </tr>
                       {!fechados.has(g.id) && g.categorias.map((c) => (
                         <tr key={c.id} {...(c.vazia ? { "data-sem-lancamentos-dre": "" } : { "data-categoria-dre": c.rotulo })}>
-                          <th scope="row" className={nome("bg-white font-normal text-ink-muted", "pl-8 sm:pl-[4.25rem] py-1.5")}>{c.rotulo}</th>
+                          <th scope="row" className={nome("bg-white font-normal text-ink-muted", "pl-8 sm:pl-[4.25rem] py-1.5 sm:py-1")}>{c.rotulo}</th>
                           {celulas(c.valores, c.id, c.rotulo)}
                         </tr>
                       ))}

@@ -1,3 +1,4 @@
+import { paginaDoLink } from "@/lib/publico/limite-do-link-server";
 import type { Metadata } from "next";
 import { formatarDocumento } from "@/lib/documento";
 import { notFound } from "next/navigation";
@@ -10,9 +11,11 @@ import { prisma } from "@/lib/prisma";
 import { formatarData } from "@/lib/utils";
 import { AprovacaoMedicaoObra } from "@/components/projetos/aprovacao-medicao-obra";
 import { empresaDoToken } from "@/lib/publico/empresa-do-link";
+import { metadataDoRascunho, rascunhoParaQuemAbre } from "@/lib/publico/rascunho-server";
+import { DocumentoEmRevisao } from "@/components/public/documento-cancelado";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { aditivoVencidoNoLink } from "@/lib/publico/validade-server";
-import { metadataDaEmpresa } from "@/lib/publico/previa-server";
+import { metadataDaEmpresa, metadataLinkVencido } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
 
@@ -20,20 +23,27 @@ const dataBR = (iso: string | null) => (iso ? iso.slice(0, 10).split("-").revers
 const sinal = (v: number) => `${v < 0 ? "−" : v > 0 ? "+" : ""}${reais(Math.abs(v))}`;
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const rascunho = await metadataDoRascunho("aditivo", (await params).token);
+  if (rascunho) return rascunho;
   const { token } = await params;
-  const a = tokenAditivoValido(token) ? await prisma.projetoAditivo.findUnique({ where: { tokenPublico: token }, select: { numero: true, projeto: { select: { numero: true, empresaId: true } } } }) : null;
+  const a = tokenAditivoValido(token) ? await prisma.projetoAditivo.findUnique({ where: { tokenPublico: token }, select: { numero: true, situacao: true, projeto: { select: { numero: true, empresaId: true, ativo: true } } } }) : null;
+  const caminho = `/obra/aditivo/${encodeURIComponent(token)}`;
+  // A página que não abre também não diz de qual obra é
+  if (!a?.projeto.ativo || a.situacao === "CANCELADO") return metadataDaEmpresa(null, { titulo: "Aditivo" });
+  if (await aditivoVencidoNoLink(token)) return metadataLinkVencido(a.projeto.empresaId, caminho);
   // G5: a prévia do link com a empresa da obra, nunca o Frivo
-  return metadataDaEmpresa(a?.projeto.empresaId, { titulo: a ? `Aditivo ${a.numero} da obra ${a.projeto.numero}` : "Aditivo", caminho: `/obra/aditivo/${encodeURIComponent(token)}` });
+  return metadataDaEmpresa(a.projeto.empresaId, { titulo: `Aditivo ${a.numero} da obra ${a.projeto.numero}`, caminho });
 }
 
 /**
  * O aditivo do contrato que o cliente abre pelo link (O-6): o motivo, os itens novos, os acréscimos e supressões, o valor
  * do contrato antes e depois e o prazo; aprova com nome e assinatura, ou recusa com o motivo. Nunca custos.
  */
-export default async function AditivoObraPublicoPage({ params }: { params: Promise<{ token: string }> }) {
+async function AditivoObraPublicoPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const a = await carregarDocumentoAditivo({ token });
   if (!a) notFound();
+  if (await rascunhoParaQuemAbre({ status: a.situacao, empresaId: a.empresaId })) return <DocumentoEmRevisao empresa={await empresaDoToken("aditivo", token)} tipo="aditivo" />;
   if (await aditivoVencidoNoLink(token)) return <LinkVencido empresa={await empresaDoToken("aditivo", token)} />;
   return (
     <div className="min-h-screen flex flex-col bg-surface-alt">
@@ -134,3 +144,5 @@ export default async function AditivoObraPublicoPage({ params }: { params: Promi
     </div>
   );
 }
+
+export default paginaDoLink(AditivoObraPublicoPage);

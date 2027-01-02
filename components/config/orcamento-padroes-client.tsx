@@ -46,11 +46,14 @@ export interface PadroesOrcamentoTela {
   issAliquota?: number;
   aprovacaoGeraOs?: boolean;
   aprovacaoGeraCobranca?: boolean;
+  /** O quadro Pagamento na página do orçamento aprovado (link e portal) */
+  orcamentoPagamentoNoLink?: boolean;
 }
 
 /* Orçamentos 18d (lib/orcamentos/aprovado-server): aprovado pelo escritório ou pelo cliente no link */
 const DICA_APROVACAO_OS = "Ligado: a OS é criada sem técnico e sem data, na fila Sem técnico. Desligado: use Gerar OS.";
 const DICA_APROVACAO_COBRANCA = "Ligado: a conta a receber é criada com o total. Desligado: fature pela OS ou em partes.";
+const DICA_PAGAMENTO_NO_LINK = "No link e no portal: o boleto já emitido ou, sem boleto, o Pix do cadastro da empresa. Nada é emitido.";
 const DICA_ISS = "Somada ao total dos serviços, após o desconto. No orçamento, aparece em linha própria; no documento do cliente, embutida nos preços. Use 0 para não aplicar.";
 const DICA_ISS_ALEM = " Na NFS-e e na retenção, entra quando o serviço e a cidade não têm alíquota própria.";
 
@@ -88,6 +91,7 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
   const [issTexto, setIssTexto] = useState(String(inicial.issAliquota ?? 0).replace(".", ","));
   const [geraOs, setGeraOs] = useState(inicial.aprovacaoGeraOs !== false);
   const [geraCobranca, setGeraCobranca] = useState(inicial.aprovacaoGeraCobranca !== false);
+  const [pagamentoNoLink, setPagamentoNoLink] = useState(inicial.orcamentoPagamentoNoLink !== false);
   const [salvando, setSalvando] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   // ERRO NO CAMPO: o ISS (formato e o recusado pelo servidor) é marcado no próprio campo
@@ -109,6 +113,7 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
     issAliquota: issTexto.trim() === "" ? 0 : issTexto,
     aprovacaoGeraOs: geraOs,
     aprovacaoGeraCobranca: geraCobranca,
+    orcamentoPagamentoNoLink: pagamentoNoLink,
   };
   const gravar = useGravarConfig("/api/configuracoes", corpo);
 
@@ -175,6 +180,9 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
           </div>
           <div data-cfg-aprovacao-gera-cobranca>
             <ToggleSwitch label="Gerar a cobrança sozinho" dica={DICA_APROVACAO_COBRANCA} checked={geraCobranca} disabled={!podeEditar} onChange={mudou(setGeraCobranca)} />
+          </div>
+          <div data-cfg-pagamento-no-link>
+            <ToggleSwitch label="Mostrar o pagamento ao cliente" dica={DICA_PAGAMENTO_NO_LINK} checked={pagamentoNoLink} disabled={!podeEditar} onChange={mudou(setPagamentoNoLink)} />
           </div>
         </ToggleGroup>
 
@@ -246,7 +254,7 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
             const d = PADRAO_ORCAMENTO;
             setValidade(String(d.orcamentoValidadeDias)); setGarantiaServico(d.orcamentoGarantiaServico); setGarantiaPecas(d.orcamentoGarantiaPecas);
             setMostrarMateriais(d.orcamentoMostrarMateriais); setCobranca(d.orcamentoCobrancaMateriais); setDiasPedido(String(d.pedidoClienteDiasAlerta)); setLembretes(d.pedidoLembretesAtivo);
-            setRegua(reguaEfetiva(null).join(", ")); setDiasAFazer(String(d.orcamentoPendenciaDias)); setGeraOs(d.aprovacaoGeraOs); setGeraCobranca(d.aprovacaoGeraCobranca); setMsg(null);
+            setRegua(reguaEfetiva(null).join(", ")); setDiasAFazer(String(d.orcamentoPendenciaDias)); setGeraOs(d.aprovacaoGeraOs); setGeraCobranca(d.aprovacaoGeraCobranca); setPagamentoNoLink(d.orcamentoPagamentoNoLink); setMsg(null);
           }} />
           <Button onClick={salvar} loading={salvando} data-salvar-padroes-orcamento>Salvar</Button>
         </div>

@@ -1,3 +1,4 @@
+import { paginaDoLink } from "@/lib/publico/limite-do-link-server";
 import type { Metadata } from "next";
 import { formatarDocumento } from "@/lib/documento";
 import { headers } from "next/headers";
@@ -13,12 +14,13 @@ import { AprovacaoMedicaoObra } from "@/components/projetos/aprovacao-medicao-ob
 import { DiarioCliente } from "@/components/projetos/diario-cliente";
 import { caminhoFotoClienteDiario } from "@/lib/projetos/diario";
 import { lerOpcoesDiario } from "@/lib/projetos/opcoes-link";
-import { DocumentoCancelado } from "@/components/public/documento-cancelado";
+import { DocumentoCancelado, DocumentoEmRevisao } from "@/components/public/documento-cancelado";
 import { empresaDoToken } from "@/lib/publico/empresa-do-link";
+import { metadataDoRascunho, rascunhoParaQuemAbre } from "@/lib/publico/rascunho-server";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { medicaoCancelada } from "@/lib/publico/cancelado";
 import { medicaoObraVencidaNoLink } from "@/lib/publico/validade-server";
-import { metadataDaEmpresa } from "@/lib/publico/previa-server";
+import { metadataCancelado, metadataDaEmpresa, metadataLinkVencido } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
 
@@ -26,10 +28,17 @@ const pct = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits:
 const dataBR = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const rascunho = await metadataDoRascunho("medicao", (await params).token);
+  if (rascunho) return rascunho;
   const { token } = await params;
-  const m = /^[A-Za-z0-9_-]{20,80}$/.test(token) ? await prisma.projetoMedicao.findUnique({ where: { tokenPublico: token }, select: { numero: true, projeto: { select: { numero: true, empresaId: true } } } }) : null;
+  const m = /^[A-Za-z0-9_-]{20,80}$/.test(token) ? await prisma.projetoMedicao.findUnique({ where: { tokenPublico: token }, select: { numero: true, situacao: true, projeto: { select: { numero: true, empresaId: true, ativo: true } } } }) : null;
+  const caminho = `/obra/medicao/${encodeURIComponent(token)}`;
+  // A página que não abre também não diz de qual obra é
+  if (!m?.projeto.ativo) return metadataDaEmpresa(null, { titulo: "Medição" });
+  if (medicaoCancelada(m.situacao)) return metadataCancelado(m.projeto.empresaId, caminho);
+  if (await medicaoObraVencidaNoLink(token)) return metadataLinkVencido(m.projeto.empresaId, caminho);
   // G5: a prévia do link com a empresa da obra, nunca o Frivo
-  return metadataDaEmpresa(m?.projeto.empresaId, { titulo: m ? `${tituloMedicao(m.numero)} da obra ${m.projeto.numero}` : "Medição", caminho: `/obra/medicao/${encodeURIComponent(token)}` });
+  return metadataDaEmpresa(m.projeto.empresaId, { titulo: `${tituloMedicao(m.numero)} da obra ${m.projeto.numero}`, caminho });
 }
 
 /** Uma célula de valor: no celular, o rótulo em cima e o valor inteiro numa linha; no computador, a coluna da tabela */
@@ -46,7 +55,7 @@ function Celula({ rotulo, valor, forte }: { rotulo: string; valor: number; forte
  * O boletim de medição da obra que o cliente abre pelo link: a medição, os valores, o relatório do período e a
  * aprovação. O diário de obra do período só entra com as opções assinadas do envio (`o`).
  */
-export default async function MedicaoObraPublicaPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+async function MedicaoObraPublicaPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { token } = await params;
   const q = await searchParams;
   const o = (Array.isArray(q.o) ? q.o[0] : q.o) ?? null;
@@ -58,6 +67,7 @@ export default async function MedicaoObraPublicaPage({ params, searchParams }: {
   const b = await carregarBoletim({ token }, origem, new Date(), { diario });
   if (!b) notFound();
   if (medicaoCancelada(b.situacao)) return <DocumentoCancelado empresa={await empresaDoToken("medicaoObra", token)} />;
+  if (await rascunhoParaQuemAbre({ status: b.situacao, empresaId: b.empresaId })) return <DocumentoEmRevisao empresa={await empresaDoToken("medicaoObra", token)} tipo="medicao" />;
   if (await medicaoObraVencidaNoLink(token)) return <LinkVencido empresa={await empresaDoToken("medicaoObra", token)} />;
   const v = b.valores;
   const responde = b.situacao === "ENVIADA" && b.ativo;
@@ -190,3 +200,5 @@ export default async function MedicaoObraPublicaPage({ params, searchParams }: {
     </div>
   );
 }
+
+export default paginaDoLink(MedicaoObraPublicaPage);

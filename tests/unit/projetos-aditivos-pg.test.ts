@@ -227,6 +227,36 @@ describe.skipIf(!URL_PG)("Projetos O-6 — os aditivos do contrato (PostgreSQL r
     expect((await planilha()).total).toBe(101758.24);
   });
 
+  it("a obra de um orçamento com entrada, com aditivo aprovado: a entrada combinada, o valor vigente e o custo do aditivo juntos", async () => {
+    // O orçamento de 100.000,00: entrada de 30.000,00 e saldo de 70.000,00. O aditivo soma 1.758,24 e custa 3.200,00
+    const orc = await prisma.orcamento.create({ data: {
+      empresaId: "e1", clienteId: "c1", criadoPorId: "uA", codigo: "ORC-BQ", tokenPublico: "tbq", nome: "Sede (fictícia)", status: "APROVADO", totalGeral: 100000,
+      parcelasPlano: [{ vencimento: "2027-01-05", valor: 30000, entrada: { tipo: "PERCENTUAL", valor: 30 } }, { vencimento: "2027-03-05", valor: 70000 }],
+    } });
+    await prisma.projeto.update({ where: { id: obra }, data: { orcamentoId: orc.id } });
+    const id = await criar(ADITIVO_1(-2));
+    expect((await chamar("aditivo", "GET", { id: obra, aditivoId: id })).json.linhas.map((l: any) => l.custoUnitario)).toEqual([800, null, null, null, null]);
+    await aprovarPeloLink(id);
+    const plano = (await chamar("recebimento", "GET", { id: obra })).json;
+    expect(plano.aditivos).toEqual({ valor: 1758.24, vigente: 101758.24 });
+    expect(plano.doOrcamento).toEqual([{ vencimento: "2027-01-05", valor: 30000 }, { vencimento: "2027-03-05", valor: 70000 }]);
+    const salvar = async (corpo: object) => {
+      const r = await chamar("recebimento", "PUT", { id: obra, corpo: { faturamento: "SERVICO", ...corpo } });
+      expect(r.status, JSON.stringify(r.json)).toBe(200);
+      return r.json;
+    };
+    // Entrada + parcelas como o orçamento combinou: o aviso diz o que o aditivo deixou por planejar
+    const [e, s] = plano.doOrcamento;
+    const r = await salvar({ plano: "ENTRADA_PARCELAS", linhas: [{ tipo: "ENTRADA", ...e }, { tipo: "PARCELA", ...s }] });
+    expect(r.aviso.replace(/\u00a0/g, " ")).toBe("O plano soma R$ 100.000,00: R$ 1.758,24 abaixo do valor vigente (contrato + aditivos).");
+    // No Misto, a entrada do orçamento e o resto do vigente pelas medições: 101.758,24 − 30.000,00
+    expect(await salvar({ plano: "MISTO", linhas: [{ tipo: "ENTRADA", ...e }] })).toMatchObject({ pelasMedicoes: 71758.24, total: 30000, aviso: null });
+    // O custo do aditivo entra no orçado da obra, sem mexer na receita
+    expect((await chamar("planilha", "GET", { id: obra, planilha: "custo" })).json.capitulos.map((c: any) => [c.nome, c.subtotal])).toEqual([["Aditivo 1", 3200]]);
+    const { resultadoDaObra } = await import("@/lib/projetos/custo-server");
+    expect((await resultadoDaObra("e1", obra)).receita).toBe(101758.24);
+  });
+
   it("a grade não muda a quantidade nem o preço do item definido pelo aditivo, e não o exclui", async () => {
     const id = await criar(ADITIVO_1(-2));
     expect((await chamar("aprovar", "POST", { id: obra, aditivoId: id, form: formAprovacao("Marta Lins (fictícia)") })).status).toBe(200);

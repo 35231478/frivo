@@ -23,7 +23,7 @@ export const PADRAO_PORTAL = { portalAceiteObrigatorio: false, preventivaToleran
 
 export const PADRAO_ORCAMENTO = {
   orcamentoValidadeDias: 10, orcamentoGarantiaServico: "90 dias", orcamentoGarantiaPecas: "Conforme garantia do fabricante", orcamentoMostrarMateriais: true, orcamentoCobrancaMateriais: "INCLUSO",
-  pedidoClienteDiasAlerta: 7, pedidoLembretesAtivo: true, orcamentoPendenciaDias: 2, aprovacaoGeraOs: true, aprovacaoGeraCobranca: true,
+  pedidoClienteDiasAlerta: 7, pedidoLembretesAtivo: true, orcamentoPendenciaDias: 2, aprovacaoGeraOs: true, aprovacaoGeraCobranca: true, orcamentoPagamentoNoLink: true,
 } as const;
 
 export const PADRAO_ENCARGOS = { boletoMultaPercentual: 2, boletoJurosMesPercentual: 1, pixMultaPercentual: 2, pixJurosMesPercentual: 1 } as const;

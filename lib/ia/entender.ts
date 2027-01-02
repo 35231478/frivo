@@ -137,6 +137,10 @@ function tempoDaFala(norm: string): "passou" | "vem" | null {
 
 /** "rua 15 de novembro", "avenida sete de setembro": nome de rua, e não período */
 const RUA_COM_DATA = new RegExp(`\\b(rua|r|avenida|av|praca|pc|travessa|alameda|largo) (?:\\d{1,2}|[a-z]+(?: e [a-z]+)?) de (?:${MESES.join("|")})\\b`, "g");
+/** "Tubo de cobre 1/4", "3/8 de polegada": a bitola do tubo não é o dia 1º de abril. "O tubo vence 1/4" continua data */
+const bitola = (norm: string, m: RegExpExecArray | RegExpMatchArray) => !m[3] && /^(?:1\/[24]|3\/[48]|[57]\/8)$/.test(m[0])
+  && (/\b(?:tu[bv]\w*|tb|tambem|cobre|cobe|cano|mangueira|registro|conexao|luva|curva|uniao|porca|flange)(?: (?:de|da|do|em|cobre|cobe|fino|grosso|flexivel|rigido|isolado))* $/.test(norm.slice(0, m.index)) || /^(?: de)? ?(?:pol\b|polegadas?\b|")/.test(norm.slice(m.index! + m[0].length)));
+
 /**
  * O período citado na fala (já normalizada), no fuso de Brasília. Semana = segunda a domingo, como a Agenda e a lista
  * de contas. Sem período na fala: null (vale o padrão de cada ferramenta).
@@ -171,7 +175,7 @@ function periodoBruto(norm: string, agora: Date): PeriodoFala | null {
 
   // datas explícitas: "de 01/12 a 10/12", "10/12/2026", "10/12"
   const dataRe = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/g;
-  const datas = [...norm.matchAll(dataRe)].map((m) => {
+  const datas = [...norm.matchAll(dataRe)].filter((m) => !bitola(norm, m)).map((m) => {
     const d = Number(m[1]), mes = Number(m[2]);
     if (m[3]) return { k: chave(m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]), mes, d), txt: m[0] };
     // sem o ano: o verbo decide ("vencimento 15/01" em dezembro é o janeiro que vem); sem verbo, a deste ano quando é a mais perto

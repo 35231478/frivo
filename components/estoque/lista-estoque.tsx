@@ -112,10 +112,13 @@ function Corpo(props: ListaEstoqueProps) {
     { id: "acoes", titulo: "Ações", fixa: true, largura: 104, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
   ];
   const contadores = <ContadoresEstoque negativo={alertas.negativo} semEstoque={alertas.semEstoque} abaixo={alertas.abaixo} />;
+  const temContador = alertas.negativo > 0 || alertas.semEstoque > 0 || alertas.abaixo > 0 || ["negativo", "zerado", "abaixo"].includes(sp.get("situacao") ?? "");
+  const semMarcas = !edicao.ativa && selecao.selecionados.size === 0;
+  const editarNaLista = <AcaoSelecao onClick={edicao.comecar} data-editar-na-lista="">Editar na lista</AcaoSelecao>;
   const avisoEdicao = !local && variosLocais ? `A diferença do disponível entra em ${localPadrao(locais)?.nome}.` : null;
   const barra = (celular = false) => edicao.ativa ? <BarraEdicao edicao={edicao} aviso={avisoEdicao} celular={celular} /> : (
     <BarraSelecao n={selecao.selecionados.size} onLimpar={selecao.limpar} celular={celular}>
-      {podeLancar && <AcaoSelecao onClick={edicao.comecar} data-editar-na-lista="">Editar na lista</AcaoSelecao>}
+      {podeLancar && editarNaLista}
       {podeComprar && (
         <AcaoSelecao onClick={() => router.push(hrefComprar([...selecao.selecionados]))} motivo={selecao.selecionados.size ? null : "Selecione os produtos."} data-comprar-selecionados="">Comprar</AcaoSelecao>
       )}
@@ -137,7 +140,9 @@ function Corpo(props: ListaEstoqueProps) {
       <div className="card overflow-hidden">
         <ConteudoUrl>
           {/* Os contadores (saldo negativo, sem estoque, abaixo do mínimo): no celular e na lista vazia numa faixa própria */}
-          <BarraDaLista esquerda={contadores} className={itens.length ? "md:hidden" : undefined} />
+          {/* No celular, sem nada marcado, a mesma faixa tem o Editar na lista; a contagem e o Comprar vêm com a marcação */}
+          <BarraDaLista esquerda={contadores} className={cn(itens.length > 0 && "md:hidden", !temContador && (!itens.length || !semMarcas || !podeLancar) && "hidden")}
+            direita={itens.length > 0 && semMarcas && podeLancar && comSelecao && <span className="text-sm">{editarNaLista}</span>} />
           {itens.length === 0 ? (
             semProduto ? (
               <PrimeiraVez
@@ -166,7 +171,7 @@ function Corpo(props: ListaEstoqueProps) {
             )
           ) : (
             <>
-              {comSelecao && <div className="md:hidden px-3 py-2 border-b border-surface-border">{barra(true)}</div>}
+              {comSelecao && !semMarcas && <div className="md:hidden px-3 py-2 border-b border-surface-border">{barra(true)}</div>}
               {/* Celular: um cartão por produto, com o que a tabela mostra por padrão */}
               <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
                 {itens.map((p) => {
@@ -178,7 +183,7 @@ function Corpo(props: ListaEstoqueProps) {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline gap-2 min-w-0">
                           {codigo != null && <span className={cn(PLANILHA.codigo, "shrink-0 text-ink-muted")} data-codigo-cartao>{codigo}</span>}
-                          <Link prefetch={false} href={`/estoque/${p.id}`} className="font-semibold text-ink hover:text-primary-600 min-w-0 break-words line-clamp-2" title={p.nome}>{p.nome}</Link>
+                          <Link prefetch={false} href={`/estoque/${p.id}`} className="text-sm font-semibold text-ink hover:text-primary-600 min-w-0 break-words line-clamp-2" title={p.nome}>{p.nome}</Link>
                           {!p.ativo && <Inativo />}
                         </div>
                         {saldo ? (
@@ -192,10 +197,17 @@ function Corpo(props: ListaEstoqueProps) {
                             {p.situacao !== "ok" && <SeloSituacao situacao={p.situacao} />}
                             {p.reservado > 0 && <span className="text-ink-muted tabular-nums" data-reservado-cartao>reservado {formatarQtd(p.reservado)}</span>}
                             {veCusto && p.custoMedio != null && <span className="text-ink-subtle tabular-nums" data-custo-medio-cartao>médio R$ {valorSemMoeda(p.custoMedio)}/{p.unidade}</span>}
-                            {p.preco != null && <span className="text-ink-subtle tabular-nums" data-preco-cartao>preço R$ {valorSemMoeda(p.preco)}</span>}
                           </div>
                         )}
-                        {(p.categoria || onde) && <p className="mt-0.5 text-xs text-ink-subtle truncate" data-categoria-local>{[p.categoria, onde?.texto].filter(Boolean).join(" · ")}</p>}
+                        {/* O preço na linha do local: junto do custo, ele descia sozinho para outra linha */}
+                        {(p.categoria || onde || p.preco != null) && !saldo && (
+                          <p className="mt-0.5 text-xs text-ink-subtle truncate">
+                            {p.preco != null && <span className="tabular-nums" data-preco-cartao>preço R$ {valorSemMoeda(p.preco)}</span>}
+                            {p.preco != null && (p.categoria || onde) && " · "}
+                            <span data-categoria-local>{[p.categoria, onde?.texto].filter(Boolean).join(" · ")}</span>
+                          </p>
+                        )}
+                        {saldo && (p.categoria || onde) && <p className="mt-0.5 text-xs text-ink-subtle truncate" data-categoria-local>{[p.categoria, onde?.texto].filter(Boolean).join(" · ")}</p>}
                       </div>
                       {!edicao.ativa && <AcoesProdutoEstoque id={p.id} nome={p.nome} podeLancar={podeLancar} veCusto={veCusto} podeComprar={podeComprar} />}
                     </li>

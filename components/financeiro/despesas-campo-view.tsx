@@ -230,11 +230,11 @@ export function DespesasCampoView({ podeDecidir, podeGerir = podeDecidir, verFin
 
       <PainelDaLista>
       {filtro === "EXCLUIDAS" ? (
-        <BarraFiltros compacto busca={null} navegar={navegarBarra} rapidos={[rapidoExcluidas]} />
+        <BarraFiltros compacto enxuta busca={null} navegar={navegarBarra} rapidos={[rapidoExcluidas]} />
       ) : (
-        <BarraFiltros compacto navegar={navegarBarra} filtros={filtrosMenu} paramBusca="os" rapidos={[rapidoExcluidas]}
+        <BarraFiltros compacto enxuta navegar={navegarBarra} filtros={filtrosMenu} paramBusca="os" rapidos={[rapidoExcluidas]}
           periodo={<BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos rotulo="Data da despesa" />}
-          busca={<FiltroTextoUrl param="os" navegar={navegar} placeholder="OS, colaborador ou descrição" rotulo="Pesquisar despesa" />} />
+          busca={<FiltroTextoUrl param="os" navegar={navegar} placeholder="Pesquisar" rotulo="Pesquisar OS, colaborador ou descrição no período selecionado" />} />
       )}
 
       {situacoes && (

@@ -154,7 +154,7 @@ export function AbasEstoque({ contagem, padrao }: { contagem: Record<AbaEstoque,
   const atual = ABAS_ESTOQUE.find((a) => a.id === pedida)?.id ?? padrao;
   return (
     <div data-abas-estoque>
-      <FaixaQuantidade rotuloAcessivel="Situação do estoque" ativa={atual} onEscolher={(aba) => navegar({ aba: aba === padrao ? null : aba })}
+      <FaixaQuantidade semRolar rotuloAcessivel="Situação do estoque" ativa={atual} onEscolher={(aba) => navegar({ aba: aba === padrao ? null : aba })}
         partes={ABAS_ESTOQUE.map((a) => ({ id: a.id, rotulo: a.label, cor: COR_ABA[a.id], q: contagem[a.id] }))} />
     </div>
   );

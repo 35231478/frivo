@@ -121,6 +121,18 @@ describe("cronograma no contrato", () => {
     await vi.waitFor(() => expect(d.querySelector("[data-cronograma]")).toBeTruthy());
     return d;
   };
+  it("o plano publicado nesta página: o cronograma é lido de novo, sem recarregar", async () => {
+    const d = await abrir(["visualizar", "editar"]);
+    const { PainelCronograma } = await import("@/components/contratos/acompanhamento-contrato");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const painel = (status: string) => createElement(PermissoesProvider, { role: "OPERADOR", permissoes: montarPermissoes({ pmoc: ["visualizar", "editar"] }), children: createElement(PainelCronograma, { planos: [{ ...PLANO, dataExpiracao: "2027-12-22", status }] }) });
+    await act(async () => { raiz!.render(painel("RASCUNHO")); });
+    await vi.waitFor(() => expect(d.querySelector("[data-cronograma]")).toBeTruthy());
+    const antes = vi.mocked(fetch).mock.calls.length;
+    await act(async () => { raiz!.render(painel("PUBLICADO")); });
+    await vi.waitFor(() => expect(d.querySelector("[data-cronograma]")).toBeTruthy());
+    expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(antes);
+  });
   it("quem edita PMOC cria item e reagenda ali mesmo; a lista das OS não se repete", async () => {
     const d = await abrir(["visualizar", "editar"]);
     expect(d.querySelector("[data-novo-item]")).toBeTruthy();

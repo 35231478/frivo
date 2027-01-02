@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { OrcamentoDocumento } from "@/components/orcamento/orcamento-documento";
 import { anexosDoDocumento, INCLUDE_DOCUMENTO_ORCAMENTO, metadataDocumentoOrcamento } from "@/lib/orcamentos/documento-server";
 import { metadataDoOrcamento } from "@/lib/publico/previa-server";
+import { comCpfMascarado } from "@/lib/publico/cpf-de-quem-assinou";
 import { PropostaDocumento } from "@/components/orcamento/proposta-documento";
 import { RespostaPublica } from "@/components/orcamento/resposta-publica";
 import { versaoDoOrcamento } from "@/lib/publico/ja-respondido";
@@ -21,13 +22,17 @@ import { getPortalBranding } from "@/lib/portal-server";
 import { getPortalSession } from "@/lib/auth-portal";
 import { abertaPeloPortal } from "@/lib/portal/paginas-publicas";
 import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
-import { DocumentoCancelado, OrcamentoEmRevisao } from "@/components/public/documento-cancelado";
+import { DocumentoCancelado, DocumentoEmRevisao, OrcamentoEmRevisao } from "@/components/public/documento-cancelado";
 import { orcamentoCancelado } from "@/lib/publico/cancelado";
+import { metadataDoRascunho, rascunhoParaQuemAbre } from "@/lib/publico/rascunho-server";
 import { travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
 import { ajusteEmAberto } from "@/lib/orcamentos/ajuste";
 import { enviosDoOrcamento, linkVencidoParaQuemAbre } from "@/lib/publico/validade-server";
 import { empresaDoLink } from "@/lib/publico/empresa-do-link";
+import { PagamentoOrcamento } from "@/components/orcamento/pagamento-orcamento";
+import { pagamentoParaQuemAbre } from "@/lib/orcamentos/pagamento-publico-server";
 import { LinkVencido } from "@/components/public/link-vencido";
+import { paginaDoLink, tituloDoLimite } from "@/lib/publico/limite-do-link-server";
 
 export const dynamic = "force-dynamic";
 
@@ -35,12 +40,16 @@ export const dynamic = "force-dynamic";
 /** G5: a prévia do link com a empresa do orçamento (nome e logo), nunca o Frivo */
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const { token } = await params;
+  const limite = await tituloDoLimite();
+  if (limite) return limite;
   const [documento, previa] = await Promise.all([metadataDocumentoOrcamento(token), metadataDoOrcamento(token)]);
+  const rascunho = await metadataDoRascunho("orcamento", token);
+  if (rascunho) return rascunho;
   // A aba segue com o nome do arquivo do PDF; a prévia do link, com a empresa e sem o nome do cliente
   return { ...previa, title: documento.title };
 }
 
-export default async function OrcamentoPublicoPage({
+async function OrcamentoPublicoPage({
   params,
   searchParams,
 }: {
@@ -61,6 +70,16 @@ export default async function OrcamentoPublicoPage({
   if (orcamentoCancelado(orcamento.status)) return <DocumentoCancelado empresa={await empresaDoLink(orcamento.empresaId)} />;
   // Desconto acima do limite sem aprovação: nem o link nem o PDF saem, para ninguém
   if (travaDoDesconto(orcamento)) return <OrcamentoEmRevisao empresa={await empresaDoLink(orcamento.empresaId)} />;
+  // O rascunho mostra só o aviso a quem não é da empresa: o do ajuste que o cliente pediu ou "em revisão"
+  const soAviso = await rascunhoParaQuemAbre(orcamento);
+  // PC2-13: o cliente pediu ajuste e o orçamento voltou para a revisão da empresa
+  const ajuste = orcamento.status === "RASCUNHO"
+    ? ajusteEmAberto(orcamento.status, await prisma.orcamentoEvento.findMany({
+        where: { orcamentoId: orcamento.id, empresaId: orcamento.empresaId },
+        orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: 20, select: { tipo: true, detalhe: true, criadoEm: true },
+      }))
+    : null;
+  if (soAviso && !ajuste) return <DocumentoEmRevisao empresa={await empresaDoLink(orcamento.empresaId)} tipo="orcamento" />;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
   if (await linkVencidoParaQuemAbre(orcamento, enviosDoOrcamento(orcamento))) return <LinkVencido empresa={await empresaDoLink(orcamento.empresaId)} />;
 
@@ -89,13 +108,6 @@ export default async function OrcamentoPublicoPage({
   // Quem está logado no portal DESTE cliente já vem com o nome e ganha o caminho de volta (como no aceite do serviço)
   const contato = (await getPortalSession().catch(() => null))?.user;
   const noPortal = !!contato && contato.clienteId === orcamento.clienteId && contato.empresaId === orcamento.empresaId;
-  // PC2-13: o cliente pediu ajuste e o orçamento voltou para a revisão da empresa
-  const ajuste = orcamento.status === "RASCUNHO"
-    ? ajusteEmAberto(orcamento.status, await prisma.orcamentoEvento.findMany({
-        where: { orcamentoId: orcamento.id, empresaId: orcamento.empresaId },
-        orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: 20, select: { tipo: true, detalhe: true, criadoEm: true },
-      }))
-    : null;
 
   return (
     <div className="min-h-screen flex flex-col print:block print:min-h-0">
@@ -104,13 +116,13 @@ export default async function OrcamentoPublicoPage({
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4">
           {/* O link vai para o cliente: o topo é o da empresa, nunca o do Frivo */}
           <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} />
-          <Link
+          {!soAviso && <Link
             href={`/orcamento/${token}/imprimir`}
             target="_blank"
             className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 max-md:min-h-[44px] rounded-lg transition-colors"
           >
             <Printer className="w-4 h-4" /> Imprimir / PDF
-          </Link>
+          </Link>}
         </div>
       </header>
 
@@ -143,6 +155,7 @@ export default async function OrcamentoPublicoPage({
               <p className="font-bold" data-aviso-aprovado>Orçamento aprovado.</p>
             </ResultadoDaResposta>
           )}
+          {aprovado && <PagamentoOrcamento pagamento={await pagamentoParaQuemAbre(orcamento, noPortal ? contato : null)} />}
 
           {recusado && (
             <ResultadoDaResposta className="bg-surface-alt border border-surface-border text-ink rounded-card px-5 py-4 flex items-center gap-3" data-aviso-recusado>
@@ -190,10 +203,10 @@ export default async function OrcamentoPublicoPage({
           )}
 
           {/* Documento */}
-          <div className="bg-white rounded-card shadow-card p-6 md:p-10 print:p-0 print:shadow-none" data-documento-orcamento>
+          {!soAviso && <div className="bg-white rounded-card shadow-card p-6 md:p-10 print:p-0 print:shadow-none" data-documento-orcamento>
             {proposta ? (
               <PropostaDocumento
-                orcamento={orcamento}
+                orcamento={comCpfMascarado(orcamento)}
                 empresa={orcamento.empresa}
                 cliente={orcamento.cliente}
                 responsavelTecnico={orcamento.responsavelTecnico}
@@ -201,13 +214,13 @@ export default async function OrcamentoPublicoPage({
               />
             ) : (
               <OrcamentoDocumento
-                orcamento={orcamento}
+                orcamento={comCpfMascarado(orcamento)}
                 empresa={orcamento.empresa}
                 cliente={orcamento.cliente}
                 anexos={anexosDoDocumento(orcamento.anexos, `/api/publico/orcamentos/${token}/anexos`)}
               />
             )}
-          </div>
+          </div>}
 
           {/* Aprovação */}
           {podeAprovar && <div id="responder" className="scroll-mt-4 print:hidden"><RespostaPublica token={token} versao={versaoDoOrcamento(orcamento)} nomeSugerido={noPortal ? contato.name : null} /></div>}
@@ -239,3 +252,5 @@ function StatusAviso({ tipo, titulo, mensagem }: { tipo: "erro" | "atencao"; tit
     </div>
   );
 }
+
+export default paginaDoLink(OrcamentoPublicoPage);

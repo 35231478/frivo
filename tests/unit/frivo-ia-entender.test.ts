@@ -87,6 +87,11 @@ describe("periodoDaFala: o período em datas, com a semana de segunda a domingo"
     expect(per("agenda de segunda")).toEqual(["2026-12-21", "2026-12-21", false]);
   });
 
+  it("a bitola do tubo não é data; o vencimento continua", () => {
+    for (const f of ["1 metro do tubo de 1/4 já resolve na padaria", "tubo de cobre 3/8 pra instalação", "quanto tem de tubo 1/2?", "conexão de 5/8", "1/4 de polegada"]) expect(periodoDaFala(normalizarFala(f), AGORA), f).toBeNull();
+    for (const f of ["a conta do tubo vence 1/4", "despesas de 1/4", "tubo de cobre comprado em 15/12"]) expect(periodoDaFala(normalizarFala(f), AGORA), f).not.toBeNull();
+  });
+
   it("sem período na fala, nada", () => {
     expect(per("quem ta me devendo?")).toBeNull();
   });

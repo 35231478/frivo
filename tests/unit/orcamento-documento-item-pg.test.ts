@@ -48,8 +48,8 @@ describe.skipIf(!URL_PG)("Documento do orçamento: título do PDF e item do cat�
       { id: "p2", empresaId: "e1", codigo: 2, nome: "Tubo — 1/4 pol" },
     ] });
     await prisma.orcamento.createMany({ data: [
-      { id: "o1", empresaId: "e1", codigo: "ORC-2026-0015", nome: "Manutenção", clienteId: "c1", criadoPorId: "u1", tokenPublico: "tok-1", totalServicos: 380, totalProdutos: 60, totalGeral: 440 },
-      { id: "o2", empresaId: "e1", codigo: "ORC-2026-0016", nome: "Outro", clienteId: "c2", criadoPorId: "u1", tokenPublico: "tok-2" },
+      { id: "o1", empresaId: "e1", codigo: "ORC-2026-0015", nome: "Manutenção", clienteId: "c1", criadoPorId: "u1", tokenPublico: "tok-1", status: "ENVIADO", totalServicos: 380, totalProdutos: 60, totalGeral: 440 },
+      { id: "o2", empresaId: "e1", codigo: "ORC-2026-0016", nome: "Outro", clienteId: "c2", criadoPorId: "u1", tokenPublico: "tok-2", status: "ENVIADO" },
     ] });
     await prisma.orcamentoServico.createMany({ data: [
       { orcamentoId: "o1", servicoId: "s1", descricao: "Limpeza de Filtro — Higienização completa", quantidade: 1, valorUnitario: 80, valorTotal: 80, observacao: "2º andar", ordem: 0 },

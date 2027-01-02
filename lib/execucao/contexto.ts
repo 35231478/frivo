@@ -14,6 +14,9 @@ import { MSG_FORA_DO_ESCOPO, escopoDaSessao, filtroEscopo, type EscopoTecnico } 
 import { ehDiaFuturo, msgDiaFuturo } from "@/lib/tecnico/aviso-cliente";
 import { STATUS_JA_CONCLUIDA, STATUS_TECNICO_TROCADO } from "@/lib/tecnico/offline/trava";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
+import { toqueSemSinal } from "@/lib/execucao/sem-sinal";
+import type { RelogioDaConclusao } from "@/lib/os/conclusao-atividade";
+import { formatarData, formatarInstante } from "@/lib/utils";
 
 export const MSG_BLOQUEADA = "Atividade concluída: reabra a atividade para alterar a execução.";
 export const MSG_CANCELADA = "Atividade cancelada: a execução não pode ser alterada. Atualize a tela.";
@@ -41,7 +44,12 @@ export interface ContextoExecucao {
   saiu?: boolean;
   /** N9: a atividade foi concluída enquanto quem grava estava sem sinal */
   atrasada?: boolean;
+  /** A hora do toque no aparelho (a fila pode chegar horas depois); ausente = gravado agora, no escritório */
+  momento?: Date;
 }
+
+/** A hora do que está sendo gravado: a do toque no aparelho ou, sem ela, agora */
+export const horaDaGravacao = (ctx: Pick<ContextoExecucao, "momento">): Date => ctx.momento ?? new Date();
 
 /** 23/12: por quantos dias a gravação guardada no celular do técnico trocado ainda entra */
 export const DIAS_DEPOIS_DA_TROCA = 3;
@@ -51,9 +59,10 @@ export const textoTecnicoTrocado = (oque: string) => `OS com outro técnico: ${o
 export const EM_GRAVACAO = { emGravacao: true };
 
 /**
- * 23/12: o técnico trocado já tinha gravado nesta atividade (o servidor só aceita de quem está nela: a gravação aceita é
- * a prova de que ela era dele)? Quem nunca esteve continua recusado, como sempre. A reserva da operação que está sendo
- * gravada agora não conta: ela existe antes de o servidor aceitar.
+ * 23/12: a atividade era do técnico trocado? A prova é uma gravação aceita (o servidor só aceita de quem está nela) ou a
+ * saída registrada pelo escritório (lib/execucao/saida-atividade), para quem ficou sem sinal o dia todo. Quem nunca
+ * esteve continua recusado, como sempre. A reserva da operação que está sendo gravada agora não conta: ela existe antes
+ * de o servidor aceitar.
  */
 const estavaNaAtividade = async (ator: Ator, atividadeId: string) => !!(await prisma.syncOperacao.findFirst({
   where: { empresaId: ator.empresaId, usuarioId: ator.usuarioId, atividadeId, resultado: { not: EM_GRAVACAO }, processadoEm: { gte: new Date(Date.now() - DIAS_DEPOIS_DA_TROCA * 86_400_000) } },
@@ -150,12 +159,27 @@ export async function carregarContexto(
  * N4 (decisão do Edione): no APP, a OS de dia futuro (o dia agendado, em Brasília, depois do dia do toque) não aceita
  * "Cheguei", "A caminho" nem o início da atividade — devolve o porquê (com a data). Só o canal "app" (a fila do
  * aparelho): o escritório (canal "escritorio") não passa por esta trava. Sem dia agendado: nada a travar.
+ * O toque dado sem sinal passa: o aparelho já conferiu o dia que conhecia, e a visita foi feita antes da remarcação.
  */
-export async function travaDiaFuturo(ctx: ContextoExecucao, quando: Date): Promise<string | null> {
-  if (ctx.canal !== "app") return null;
+export async function travaDiaFuturo(ctx: ContextoExecucao, quando: Date, relogio: RelogioDaConclusao = {}): Promise<string | null> {
+  if (ctx.canal !== "app" || toqueSemSinal(relogio)) return null;
   const a = await prisma.atividadeOs.findFirst({ where: { id: ctx.atividade.id, empresaId: ctx.empresaId }, select: { dataAgendada: true } });
   const dia = a?.dataAgendada ? chaveDiaBR(a.dataAgendada) : null;
   return dia && ehDiaFuturo(dia, quando) ? msgDiaFuturo(dia) : null;
+}
+
+/**
+ * A visita começou sem sinal num dia e, antes de subir, o escritório a remarcou para outro: o serviço entra, e o
+ * histórico da OS diz que a data nova já não precisa de ninguém. A data agendada fica como o escritório deixou.
+ */
+export async function registrarFeitaAntesDaRemarcacao(ctx: ContextoExecucao, inicio: Date) {
+  const a = await prisma.atividadeOs.findFirst({ where: { id: ctx.atividade.id, empresaId: ctx.empresaId }, select: { dataAgendada: true } });
+  const dia = a?.dataAgendada ? chaveDiaBR(a.dataAgendada) : null;
+  if (!dia || !ehDiaFuturo(dia, inicio)) return;
+  await prisma.osHistorico.create({ data: {
+    ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Visita iniciada antes da data remarcada",
+    detalhes: `"${ctx.atividade.titulo}": iniciada sem sinal em ${formatarData(inicio)} às ${horaBR(inicio)}. A data agendada é ${formatarInstante(a!.dataAgendada)}.`,
+  } });
 }
 
 /** Rotas REST da OS: guarda de permissão + contexto. */
@@ -166,23 +190,24 @@ export async function contextoExecucao(osId: string, atividadeId: string, equipa
 }
 
 /** Respondeu algo do equipamento: ele passa a contar como ATENDIDO nesta atividade. */
-export async function marcarAtendido(vinculo: { id: string; feito: boolean }) {
+export async function marcarAtendido(vinculo: { id: string; feito: boolean }, quando: Date = new Date()) {
   if (vinculo.feito) return;
-  await prisma.atividadeEquipamento.update({ where: { id: vinculo.id }, data: { feito: true, feitoEm: new Date() } });
+  await prisma.atividadeEquipamento.update({ where: { id: vinculo.id }, data: { feito: true, feitoEm: quando } });
   vinculo.feito = true;
 }
 
 /**
  * O item pode ser respondido para este equipamento? Sim se é um item ATIVO do checklist do tipo dele,
  * ou se já foi respondido antes (item que saiu do checklist continua editável onde já tem resposta).
+ * Pelo app, também o que saiu do checklist com a visita já no celular: o técnico sem sinal respondeu o que a tela mostrava.
  */
-export async function itemDoEquipamento(empresaId: string, atividadeId: string, equipamento: { id: string; tipoEquipamentoId: string | null }, itemId: string) {
+export async function itemDoEquipamento(empresaId: string, atividadeId: string, equipamento: { id: string; tipoEquipamentoId: string | null }, itemId: string, canal: ContextoExecucao["canal"] = "escritorio") {
   const item = await prisma.checklistTipoItem.findFirst({
     where: { id: itemId, empresaId },
     select: { id: true, texto: true, ativo: true, tipoEquipamentoId: true, tipoResposta: true, formatoResposta: true, unidade: true, grandeza: true, valorMin: true, valorMax: true },
   });
   if (!item) return null;
-  if (item.ativo && item.tipoEquipamentoId === equipamento.tipoEquipamentoId) return item;
+  if ((item.ativo || canal === "app") && item.tipoEquipamentoId === equipamento.tipoEquipamentoId) return item;
   const ja = await prisma.checklistResposta.findFirst({ where: { atividadeId, equipamentoId: equipamento.id, itemId }, select: { id: true } });
   return ja ? item : null;
 }
