@@ -25,7 +25,8 @@ import type { CustoReal } from "@/lib/projetos/custo-real";
 
 export interface CapituloCusto { id: string; codigo: string | null; nome: string; grupo: string | null; itens: readonly { produtoId: string | null; quantidade: number; valorUnitario: number; pessoas?: number | null }[] }
 /** O comprometido de um produto (pedidos abertos da obra) */
-export interface Comprometido { produtoId: string | null; valor: number }
+/** `servico`: o pedido aberto é de serviço (Terceiros) */
+export interface Comprometido { produtoId: string | null; valor: number; servico?: boolean }
 
 export type ChaveLinha = string; // id do capítulo, "nao-previsto" ou "fora:<GRUPO>"
 export interface LinhaOrcadoRealizado {
@@ -116,9 +117,9 @@ export function orcadoRealizado(
   porGrupo(real.material.despesas, "MATERIAL", "realizado");
   porGrupo(real.maoDeObra.valor, "MAO_DE_OBRA", "realizado");
   porGrupo(real.despesas, "INDIRETOS", "realizado");
-  porGrupo(real.contas.total, "TERCEIROS", "realizado");
+  porGrupo(r2(real.servicos + real.contas.total), "TERCEIROS", "realizado");
   // Comprometido (pedidos abertos)
-  for (const c of comprometido) porProduto(r2(c.valor), c.produtoId, "comprometido");
+  for (const c of comprometido) { if (c.servico) porGrupo(r2(c.valor), "TERCEIROS", "comprometido"); else porProduto(r2(c.valor), c.produtoId, "comprometido"); }
 
   const lista = [...linhas.values()];
   for (const l of lista) {

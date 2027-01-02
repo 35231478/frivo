@@ -94,7 +94,7 @@ describe("por técnico: a OS dividida pelas horas de quem trabalhou nela", () =>
   it("a visão por técnico só aparece para quem tem Custo de pessoal", () => {
     expect([visoesPermitidas(true), visoesPermitidas(false)]).toEqual([["os", "obra", "contrato", "cliente", "tecnico"], ["os", "obra", "contrato", "cliente"]]);
     expect(colunasMargem("cliente").map((c) => c.chave)).toContain("terceiros");
-    expect(colunasMargem("tecnico").map((c) => c.chave)).not.toContain("terceiros");
+    expect(colunasMargem("tecnico").map((c) => c.chave)).toContain("terceiros");
   });
 });
 
@@ -103,21 +103,21 @@ describe("Exportar (relatório em tabela)", () => {
   it("as linhas da visão com o total e o mês a mês; o custo com o sinal, como a DRE", () => {
     const t = tabelaMargem(m, { rotuloPeriodo: "01/01/2026 a 31/03/2026", arquivo: "x" });
     expect(t.filtros).toEqual(["Período: 01/01/2026 a 31/03/2026", "Visão: por OS", "OS: OS 0001 (Cliente Exemplo)", "Receita pela competência (com as retenções); custos pela data do consumo"]);
-    expect(t.secoes[0].colunas.map((c) => c.titulo)).toEqual(["OS", "Cliente", "Receita", "Material", "Mão de obra", "Despesa de campo", "Custo total", "Lucro bruto", "Margem"]);
-    expect(t.secoes[0].linhas[0].celulas).toEqual(["OS 0001", "Cliente Exemplo", 6000, -165, -160, -85.4, -410.4, 5589.6, 93.2]);
-    expect(t.secoes[0].linhas.at(-1)).toMatchObject({ estilo: "total", celulas: ["Total", "", 10000, -189, -460, -85.4, -734.4, 9265.6, 92.7] });
+    expect(t.secoes[0].colunas.map((c) => c.titulo)).toEqual(["OS", "Cliente", "Receita", "Material", "Mão de obra", "Despesa de campo", "Terceiros", "Custo total", "Lucro bruto", "Margem"]);
+    expect(t.secoes[0].linhas[0].celulas).toEqual(["OS 0001", "Cliente Exemplo", 6000, -165, -160, -85.4, 0, -410.4, 5589.6, 93.2]);
+    expect(t.secoes[0].linhas.at(-1)).toMatchObject({ estilo: "total", celulas: ["Total", "", 10000, -189, -460, -85.4, 0, -734.4, 9265.6, 92.7] });
     expect(t.secoes[1].titulo).toBe("Mês a mês: OS 0001");
     expect(t.secoes[1].linhas.map((l) => l.celulas[0])).toEqual(["jan/2026", "fev/2026", "mar/2026", "Total"]);
-    expect(t.secoes[1].linhas.at(-1)!.celulas).toEqual(["Total", 6000, -165, -160, -85.4, -410.4, 5589.6, 93.2]);
+    expect(t.secoes[1].linhas.at(-1)!.celulas).toEqual(["Total", 6000, -165, -160, -85.4, 0, -410.4, 5589.6, 93.2]);
     // Sem margem (sem receita): a célula vazia, "–" no PDF
     expect(t.secoes[0].linhas[2].celulas.at(-1)).toBeNull();
     expect(textoDaCelula(null, "percentual")).toBe("–");
-    expect(linhasDoCsv(t)[2]).toEqual(["OS 0001", "Cliente Exemplo", "6000,00", "-165,00", "-160,00", "-85,40", "-410,40", "5589,60", "93,2"]);
+    expect(linhasDoCsv(t)[2]).toEqual(["OS 0001", "Cliente Exemplo", "6000,00", "-165,00", "-160,00", "-85,40", "0,00", "-410,40", "5589,60", "93,2"]);
   });
 
-  it("Terceiros só na obra; o arquivo e o endereço levam a visão e o período", () => {
+  it("Terceiros em todas as visões (o serviço do parceiro é da OS); o arquivo e o endereço levam a visão e o período", () => {
     expect(colunasMargem("obra").map((c) => c.chave)).toContain("terceiros");
-    expect(colunasMargem("contrato").map((c) => c.chave)).not.toContain("terceiros");
+    expect(colunasMargem("contrato").map((c) => c.chave)).toContain("terceiros");
     expect(arquivoMargem("obra", { de: "2026-01-01", ate: "2026-12-31" }, null)).toBe("margem-por-obra-2026");
     expect(arquivoMargem("os", { de: "2026-03-01", ate: "2026-03-31" }, "2026-03")).toBe("margem-por-os-2026-03");
     expect(arquivoMargem("contrato", { de: "2026-01-01", ate: "2026-06-30" }, null)).toBe("margem-por-contrato-2026-01-01-a-2026-06-30");
@@ -153,7 +153,7 @@ describe("a tela", () => {
     await montar();
     expect($("[data-visao='os']")!.getAttribute("aria-pressed")).toBe("true");
     expect($$("[data-linha-margem]").map((r) => r.getAttribute("data-linha-margem"))).toEqual(["os1", "os2", "os3", "total"]);
-    expect($$("[data-linha-margem='os1'] [data-margem]").map(txt)).toEqual(["6.000,00", "-165,00", "-160,00", "-85,40", "-410,40", "5.589,60", "93,2%"]);
+    expect($$("[data-linha-margem='os1'] [data-margem]").map(txt)).toEqual(["6.000,00", "-165,00", "-160,00", "-85,40", "0,00", "-410,40", "5.589,60", "93,2%"]);
     expect(txt($("[data-linha-margem='os3'] [data-margem='margem']"))).toBe("—");
     expect($("[data-linha-margem='os3'] [data-margem='lucro']")!.className).toContain("text-atrasado");
     expect(txt($("[data-total-margem='lucro']"))).toContain("9.265,60");

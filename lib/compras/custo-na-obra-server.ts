@@ -35,7 +35,8 @@ export const passouPeloEstoque = (empresaId: string, c: { ref: Prisma.Sql; produ
     WHERE ${"os" in c ? Prisma.sql`s.ref_id = ${c.os} AND` : Prisma.empty} s.empresa_id = ${empresaId} AND s.origem = 'OS' AND s.tipo = 'SAIDA' AND s.produto_id = ${c.produto}
   )))`;
 
-export interface SemNotaNaObra { id: string; projetoId: string; produtoId: string | null; descricao: string; valor: number; compra: string; dia: string }
+/** `servico`: o pedido é de serviço (parceiro, terceiro): conta em Terceiros, não em Material */
+export interface SemNotaNaObra { servico: boolean; id: string; projetoId: string; produtoId: string | null; descricao: string; valor: number; compra: string; dia: string }
 
 /**
  * A compra da obra recebida SEM NOTA (o pedido ligado à obra), no que não deu entrada no estoque (serviço, ou Estoque
@@ -44,8 +45,8 @@ export interface SemNotaNaObra { id: string; projetoId: string; produtoId: strin
  */
 export async function comprasSemNotaNaObra(db: Db, empresaId: string, f: { projetoIds?: readonly string[]; faixa?: { gte: Date; lt: Date } }): Promise<SemNotaNaObra[]> {
   if (f.projetoIds && !f.projetoIds.length) return [];
-  const linhas = await db.$queryRaw<{ id: string; projeto_id: string; produto_id: string | null; descricao: string; valor: Prisma.Decimal; compra: string; dia: string }[]>`
-    SELECT i.id, p.projeto_id, i.produto_id, pi.descricao, round((i.quantidade - i.quantidade_devolvida) * i.custo_unitario, 2) AS valor,
+  const linhas = await db.$queryRaw<{ servico: boolean; id: string; projeto_id: string; produto_id: string | null; descricao: string; valor: Prisma.Decimal; compra: string; dia: string }[]>`
+    SELECT p.tipo_compra = 'SERVICO' AS servico, i.id, p.projeto_id, i.produto_id, pi.descricao, round((i.quantidade - i.quantidade_devolvida) * i.custo_unitario, 2) AS valor,
       p.numero AS compra, to_char(coalesce(p.data_compra, (r.data AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo')::date), 'YYYY-MM-DD') AS dia
     FROM pedidos_compra_recebimento_itens i
     JOIN pedidos_compra_recebimentos r ON r.id = i.recebimento_id
@@ -55,11 +56,11 @@ export async function comprasSemNotaNaObra(db: Db, empresaId: string, f: { proje
       ${f.projetoIds ? Prisma.sql`AND p.projeto_id IN (${Prisma.join([...f.projetoIds])})` : Prisma.empty}
       ${f.faixa ? Prisma.sql`AND coalesce(p.data_compra::timestamp, r.data) >= ${f.faixa.gte} AND coalesce(p.data_compra::timestamp, r.data) < ${f.faixa.lt}` : Prisma.empty}
       AND NOT ${passouPeloEstoque(empresaId, { ref: Prisma.sql`r.id`, produto: Prisma.sql`i.produto_id`, obra: Prisma.sql`p.projeto_id` })}`;
-  return linhas.map((l) => ({ id: l.id, projetoId: l.projeto_id, produtoId: l.produto_id, descricao: l.descricao, valor: Number(l.valor), compra: l.compra, dia: l.dia }));
+  return linhas.map((l) => ({ servico: l.servico, id: l.id, projetoId: l.projeto_id, produtoId: l.produto_id, descricao: l.descricao, valor: Number(l.valor), compra: l.compra, dia: l.dia }));
 }
 
 /** `naObra`: a compra já conta na obra por outro caminho (o pedido ou o item da nota tem a obra) */
-export interface CompraDaOs { id: string; osId: string; produtoId: string | null; descricao: string; valor: number; compra: string; dia: string; naObra: boolean }
+export interface CompraDaOs { servico: boolean; id: string; osId: string; produtoId: string | null; descricao: string; valor: number; compra: string; dia: string; naObra: boolean }
 
 /**
  * O que foi comprado DIRETO PARA A OS (o pedido ligado a ela) e não passou pelo estoque: serviço de terceiro, item sem
@@ -71,8 +72,8 @@ export async function comprasDaOsForaDoEstoque(db: Db, empresaId: string, f: { o
   if (f.osIds && !f.osIds.length) return [];
   const daOs = f.osIds ? Prisma.sql`AND p.ordem_servico_id IN (${Prisma.join([...f.osIds])})` : Prisma.sql`AND p.ordem_servico_id IS NOT NULL`;
   const [semNota, comNota] = await Promise.all([
-    db.$queryRaw<{ id: string; os_id: string; produto_id: string | null; descricao: string; valor: Prisma.Decimal; compra: string; dia: string; na_obra: boolean }[]>`
-      SELECT i.id, p.ordem_servico_id AS os_id, i.produto_id, pi.descricao, round((i.quantidade - i.quantidade_devolvida) * i.custo_unitario, 2) AS valor, p.projeto_id IS NOT NULL AS na_obra,
+    db.$queryRaw<{ servico: boolean; id: string; os_id: string; produto_id: string | null; descricao: string; valor: Prisma.Decimal; compra: string; dia: string; na_obra: boolean }[]>`
+      SELECT p.tipo_compra = 'SERVICO' AS servico, i.id, p.ordem_servico_id AS os_id, i.produto_id, pi.descricao, round((i.quantidade - i.quantidade_devolvida) * i.custo_unitario, 2) AS valor, p.projeto_id IS NOT NULL AS na_obra,
         p.numero AS compra, to_char(coalesce(p.data_compra, (r.data AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo')::date), 'YYYY-MM-DD') AS dia
       FROM pedidos_compra_recebimento_itens i
       JOIN pedidos_compra_recebimentos r ON r.id = i.recebimento_id
@@ -81,8 +82,8 @@ export async function comprasDaOsForaDoEstoque(db: Db, empresaId: string, f: { o
       WHERE r.empresa_id = ${empresaId} ${daOs} AND i.quantidade > i.quantidade_devolvida
         ${f.faixa ? Prisma.sql`AND coalesce(p.data_compra::timestamp, r.data) >= ${f.faixa.gte} AND coalesce(p.data_compra::timestamp, r.data) < ${f.faixa.lt}` : Prisma.empty}
         AND NOT ${passouPeloEstoque(empresaId, { ref: Prisma.sql`r.id`, produto: Prisma.sql`i.produto_id`, os: Prisma.sql`p.ordem_servico_id` })}`,
-    db.$queryRaw<{ id: string; os_id: string; produto_id: string | null; descricao: string; valor: Prisma.Decimal; parte: number; compra: string; data: Date; na_obra: boolean; nota_id: string; numero_item: number }[]>`
-      SELECT v.id, p.ordem_servico_id AS os_id, i.produto_id, i.descricao_fornecedor AS descricao, i.valor_total AS valor, n.id AS nota_id, i.numero_item, n.data_emissao AS data,
+    db.$queryRaw<{ servico: boolean; id: string; os_id: string; produto_id: string | null; descricao: string; valor: Prisma.Decimal; parte: number; compra: string; data: Date; na_obra: boolean; nota_id: string; numero_item: number }[]>`
+      SELECT p.tipo_compra = 'SERVICO' AS servico, v.id, p.ordem_servico_id AS os_id, i.produto_id, i.descricao_fornecedor AS descricao, i.valor_total AS valor, n.id AS nota_id, i.numero_item, n.data_emissao AS data,
         least(1, v.quantidade / nullif(i.quantidade * coalesce(i.fator_conversao, 1), 0))::float8 AS parte, p.numero AS compra, (p.projeto_id IS NOT NULL OR i.projeto_id IS NOT NULL) AS na_obra
       FROM pedido_compra_vinculos v
       JOIN pedidos_compra_interno p ON p.id = v.pedido_id
@@ -94,7 +95,7 @@ export async function comprasDaOsForaDoEstoque(db: Db, empresaId: string, f: { o
   ]);
   const custos = await custosNaObra(empresaId, comNota.map((n) => ({ notaId: n.nota_id, numeroItem: n.numero_item, valor: n.valor })), db);
   return [
-    ...semNota.map((l) => ({ id: l.id, osId: l.os_id, produtoId: l.produto_id, descricao: l.descricao, valor: Number(l.valor), compra: l.compra, dia: l.dia, naObra: l.na_obra })),
-    ...comNota.map((l, k) => ({ id: l.id, osId: l.os_id, produtoId: l.produto_id, descricao: l.descricao, valor: Math.round(custos[k] * (l.parte ?? 1) * 100) / 100, compra: l.compra, dia: chaveDiaCivil(l.data), naObra: l.na_obra })),
+    ...semNota.map((l) => ({ servico: l.servico, id: l.id, osId: l.os_id, produtoId: l.produto_id, descricao: l.descricao, valor: Number(l.valor), compra: l.compra, dia: l.dia, naObra: l.na_obra })),
+    ...comNota.map((l, k) => ({ servico: l.servico, id: l.id, osId: l.os_id, produtoId: l.produto_id, descricao: l.descricao, valor: Math.round(custos[k] * (l.parte ?? 1) * 100) / 100, compra: l.compra, dia: chaveDiaCivil(l.data), naObra: l.na_obra })),
   ];
 }
