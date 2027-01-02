@@ -3,6 +3,7 @@ import { exigirAlgumaPermissao, exigirModuloNaApi } from "@/lib/permissoes-serve
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { compraDaObraSchema } from "@/lib/projetos/materiais";
 import { solicitarCompraDaObra } from "@/lib/projetos/materiais-server";
+import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { quemDa, tratar } from "@/lib/projetos/rotas";
 
 /**
@@ -21,7 +22,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const horizonte = parsed.success ? parsed.data.horizonte : 0;
   const { id } = await params;
   return tratar(async () => {
-    const r = await solicitarCompraDaObra(u.empresaId, quemDa(guard.session), id, horizonte);
+    const r = await solicitarCompraDaObra(u.empresaId, quemDa(guard.session), id, horizonte, new Date(), usuarioVeCustoDeCompra(u));
     if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
     return NextResponse.json(r, { status: r.acao === "criado" ? 201 : 200 });
   });

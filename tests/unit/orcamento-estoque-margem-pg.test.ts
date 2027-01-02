@@ -103,6 +103,17 @@ describe.skipIf(!URL_PG)("Orçamento: estoque e margem (PostgreSQL real)", () =>
     expect(Object.keys((await situacao("filtro,outro")).json.produtos)).toEqual(["outro"]);
   });
 
+  it("nunca comprado: vale o custo informado no cadastro, e a resposta diz de onde veio; comprado, o de compra", async () => {
+    await prisma.produto.updateMany({ where: { id: { in: ["mao", "filtro"] } }, data: { custoInformado: 7.5 } });
+    try {
+      ADMIN();
+      expect((await situacao("mao,filtro")).json.produtos).toEqual({ mao: { unidade: "un", disponivel: null, custo: 7.5, custoDoCadastro: true }, filtro: { unidade: "un", disponivel: 4, custo: 38.5 } });
+      expect((await chamar("compras/ultima-compra", "GET", undefined, {}, "?produtoIds=mao")).json.mao).toMatchObject({ valorUnitario: 7.5, doCadastro: true });
+      VENDEDOR();
+      expect((await situacao("mao")).json.produtos.mao).toEqual({ unidade: "un", disponivel: null });
+    } finally { await prisma.produto.updateMany({ data: { custoInformado: null } }); }
+  });
+
   it("situação SEM a permissão: o custo NÃO vem (a chave some), o disponível vem; só visualizar = 403", async () => {
     VENDEDOR();
     const r = await situacao("filtro,cap,mao");

@@ -5,7 +5,7 @@
  *    compra da obra (`pedidos_compra_interno.projeto_id`), as notas de compra lançadas ligadas à obra
  *    (`notas_compra_itens.projeto_id`) e o consumo nas OS da obra;
  *  - "Solicitar compra dos faltantes": o MESMO fluxo do orçamento (lib/orcamentos/compra-faltantes) — um pedido
- *    Solicitado, sem valor estimado, idempotente por uma trava por obra; o que falta entra no pedido da obra que ainda
+ *    Solicitado, idempotente por uma trava por obra; o que falta entra no pedido da obra que ainda
  *    está Solicitado;
  *  - reserva para a obra: a SEPARAÇÃO da OS (lib/estoque/separacao-server) numa OS da obra, sem tela de depósito;
  *  - a nota de compra ligada à obra, inteira ou por item.
@@ -18,7 +18,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { arred } from "@/lib/estoque/regras";
 import { custosMedios } from "@/lib/estoque/custo";
 import { ErroSeparacao, separarNaTransacao } from "@/lib/estoque/separacao-server";
-import { proximoNumeroPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
+import { estimadosDosFaltantes, proximoNumeroPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
 import { pedidoEncerrado } from "@/lib/compras/pedido";
 import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
 import { planoDaSolicitacao, type Faltante, type PedidoAbertoResumo } from "@/lib/orcamentos/compra-faltantes";
@@ -281,10 +281,10 @@ export const MSG_NADA_FALTA = "Nenhum material da obra está faltando.";
 
 /**
  * Cria (ou completa) o pedido de compra do que falta para a obra no horizonte escolhido. O mesmo fluxo do orçamento: o
- * pedido nasce Solicitado, ligado à obra, com a observação de origem e sem valor estimado. Clicar de novo não duplica:
+ * pedido nasce Solicitado, ligado à obra, com a observação de origem e, para quem vê custo de compra (`comCusto`), o valor estimado. Clicar de novo não duplica:
  * a falta já desconta o que está a caminho nos pedidos da obra, e uma trava por obra põe dois cliques em fila.
  */
-export async function solicitarCompraDaObra(empresaId: string, quem: QuemFez, projetoId: string, horizonte: Horizonte, agora = new Date()): Promise<ResultadoCompraObra> {
+export async function solicitarCompraDaObra(empresaId: string, quem: QuemFez, projetoId: string, horizonte: Horizonte, agora = new Date(), comCusto = false): Promise<ResultadoCompraObra> {
   const executar = () => prisma.$transaction(async (tx): Promise<ResultadoCompraObra> => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`compra-obra:${projetoId}`}))`;
     const obra = await tx.projeto.findFirst({ where: { id: projetoId, empresaId }, select: { id: true, numero: true, ativo: true, situacao: true } });
@@ -304,6 +304,7 @@ export async function solicitarCompraDaObra(empresaId: string, quem: QuemFez, pr
       return { ok: true, acao: "nada", pedido: comMaterial[0], pedidos: comMaterial, itens: 0 };
     }
     const plano = planoDaSolicitacao(faltantes, pedidosAbertos);
+    const estimados = await estimadosDosFaltantes(tx, empresaId, plano.acao === "nada" ? [] : plano.itens, comCusto);
     const textoItens = (itens: { descricao: string; quantidade: number; unidade: string }[]) => itens.map((i) => `${i.descricao} ${String(i.quantidade).replace(".", ",")} ${i.unidade}`).join("; ");
     if (plano.acao === "acrescentar") {
       const pedido = await tx.pedidoCompraInterno.findUniqueOrThrow({ where: { id: plano.pedidoId }, select: { id: true, numero: true, itens: { select: { id: true, produtoId: true, quantidade: true } } } });
@@ -311,9 +312,9 @@ export async function solicitarCompraDaObra(empresaId: string, quem: QuemFez, pr
       for (const it of plano.itens) {
         const existente = pedido.itens.find((i) => i.produtoId === it.produtoId);
         if (existente) await mudarQuantidade(tx, empresaId, existente.id, Number(existente.quantidade) + it.quantidade);
-        else await tx.pedidoCompraItem.create({ data: { pedidoId: pedido.id, produtoId: it.produtoId, descricao: it.descricao, quantidade: it.quantidade, unidade: it.unidade } });
+        else await tx.pedidoCompraItem.create({ data: { pedidoId: pedido.id, produtoId: it.produtoId, descricao: it.descricao, quantidade: it.quantidade, unidade: it.unidade, valorEstimado: estimados.valor(it.produtoId) } });
       }
-      await registrarEventoPedido({ empresaId, pedidoId: pedido.id, tipo: "EDITADO", usuarioId: quem.usuarioId, detalhe: `Faltantes da obra ${obra.numero}: ${plano.itens.map((i) => `${i.descricao} +${i.quantidade} ${i.unidade}`).join("; ")}`.slice(0, 1000) }, tx);
+      await registrarEventoPedido({ empresaId, pedidoId: pedido.id, tipo: "EDITADO", usuarioId: quem.usuarioId, detalhe: `Faltantes da obra ${obra.numero}: ${plano.itens.map((i) => `${i.descricao} +${i.quantidade} ${i.unidade}`).join("; ")}${estimados.origem}`.slice(0, 1000) }, tx);
       await registrar(tx, empresaId, projetoId, quem, "COMPRA_SOLICITADA", `${pedido.numero}: ${textoItens(plano.itens)}`.slice(0, 1000));
       return { ok: true, acao: "acrescentado", pedido: { id: pedido.id, numero: pedido.numero }, pedidos: [{ id: pedido.id, numero: pedido.numero }], itens: plano.itens.length };
     }
@@ -322,11 +323,11 @@ export async function solicitarCompraDaObra(empresaId: string, quem: QuemFez, pr
     const pedido = await tx.pedidoCompraInterno.create({
       data: {
         empresaId, numero, projetoId, solicitanteId: quem.usuarioId, status: "SOLICITADO", observacao: observacaoDaObra(obra.numero, horizonte),
-        itens: { create: plano.itens.map((i) => ({ produtoId: i.produtoId, descricao: i.descricao, quantidade: i.quantidade, unidade: i.unidade })) },
+        itens: { create: plano.itens.map((i) => ({ produtoId: i.produtoId, descricao: i.descricao, quantidade: i.quantidade, unidade: i.unidade, valorEstimado: estimados.valor(i.produtoId) })) },
       },
       select: { id: true, numero: true },
     });
-    await registrarEventoPedido({ empresaId, pedidoId: pedido.id, tipo: "CRIADO", usuarioId: quem.usuarioId, detalhe: `${plano.itens.length} ${plano.itens.length === 1 ? "item" : "itens"} · faltantes da obra ${obra.numero}` }, tx);
+    await registrarEventoPedido({ empresaId, pedidoId: pedido.id, tipo: "CRIADO", usuarioId: quem.usuarioId, detalhe: `${plano.itens.length} ${plano.itens.length === 1 ? "item" : "itens"} · faltantes da obra ${obra.numero}${estimados.origem}`.slice(0, 1000) }, tx);
     await registrar(tx, empresaId, projetoId, quem, "COMPRA_SOLICITADA", `${pedido.numero}: ${textoItens(plano.itens)}`.slice(0, 1000));
     return { ok: true, acao: "criado", pedido, pedidos: [pedido], itens: plano.itens.length };
   }, { timeout: 60_000, maxWait: 20_000 });

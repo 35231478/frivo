@@ -3,20 +3,21 @@
  * recebimento sem nota. O custo que a entrada grava no estoque é outro número: já leva a parte do frete, do IPI, da ST e
  * do desconto. Repetir o custo como preço numa compra nova contaria esses valores duas vezes.
  */
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 interface EntradaDeCompra { produtoId: string; refId: string | null; custoUnitario: unknown }
 
 /** O preço de uma entrada. A entrada à mão, sem nota nem recebimento, só tem o custo digitado: vale ele */
-export async function precosPagos(empresaId: string, entradas: readonly EntradaDeCompra[]): Promise<(e: EntradaDeCompra) => number> {
+export async function precosPagos(empresaId: string, entradas: readonly EntradaDeCompra[], db: Prisma.TransactionClient | typeof prisma = prisma): Promise<(e: EntradaDeCompra) => number> {
   const refs = [...new Set(entradas.map((e) => e.refId).filter((x): x is string => !!x))];
   const produtos = [...new Set(entradas.map((e) => e.produtoId))];
   const [daNota, semNota] = refs.length ? await Promise.all([
-    prisma.notaCompraItem.findMany({
+    db.notaCompraItem.findMany({
       where: { notaId: { in: refs }, produtoId: { in: produtos }, valorUnitario: { gt: 0 }, nota: { empresaId } },
       select: { notaId: true, produtoId: true, quantidade: true, valorUnitario: true, fatorConversao: true },
     }),
-    prisma.pedidoCompraRecebimentoItem.findMany({
+    db.pedidoCompraRecebimentoItem.findMany({
       where: { recebimentoId: { in: refs }, produtoId: { in: produtos }, valorUnitario: { gt: 0 }, recebimento: { empresaId } },
       select: { recebimentoId: true, produtoId: true, quantidade: true, valorUnitario: true },
     }),
