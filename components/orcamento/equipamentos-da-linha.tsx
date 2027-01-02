@@ -38,7 +38,7 @@ export function EquipamentosDaLinha({ ids, item, onChange }: { ids: readonly str
       <button type="button" onClick={() => setAberto(true)} data-equipamentos-da-linha={nomes.length}
         aria-label={`Equipamentos de ${item || "item"}${nomes.length ? `: ${listaDeNomes(nomes, Infinity)}` : ""}`}
         className={cn("inline-flex min-h-11 max-w-full items-center gap-1 rounded px-1 text-left text-[11px] font-medium hover:text-primary-600 sm:min-h-0",
-          nomes.length ? "text-ink-muted" : "text-ink-subtle transition-opacity focus:opacity-100 sm:opacity-0 sm:group-focus-within/linha:opacity-100 sm:group-hover/linha:opacity-100")}>
+          nomes.length ? "text-ink-muted sm:order-first" : "text-ink-subtle transition-opacity focus:opacity-100 sm:opacity-0 sm:group-focus-within/linha:opacity-100 sm:group-hover/linha:opacity-100")}>
         <AirVent className="h-3 w-3 shrink-0" aria-hidden />
         <span className="min-w-0 [overflow-wrap:anywhere]">{nomes.length ? listaDeNomes(nomes) : "Equipamento"}</span>
       </button>
