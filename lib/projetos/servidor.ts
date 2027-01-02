@@ -127,7 +127,9 @@ export async function criarProjeto(empresaId: string, d: ProjetoNovoInput, quem:
     const numero = await proximoNumero(tx, empresaId, "projeto");
     const p: { id: string; numero: string; os?: string } = await tx.projeto.create({
       data: {
-        empresaId, numero, criadoPorId: quem.usuarioId, situacao: "EM_ORCAMENTO", situacaoEm: new Date(), ...dadosDoProjeto(d),
+        empresaId, numero, criadoPorId: quem.usuarioId, situacaoEm: new Date(), ...dadosDoProjeto(d),
+        // O cliente já disse sim no orçamento: a obra dele nasce Aprovada (coordenação, 02/01/2027)
+        situacao: codigoOrcamento ? "APROVADO" : "EM_ORCAMENTO",
         orcamentoId: codigoOrcamento ? d.orcamentoId : null,
       },
       select: { id: true, numero: true },
