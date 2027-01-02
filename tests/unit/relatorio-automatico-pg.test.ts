@@ -257,7 +257,10 @@ describe.skipIf(!URL_PG)("CF-06: uma escolha só para o relatório na conclusão
 
   it("sem como enviar com a chave antiga ligada: a OS conclui igual e a trilha diz o porquê", async () => {
     await chaveAntiga();
-    const x = await concluida({ clienteId: "c2" }); // o shopping não tem contato marcado para Ordens
+    // O shopping não tem contato marcado para Ordens nem e-mail no cadastro, que seria a reserva
+    await prisma.cliente.update({ where: { id: "c2" }, data: { email: null } });
+    const x = await concluida({ clienteId: "c2" });
+    await prisma.cliente.update({ where: { id: "c2" }, data: { email: "adm@shopping.com" } });
     expect(await statusDa(x.id)).toBe("CONCLUIDA");
     expect(resend.enviados).toHaveLength(0);
     expect(await historico(x.id, "Relatório ao cliente não enviado")).toEqual([

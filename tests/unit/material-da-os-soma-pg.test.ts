@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
+import { chaveHojeBR } from "@/lib/fuso";
 import { NextRequest } from "next/server";
 import { PRESETS, permissoesTotais } from "@/lib/permissoes";
 const URL_PG = process.env.PG_TESTE_URL, SCHEMA = `teste_soma_mat_${process.pid}`, RAIZ = path.resolve(__dirname, "../..");
@@ -22,7 +23,7 @@ async function api(rota: string, metodo: string, params: Record<string, string> 
   const res: Response = await mod[metodo](new NextRequest("http://localhost/api/x" + q, { method: metodo, headers: { "Content-Type": "application/json" }, body: corpo === undefined ? undefined : JSON.stringify(corpo) }), { params: Promise.resolve(params) });
   return { s: res.status, j: await res.json().catch(() => null) as any };
 }
-const hojeIso = new Date().toISOString().slice(0, 10), PERIODO = { de: "2026-12-01", ate: "2027-12-31" };
+const hojeIso = chaveHojeBR(), PERIODO = { de: "2026-12-01", ate: "2027-12-31" };
 describe.skipIf(!URL_PG)("Material da OS: a compra, o app, a NF tardia e o Serviço já feito somados (PostgreSQL real)", () => {
   let prisma: any, N: typeof import("@/lib/compras/notas"), M: typeof import("@/lib/financeiro/margem-server"), dv: (s: string) => unknown;
   let seq = 6000, CNPJ = "33444555000162";
