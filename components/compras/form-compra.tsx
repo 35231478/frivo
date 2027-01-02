@@ -335,6 +335,7 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, notaFixa, d
 
   const opcoesComprador = compradores && de?.comprador && !compradores.some((x) => x.id === de.comprador!.id)
     ? [...compradores, { id: de.comprador.id, nome: `${de.comprador.nome} (sem acesso a Compras)` }] : compradores ?? [];
+  const podeRepetir = !jaRepete && !cancelada;
   const botoes = (
     <div className="flex items-center justify-between gap-3" data-rodape-compra>
       <Button type="button" variant="secondary" disabled={salvando} onClick={() => (telaCheia ? telaCheia.voltar() : router.push("/compras/pedidos"))}>Cancelar</Button>
@@ -360,18 +361,19 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, notaFixa, d
 
         <section className={CARD} aria-labelledby="titulo-info-compra" data-bloco="informacoes">
           <h2 id="titulo-info-compra" className={TITULO}>Informações da compra</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <FormField label="Tipo de compra">
+          {/* Como no Conta Azul, o Repetir compra fecha a linha do código; no celular, código e centro de custo dividem a linha */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <FormField label="Tipo de compra" className="max-sm:col-span-2">
               <div className="flex rounded-lg border border-surface-border overflow-hidden" role="radiogroup" aria-label="Tipo de compra" data-tipo-compra={tipo}>
                 {TIPOS_COMPRA.map((t) => (
                   <button key={t} type="button" role="radio" aria-checked={tipo === t} disabled={parcial || soMotivo || pelaNota} onClick={() => setTipo(t)}
-                    className={cn("flex-1 px-2 py-2 text-sm whitespace-nowrap disabled:opacity-60", tipo === t ? "bg-acento-claro text-acento font-semibold" : "bg-white text-ink-muted hover:bg-surface-alt")}>
+                    className={cn("flex-1 px-1 sm:px-2 py-2 text-sm whitespace-nowrap disabled:opacity-60", tipo === t ? "bg-acento-claro text-acento font-semibold" : "bg-white text-ink-muted hover:bg-surface-alt")}>
                     <span className="sm:hidden xl:inline">{LABEL_TIPO_COMPRA[t]}</span><span className="hidden sm:inline xl:hidden">{t === "PRODUTO" ? "Produtos" : "Serviços"}</span>
                   </button>
                 ))}
               </div>
             </FormField>
-            <FormField label="Tipo de movimento" name="movimento" valor={escolha} required dica={DICA_MOVIMENTO} hint={trava}>
+            <FormField label="Tipo de movimento" name="movimento" valor={escolha} required dica={DICA_MOVIMENTO} hint={trava} className="max-sm:col-span-2">
               <Select value={escolha} onChange={(e) => escolherMovimento(e.target.value as Escolha)} disabled={pelaNota || !!trava} data-tipo-movimento>
                 {!parcial && <option value="COTACAO">{LABEL_MOVIMENTO.COTACAO}</option>}
                 {!jaRepete && !recebida && <option value="RECORRENTE">Pedido recorrente</option>}
@@ -380,13 +382,13 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, notaFixa, d
                 {!parcial && <option value="CANCELADA">{LABEL_MOVIMENTO.CANCELADA}</option>}
               </Select>
             </FormField>
-            <FormField label="Número do pedido"><Input value={pedido?.numero ?? "Gerado ao salvar"} disabled data-numero-pedido /></FormField>
+            <FormField label="Número do pedido" className="max-sm:col-span-2"><Input value={pedido?.numero ?? "Gerado ao salvar"} disabled data-numero-pedido /></FormField>
             {soMotivo && !mesmoTipo ? (
-              <FormField label="Motivo do cancelamento" name="motivoCancelamento" required>
+              <FormField label="Motivo do cancelamento" name="motivoCancelamento" required className="max-sm:col-span-2">
                 <Input value={motivoCancelamento} onChange={(e) => setMotivoCancelamento(e.target.value)} maxLength={500} data-motivo-cancelamento />
               </FormField>
             ) : (
-              <FormField label="Fornecedor" name="fornecedorId" valor={fornecedorId} required={!cotacao}>
+              <FormField label="Fornecedor" name="fornecedorId" valor={fornecedorId} required={!cotacao} className="max-sm:col-span-2">
                 <CampoCadastro papel="fornecedor" value={fornecedorId} placeholder={cotacao ? "A definir" : "Selecione…"} editavel={!pelaNota && !mesmoTipo} disabled={pelaNota || mesmoTipo} initialLabel={de?.fornecedor?.nome} onChange={escolherFornecedor} nome="fornecedorId" />
               </FormField>
             )}
@@ -416,34 +418,32 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, notaFixa, d
                   </>
                 )}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 max-sm:items-end">
                 <FormField label="Código de referência" name="codigoReferencia"><Input value={codigo} onChange={(e) => setCodigo(e.target.value)} maxLength={60} placeholder="Opcional" data-codigo-referencia /></FormField>
                 {temFinanceiro && (
                   <>
                     <FormField label="Centro de custo" name="centroCustoId" valor={centro}>
                       <SeletorCadastro entidade="centros-custo" valor={centro} vazio="Opcional" editavel onChange={(v) => setCentro(v)} nome="centroCustoId" />
                     </FormField>
-                    <FormField label="Categoria de despesa" name="categoriaId" valor={categoria} required={comFinanceiro ? pagamento.gerar : pelaNota && !!daNotaLancada?.categoria}>
+                    <FormField label="Categoria de despesa" name="categoriaId" valor={categoria} required={comFinanceiro ? pagamento.gerar : pelaNota && !!daNotaLancada?.categoria} className="max-sm:col-span-2">
                       <SeletorCategoria tipo="DESPESA" valor={categoria} placeholder="Selecione…" onChange={setCategoria} nome="categoriaId" />
                     </FormField>
                   </>
                 )}
+                {podeRepetir && (
+                  <div className="max-sm:col-span-2 self-end w-fit sm:[&>label]:py-[7px]" data-repetir-compra><ToggleSwitch checked={repetir} onChange={setRepetir} label="Repetir compra" dica="Cria o pedido recorrente com estes itens, a categoria, os custos e o pagamento. Cada repetição é um pedido de compra." /></div>
+                )}
               </div>
               {jaRepete ? (
                 <p className="text-sm text-ink-muted" data-ja-repete>Compra do pedido recorrente <Link href="/compras/pedidos?mov=recorrente" className="text-acento hover:underline">{jaRepete.nome}</Link>.</p>
-              ) : !cancelada && (
-                <div className="space-y-3">
-                  <div className="w-fit" data-repetir-compra><ToggleSwitch checked={repetir} onChange={setRepetir} label="Repetir compra" dica="Cria o pedido recorrente com estes itens, a categoria, os custos e o pagamento. Cada repetição é um pedido de compra." /></div>
-                  {repetir && (
-                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" data-repeticao-compra>
-                      <FormField label="Repetir"><Select value={frequencia} onChange={(e) => { const f = e.target.value as Frequencia; setFrequencia(f); setProximaEm(somarPeriodo(hoje, f, Number(intervalo) || 1)); }}>
-                        {FREQUENCIAS.map((f) => <option key={f} value={f}>{LABEL_FREQUENCIA[f]}</option>)}
-                      </Select></FormField>
-                      <FormField label="Intervalo" name="repetir.intervalo"><Input value={intervalo} inputMode="numeric" onChange={(e) => setIntervalo(e.target.value.replace(/\D/g, "").slice(0, 2))} aria-label="Intervalo da repetição" /></FormField>
-                      <FormField label="Próxima data" name="proximaEm" valor={proximaEm} required><InputData value={proximaEm} onChange={setProximaEm} aria-label="Próxima data" /></FormField>
-                      <FormField label="Fim" name="fimEm" valor={fimEm}><InputData value={fimEm} onChange={setFimEm} aria-label="Fim da repetição" /></FormField>
-                    </div>
-                  )}
+              ) : podeRepetir && repetir && (
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" data-repeticao-compra>
+                  <FormField label="Repetir"><Select value={frequencia} onChange={(e) => { const f = e.target.value as Frequencia; setFrequencia(f); setProximaEm(somarPeriodo(hoje, f, Number(intervalo) || 1)); }}>
+                    {FREQUENCIAS.map((f) => <option key={f} value={f}>{LABEL_FREQUENCIA[f]}</option>)}
+                  </Select></FormField>
+                  <FormField label="Intervalo" name="repetir.intervalo"><Input value={intervalo} inputMode="numeric" onChange={(e) => setIntervalo(e.target.value.replace(/\D/g, "").slice(0, 2))} aria-label="Intervalo da repetição" /></FormField>
+                  <FormField label="Próxima data" name="proximaEm" valor={proximaEm} required><InputData value={proximaEm} onChange={setProximaEm} aria-label="Próxima data" /></FormField>
+                  <FormField label="Fim" name="fimEm" valor={fimEm}><InputData value={fimEm} onChange={setFimEm} aria-label="Fim da repetição" /></FormField>
                 </div>
               )}
             </>
@@ -543,8 +543,7 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, notaFixa, d
 
             {comFinanceiro && (
               <section className={CARD} aria-labelledby="titulo-pagamento-compra" data-bloco="pagamento">
-                <h2 id="titulo-pagamento-compra" className={TITULO}>Informações de pagamento</h2>
-                <BlocoPagamento p={pagamento} />
+                <BlocoPagamento p={pagamento} titulo={<h2 id="titulo-pagamento-compra" className={TITULO}>Informações de pagamento</h2>} />
               </section>
             )}
             {pelaNota && temFinanceiro && !!daNotaLancada?.contas.length && (
@@ -580,7 +579,7 @@ export function FormCompra({ pedido, modelo, inicial, itensIniciais, notaFixa, d
                       <span className="min-w-0"><span className="font-medium text-ink">NF {nota.numero}</span><span className="text-ink-muted"> · {formatarData(nota.dataEmissao)} · {formatarMoeda(nota.valorTotal)}</span></span>
                       {!notaFixa && <Button type="button" variant="secondary" size="sm" onClick={() => { setNota(null); erros.limpar("notaCompraId"); }} data-soltar-nota>Desvincular</Button>}
                     </div>
-                  ) : fornecedorId ? <VincularNota fornecedorId={fornecedorId} onEscolher={escolherNota} /> : <PrimeiraVez compacto frase="Escolha o fornecedor para ver as notas." />}
+                  ) : fornecedorId ? <VincularNota fornecedorId={fornecedorId} onEscolher={escolherNota} /> : <p className="text-sm text-ink-muted">Escolha o fornecedor para ver as notas.</p>}
                 </FormField>
               </section>
             )}
