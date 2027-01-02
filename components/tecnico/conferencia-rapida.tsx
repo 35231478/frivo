@@ -16,7 +16,7 @@ import {
   MOTIVO_A_IDENTIFICAR, agrupar, contarMomentos, identificar, legendaAutomatica, operacoesDoGrupo,
   type Destino, type GrupoRapido, type GrupoSalvo, type Identidade,
 } from "@/lib/tecnico/camera-rapida";
-import { equipamentoDoQr } from "@/lib/tecnico/offline/estado";
+import { equipamentoDoQr, tudoNormalNoEquipamento } from "@/lib/tecnico/offline/estado";
 import type { GuardaRapida } from "@/lib/tecnico/offline/rapida";
 import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
@@ -227,7 +227,7 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
                   {eq && !x.bloqueada && (
                     <div className="grid grid-cols-2 gap-2">
                       {temChecklist && (
-                        <button type="button" disabled={!semResposta} onClick={() => registrar([{ tipo: "tudoOk", atividadeId, equipamentoId: eq.equipamento.id }])} data-tudo-ok-rapido
+                        <button type="button" disabled={!semResposta} onClick={() => registrar([{ tipo: "tudoOk", atividadeId, equipamentoId: eq.equipamento.id, itens: tudoNormalNoEquipamento(eq).marcados }])} data-tudo-ok-rapido
                           className="rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-bold inline-flex items-center justify-center gap-1.5 touch-target active:bg-surface-alt disabled:bg-surface-alt disabled:text-ink-muted">
                           <CheckCheck className="w-4 h-4" aria-hidden /> {semResposta ? "Tudo normal" : "Checklist OK"}
                         </button>

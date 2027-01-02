@@ -392,7 +392,10 @@ export class MotorSync {
   /** Põe operações na fila (a tela já mostra) e tenta subir logo. */
   async registrar(novas: NovaOperacao[]): Promise<OperacaoFila[]> {
     const feitas: OperacaoFila[] = [];
-    for (const n of novas) {
+    for (let n of novas) {
+      // A conclusão leva a hora do retrato que o técnico viu: o checklist que mudou depois não a segura
+      const visto = n.tipo === "concluir" ? (await this.banco.retrato(n.atividadeId).catch(() => null))?.retrato.geradoEm : undefined;
+      if (visto && n.tipo === "concluir") n = { ...n, vistoEm: visto };
       const op = { ...n, id: novoId(), em: new Date(this.horaCerta()).toISOString(), criadoEm: new Date(this.horaCerta()).toISOString(), acertada: true, estado: "pendente", tentativas: 0 } as OperacaoFila;
       feitas.push(await this.banco.enfileirar(op));
     }
