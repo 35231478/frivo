@@ -534,6 +534,8 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
     if (Object.keys(erros).length) { setErrosEdicao(erros); setEdicao((e) => Object.fromEntries(Object.entries(e ?? {}).filter(([id]) => id in erros))); } else sairDaEdicao();
   }
 
+  // O cartão do produto tem dois dados por linha: SKU e Formato, Valor e Estoque disponível. O que não couber desce inteiro
+  const emPares = entidade === "produtos";
   const nTitulo = colunasDef[0]?.formato === "codigo" ? 2 : 1;
   const lido = (col: ColunaCadastro, item: Item, i: number) => celula?.(col.key, item) ?? <Celula col={col} item={item} primeira={i === nTitulo - 1} />;
   /** O detalhe do cadastro (`detalhe`) embaixo do nome, na mesma célula */
@@ -579,7 +581,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
 
   // Produtos e Serviços: os três quadros de Clientes, com o número grande (auditoria do Conta Azul, linha 704)
   const abasDoAlto = contaAzul && !def.faixas ? (
-    <FaixaQuantidade rotuloAcessivel={`Situação: ${def.plural}`} ativa={aba} onEscolher={(id) => mudarUrl({ aba: id === abaPadrao ? null : id })}
+    <FaixaQuantidade semRolar rotuloAcessivel={`Situação: ${def.plural}`} ativa={aba} onEscolher={(id) => mudarUrl({ aba: id === abaPadrao ? null : id })}
       partes={abas.map((a) => ({ id: a.id, rotulo: a.label, q: contagem ? contagem[a.id] ?? 0 : 0, cor: a.id === "ativos" ? "text-ok-texto" : a.id === "inativos" ? "text-ink-muted" : "text-acento" }))} />
   ) : <AbasSituacao abas={abas} valor={aba} contagem={contagem ?? null} onChange={(id) => mudarUrl({ aba: id === abaPadrao ? null : id })} className={def.faixas && "overflow-x-auto"} />;
   // Página no padrão do Conta Azul: filtros, quadros, barra de seleção e tabela num painel só (auditoria, linha 682)
@@ -666,7 +668,8 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
             <Button type="button" size="sm" onClick={() => void salvarEdicao()} loading={salvandoEdicao} disabled={!mudadas.length} data-salvar-edicao>Salvar</Button>
           </div>
         ) : (
-          def.massa && massa && <div className="px-3 py-2 print:hidden"><BarraAcoesMassa fixa itensLote={itensLote} aoConcluir={() => void carregar()} /></div>
+          // No celular, só com algo marcado: sem isso ela tem apenas o botão apagado, e Selecionar a página já está embaixo
+          def.massa && massa && <div className="px-3 py-2 print:hidden max-sm:has-[[data-sem-marcados]]:hidden"><BarraAcoesMassa fixa itensLote={itensLote} aoConcluir={() => void carregar()} /></div>
         ))}
         <div>
         {padraoCa && (
@@ -716,9 +719,9 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
                         </div>
                       )}
                       {!item.ativo && !temColunaSituacao && !def.situacaoSempre && <span className="mt-1 inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted">{def.feminino ? "Inativa" : "Inativo"}</span>}
-                      <dl className="mt-1.5 grid grid-cols-[auto,1fr] gap-x-2 gap-y-0.5 text-xs">
+                      <dl className={cn("mt-1.5 gap-y-0.5 text-xs", emPares ? EM_PARES : "grid grid-cols-[auto,1fr] gap-x-2")}>
                         {colunasDef.slice(nTitulo).map((col, i) => !col.oculta && (
-                          <div key={col.key} className="contents">
+                          <div key={col.key} className={emPares ? "flex gap-1.5 max-w-full whitespace-nowrap" : "contents"}>
                             <dt className="text-ink-subtle">{col.label}</dt>
                             {/* CNPJ / CPF inteiro, como na tabela (em 390 o cartão cortava "11.222.333/0001…"); só quebra se não couber */}
                             <dd className={cn("text-ink min-w-0", col.key === "documento" ? "[overflow-wrap:anywhere]" : "truncate")} data-cartao-valor={col.key}>{valor(col, item, i + nTitulo)}</dd>
@@ -899,6 +902,8 @@ function filtrosDoCadastro(def: DefCadastro, sp: { get: (k: string) => string | 
     render: () => <FiltroVinculo filtro={fl} valor={sp.get(fl.param) ?? ""} onChange={(v) => navegar({ [fl.param]: v || null })} noPainel />,
   }));
 }
+
+const EM_PARES = cn("flex flex-wrap gap-x-3", "[&>div:nth-child(odd)]:min-w-[7rem]", "[&>div:nth-child(even)]:grow [&>div:nth-child(even)]:basis-32");
 
 /** Produtos, Serviços e Tabelas de preços: a pesquisa e o Mais filtros dentro do painel da lista, em cima dos quadros */
 function FiltrosNoPainel({ def, sp, navegar, semFiltro, busca }: {
