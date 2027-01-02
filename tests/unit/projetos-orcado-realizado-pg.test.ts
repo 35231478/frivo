@@ -84,7 +84,7 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR C — orçado × realizado e os aviso
     await mover("tubo", "SAIDA", 20, { origem: "OS", refId: os1 });
     await prisma.atividadeOs.create({ data: { empresaId: "e1", ordemServicoId: os1, titulo: "Rede (fictícia)", status: "CONCLUIDA", tecnicoId: "rita", iniciadaEm: new Date("2027-01-04T11:00:00Z"), concluidaEm: new Date("2027-01-04T19:00:00Z") } });
     await prisma.contaPagar.create({ data: { empresaId: "e1", numero: "CP-1", fornecedor: "Içamentos (fictício)", descricao: "Içamento", valorTotal: 4800, saldoRestante: 4800, status: "PENDENTE", projetoId: obra } });
-    // Comprometido: pedido da obra em cotação — tubo 50 m sem valor (o último custo, 12,00 = 600,00) e 10 suportes a 15,00 (150,00)
+    // Comprometido: pedido da obra em cotação — tubo 50 m sem valor (o custo médio, 12,00 = 600,00) e 10 suportes a 15,00 (150,00)
     await prisma.pedidoCompraInterno.create({ data: { empresaId: "e1", numero: "PCI-1", projetoId: obra, solicitanteId: "uA", status: "COTANDO", itens: { create: [
       { produtoId: "tubo", descricao: "Tubo", quantidade: 50, unidade: "m" }, { descricao: "Suporte", quantidade: 10, unidade: "un", valorEstimado: 15 },
     ] } } });

@@ -9,7 +9,7 @@
  *    volta (a receita é o valor faturado). A conta da fatura vai para as OS dos itens, na proporção de cada item; a do
  *    orçamento, para a OS que ele gerou. A obra e o contrato levam a conta inteira quando ela é deles; senão, a parte das
  *    OS deles.
- *  - MATERIAL: as saídas do estoque para a OS (pelo último custo de compra até o dia da saída), as compras em campo
+ *  - MATERIAL: as saídas do estoque para a OS (pelo custo médio do estoque na hora da saída), as compras em campo
  *    (despesa de campo Material) e, na obra, os itens das notas de compra ligados a ela que não passaram pelo estoque.
  *  - MÃO DE OBRA: as horas das atividades concluídas no período × o custo por hora de quem trabalhou (o congelado na
  *    conclusão; sem ele, o de hoje).

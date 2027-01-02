@@ -204,7 +204,7 @@ describe.skipIf(!URL_PG)("custo de saldo inicial (PostgreSQL real)", () => {
     expect(await custos()).toEqual({ gas: 87.5, fita: 4, tubo: 6 });
   });
 
-  it("o custo da planilha vale na comissão por lucro da peça e no comprometido da obra; com compra, segue o da última compra", async () => {
+  it("o custo da planilha vale na comissão por lucro da peça e no comprometido da obra; com compra, entra na média", async () => {
     const { gerarComissoesDoOrcamento } = await import("@/lib/comissoes/servidor");
     const { orcadoRealizadoDasObras } = await import("@/lib/projetos/orcado-realizado-server");
     await prisma.cliente.create({ data: { id: "c1", empresaId: "e1", nome: "Clínica Boa Saúde (fictícia)", cpfCnpj: "11222333000181" } });
@@ -230,9 +230,9 @@ describe.skipIf(!URL_PG)("custo de saldo inicial (PostgreSQL real)", () => {
     await prisma.pedidoCompraInterno.create({ data: { empresaId: "e1", numero: "PCI-1", projetoId: obra.id, solicitanteId: "u1", status: "COTANDO", itens: { create: [{ produtoId: "p-gas", descricao: "Gás", quantidade: 3, unidade: "un" }] } } });
     const comprometido = async () => (await orcadoRealizadoDasObras("e1", [obra.id], true)).get(obra.id)!.comparacao.total.comprometido;
     expect(await comprometido()).toBe(262.5);
-    // Comprou gás a 100,00: a última compra manda, como antes: (300 - 200) x 10% = 10,00 e 3 x 100 = 300,00
+    // Comprou 1 de gás a 100,00: a média vai a (32,5 x 87,50 + 100) ÷ 33,5 = 87,8731: (300 - 175,75) x 10% = 12,43 e 3 x 87,8731 = 263,62
     await mover({ empresaId: "e1", produtoId: ids.gas, operacao: "ENTRADA", valor: 1, custoUnitario: 100, usuarioId: "u1", origem: "COMPRA" });
-    expect([(await vender())["Gás R-410A"], await comprometido()]).toEqual([10, 300]);
+    expect([(await vender())["Gás R-410A"], await comprometido()]).toEqual([12.43, 263.62]);
     // Desfeita a importação, o tubo volta a não ter custo; as comissões já geradas não mudam
     await desfazer(loteId);
     expect(await vender()).toEqual({ "Gás R-410A": 10, Fita: 1 });

@@ -17,7 +17,7 @@ import { podeVerCustoDeCompra } from "@/lib/estoque/custo-acesso";
  */
 
 /**
- * Último custo de compra dos produtos (Map produtoId → custo); busca de novo só quando a lista de ids muda.
+ * Custo de referência dos produtos, o médio do estoque (Map produtoId → custo); busca de novo só quando a lista de ids muda.
  * `custos === null`: a pessoa não pode ver custo de compra (lib/estoque/custo-acesso) — nada é buscado e as
  * peças abaixo não mostram custo nenhum (o servidor também responde 403).
  */

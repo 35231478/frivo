@@ -105,7 +105,7 @@ export interface ResumoCusto {
   semCusto: string[];
 }
 
-/** Custo de referência dos materiais a partir do último custo de compra de cada produto (Map produtoId → custo). */
+/** Custo dos materiais pelo custo de referência de cada produto (Map produtoId → custo). */
 export function custoDosMateriais(materiais: readonly MaterialEfetivo[], custos: ReadonlyMap<string, number>): ResumoCusto {
   let inclusos = 0, aParte = 0;
   const semCusto = new Set<string>();
