@@ -5736,6 +5736,10 @@ model Orcamento {
   lembreteEnviadoEm    DateTime? @map("lembrete_enviado_em")
   totalLembretes       Int       @default(0) @map("total_lembretes")
   lembretesAtivos      Boolean   @default(true) @map("lembretes_ativos")
+  /// O próximo retorno ao cliente (dia) e a anotação de quem retorna, só no enviado sem resposta (lib/orcamentos/retorno).
+  /// Uso interno: não sai no documento. SQL: prisma/sql/2027-08-01_retorno_do_orcamento.sql
+  retornoEm            DateTime? @map("retorno_em") @db.Date
+  retornoNota          String?   @map("retorno_nota")
   assinadoEm           DateTime? @map("assinado_em")
   /// Pedido do cliente que cobre este orçamento (lib/pedido-cliente) e a liberação sem pedido
   pedidoClienteId      String?   @map("pedido_cliente_id")
@@ -5836,6 +5840,7 @@ model Orcamento {
   natureza      NaturezaOperacao?    @relation("OrcamentoNatureza", fields: [naturezaId], references: [id], onDelete: SetNull)
   @@index([naturezaId])
   @@index([empresaId, descontoAprovacao])
+  @@index([empresaId, retornoEm])
   @@index([empresaId, dataOrcamento])
 
   @@unique([codigo, empresaId])

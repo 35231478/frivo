@@ -18,6 +18,7 @@ import { STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
 import { BOLETO_PAGO, BOLETO_PROBLEMA, condBoletoComProblema, condBoletoPago, condForaCanceladasSemPagamento } from "@/lib/financeiro/boleto-problema";
 import { DIAS_ORCAMENTO_VENCENDO_PADRAO, FILTRO_VENCENDO, lerSemResposta, whereEtapa, whereOrcamentoVencendo, whereSemResposta } from "@/lib/orcamentos/ciclo";
 import { condicoesChips, lerLista } from "@/lib/orcamentos/filtros-chips";
+import { FILTRO_RETORNO, whereRetornos } from "@/lib/orcamentos/retorno";
 import { faixaDiaCivil, faixasDiaOuInstante, lerPeriodo, type Periodo } from "@/lib/periodo";
 import { whereDoAvisoOs } from "@/lib/listas/avisos-os";
 import { wherePrazo } from "@/lib/os/prazo-execucao";
@@ -354,6 +355,8 @@ export function whereOrcamentos(empresaId: string, sp: SP, agora = new Date(), d
   // Sem resposta do cliente há 7 ou 15 dias
   const semResposta = lerSemResposta(sp.semResposta);
   if (semResposta) e.push(whereSemResposta(semResposta, agora));
+  // Retornos de hoje e atrasados
+  if (sp.retorno === FILTRO_RETORNO) e.push(whereRetornos(agora));
   if (sp.pedido === FILTRO_AGUARDANDO_PEDIDO) e.push(whereOrcamentoAguardando());
   e.push(...condNegociacao(sp));
   if (e.length) where.AND = e;
