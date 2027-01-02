@@ -181,7 +181,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
 
       {/* Barra enxuta: período (pela data da nota) + busca + "Mais filtros" (painel recolhido) — padrão da casa */}
       <PainelDaLista>
-      <BarraFiltros className="print:hidden"
+      <BarraFiltros enxuta className="print:hidden"
         periodo={<BarraPeriodo rotulo="Data da nota" periodo={filtros.periodo} navegar={navegar} permitirTodos dica="Pela data de autorização da nota (ou de envio, se ainda não autorizada)." />}
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         paramBusca="q" navegar={navegar}
