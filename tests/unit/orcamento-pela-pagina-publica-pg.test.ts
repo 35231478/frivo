@@ -150,6 +150,20 @@ describe.skipIf(!URL_PG)("o orçamento pela página pública, de ponta a ponta (
     expect(await abrir(o.token)).not.toContain("Colégio Fictício");
   });
 
+  it("cliente pessoa física que assina com o próprio CPF: fora do bloco do cliente no documento, o número não aparece", async () => {
+    await prisma.cliente.create({ data: { id: "c2", empresaId: "e1", nome: "Carla Fictícia", cpfCnpj: "52998224725", tipoPessoa: "FISICA" } });
+    const o = await criar({ clienteId: "c2", status: "ENVIADO", enviadoEm: new Date() });
+    expect((await responder("aprovar", o.token, await assinatura(o.id))).status).toBe(200);
+    const h = await abrir(o.token);
+    expect(h).toContain("data-pagamento-orcamento");
+    expect(h).toContain(MASCARADO);
+    // O documento do próprio cliente identifica o orçamento e continua inteiro (decisão D1 da varredura das portas públicas)
+    expect(h.match(new RegExp(CPF_INTEIRO, "g"))).toHaveLength(1);
+    const corte = h.indexOf("data-documento-orcamento");
+    expect(h.slice(0, corte)).not.toMatch(CPF_INTEIRO); // o topo, os avisos e o quadro Pagamento
+    expect((await dados(o.token)).texto).not.toMatch(CPF_INTEIRO);
+  });
+
   it("vencido: o documento fica, sem responder e sem o quadro, mesmo com cobrança ligada a ele", async () => {
     const o = await criar({ status: "ENVIADO", enviadoEm: new Date(), validadeEm: dia(-1) });
     await prisma.contaReceber.create({ data: { empresaId: "e1", clienteId: "c1", orcamentoId: o.id, numero: "CR-900", descricao: "Cobrança", valor: 1000, status: "A_RECEBER", dataVencimento: dia(5) } });
