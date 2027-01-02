@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { respostaPdfIndisponivel } from "@/lib/publico/pdf-indisponivel";
 import { carregarDocumentoAditivo } from "@/lib/projetos/aditivo-server";
+import { quemAssinouMascarado } from "@/lib/publico/cpf-de-quem-assinou";
 import { gerarPdfAditivo } from "@/lib/projetos/aditivo-pdf";
 import { aditivoVencidoNoLink } from "@/lib/publico/validade-server";
 import { respostaPdfArquivo } from "@/lib/pdf/resposta";
@@ -13,7 +14,7 @@ async function responder(req: NextRequest, { params }: { params: Promise<{ token
   const d = await carregarDocumentoAditivo({ token });
   if (!d) return NextResponse.json({ erro: "Aditivo não encontrado. Confira o link com a empresa." }, { status: 404 });
   if (await aditivoVencidoNoLink(token)) return respostaPdfIndisponivel(req, "vencido", () => empresaDoToken("aditivo", token));
-  return respostaPdfArquivo(await gerarPdfAditivo(d), !new URL(req.url).searchParams.get("baixar"));
+  return respostaPdfArquivo(await gerarPdfAditivo({ ...d, aprovacao: quemAssinouMascarado(d.aprovacao) }), !new URL(req.url).searchParams.get("baixar"));
 }
 
 export const GET = rotaDoLink(responder);

@@ -1,3 +1,4 @@
+import { textoCpfDeQuemAssinou } from "@/lib/publico/cpf-de-quem-assinou";
 import { linhaLonga, quebraDaLinha, TextoCorrido } from "@/components/documento/texto-corrido";
 import { MarcaCancelado } from "@/components/orcamento/marca-cancelado";
 import { CabecalhoDasFolhas, nomeDaFolha, CabecalhoDocumento, EmPartes, RodapeDocumento, semCepSolto } from "@/components/documento/timbre-empresa";
@@ -541,7 +542,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
               {orcamento.assinadoCpf && (
                 <div>
                   <span className="text-ink-muted">CPF:</span>{" "}
-                  <span className="text-ink">{formatarCpfCnpj(orcamento.assinadoCpf)}</span>
+                  <span className="text-ink">{textoCpfDeQuemAssinou(orcamento.assinadoCpf)}</span>
                 </div>
               )}
               {orcamento.assinadoEm && (

@@ -1,3 +1,4 @@
+import { textoCpfDeQuemAssinou } from "@/lib/publico/cpf-de-quem-assinou";
 import { linhaLonga, quebraDaLinha, TextoCorrido } from "@/components/documento/texto-corrido";
 import {
   formatarCpfCnpj, formatarData, formatarMoeda, formatarTelefone,
@@ -271,7 +272,7 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false, or
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1 text-sm print:text-xs">
               <div><span className="text-ink-muted">Aprovado por:</span> <span className="font-semibold text-ink">{medicao.assinadoPor}</span></div>
-              {medicao.assinadoCpf && <div><span className="text-ink-muted">CPF:</span> <span className="text-ink">{formatarCpfCnpj(medicao.assinadoCpf)}</span></div>}
+              {medicao.assinadoCpf && <div><span className="text-ink-muted">CPF:</span> <span className="text-ink">{textoCpfDeQuemAssinou(medicao.assinadoCpf)}</span></div>}
               {medicao.dataAprovacao && <div><span className="text-ink-muted">Data:</span> <span className="text-ink">{formatarData(medicao.dataAprovacao, "dd/MM/yyyy 'às' HH:mm")}</span></div>}
             </div>
             <div className="border-2 border-dashed border-success-500/50 rounded-lg p-2 bg-white">

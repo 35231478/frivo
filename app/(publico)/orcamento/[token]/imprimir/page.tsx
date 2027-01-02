@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { OrcamentoDocumento } from "@/components/orcamento/orcamento-documento";
 import { anexosDoDocumento, INCLUDE_DOCUMENTO_ORCAMENTO, metadataDocumentoOrcamento } from "@/lib/orcamentos/documento-server";
+import { comCpfMascarado } from "@/lib/publico/cpf-de-quem-assinou";
 import { PropostaDocumento } from "@/components/orcamento/proposta-documento";
 import { EstiloFolha } from "@/components/documento/estilo-documento";
 import { AutoPrint } from "@/components/orcamento/auto-print";
@@ -58,7 +59,7 @@ async function ImprimirOrcamentoPage({
         <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0" data-folhas>
           {proposta ? (
             <PropostaDocumento
-              orcamento={orcamento}
+              orcamento={comCpfMascarado(orcamento)}
               empresa={orcamento.empresa}
               cliente={orcamento.cliente}
               responsavelTecnico={orcamento.responsavelTecnico}
@@ -66,7 +67,7 @@ async function ImprimirOrcamentoPage({
             />
           ) : (
             <OrcamentoDocumento
-              orcamento={orcamento}
+              orcamento={comCpfMascarado(orcamento)}
               empresa={orcamento.empresa}
               cliente={orcamento.cliente}
               anexos={anexosDoDocumento(orcamento.anexos, `/api/publico/orcamentos/${token}/anexos`)}

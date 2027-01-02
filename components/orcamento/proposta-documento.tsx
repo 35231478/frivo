@@ -1,3 +1,4 @@
+import { textoCpfDeQuemAssinou } from "@/lib/publico/cpf-de-quem-assinou";
 import { rotuloValorNoDocumento } from "@/lib/orcamentos/valor-da-negociacao";
 import { quebraDaLinha, TextoCorrido } from "@/components/documento/texto-corrido";
 import { MarcaCancelado } from "@/components/orcamento/marca-cancelado";
@@ -226,7 +227,7 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1 text-sm print:text-xs">
                 {o.assinadoPor && <div><span className="text-ink-muted">Aprovado por:</span> <span className="font-semibold">{o.assinadoPor}</span></div>}
-                {o.assinadoCpf && <div><span className="text-ink-muted">CPF:</span> {formatarCpfCnpj(o.assinadoCpf)}</div>}
+                {o.assinadoCpf && <div><span className="text-ink-muted">CPF:</span> {textoCpfDeQuemAssinou(o.assinadoCpf)}</div>}
                 {o.assinadoEm && <div><span className="text-ink-muted">Data:</span> {formatarData(o.assinadoEm, "dd/MM/yyyy 'às' HH:mm")}</div>}
               </div>
               {o.assinaturaUrl && (

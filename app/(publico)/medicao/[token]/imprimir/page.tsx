@@ -2,6 +2,7 @@ import { parcelasDaFatura } from "@/lib/faturamento/parcelas-da-fatura";
 import { notFound } from "next/navigation";
 import { orgaoDaFatura } from "@/lib/contratos/publico-server";
 import { prisma } from "@/lib/prisma";
+import { comCpfMascarado } from "@/lib/publico/cpf-de-quem-assinou";
 import { MedicaoDocumento } from "@/components/medicao/medicao-documento";
 import { RelatoriosDaMedicaoSecoes } from "@/components/medicao/relatorios-da-medicao";
 import { relatoriosDaMedicao } from "@/lib/medicao-relatorios-server";
@@ -50,7 +51,7 @@ async function ImprimirMedicaoPage({ params, searchParams }: { params: Promise<{
       <EstiloFolha />
       <div className="min-h-screen bg-surface-page py-6 print:min-h-0 print:bg-white print:py-0 space-y-6">
         <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0" data-folhas>
-          <MedicaoDocumento medicao={medicao} empresa={medicao.empresa} cliente={medicao.cliente} fatura={peloPortal} orgao={orgao} parcelas={parcelas} />
+          <MedicaoDocumento medicao={comCpfMascarado(medicao)} empresa={medicao.empresa} cliente={medicao.cliente} fatura={peloPortal} orgao={orgao} parcelas={parcelas} />
         </div>
         <RelatoriosDaMedicaoSecoes dados={relatorios} impressao
           classeCartao="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0" />

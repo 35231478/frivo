@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { OrcamentoDocumento } from "@/components/orcamento/orcamento-documento";
 import { anexosDoDocumento, INCLUDE_DOCUMENTO_ORCAMENTO, metadataDocumentoOrcamento } from "@/lib/orcamentos/documento-server";
 import { metadataDoOrcamento } from "@/lib/publico/previa-server";
+import { comCpfMascarado } from "@/lib/publico/cpf-de-quem-assinou";
 import { PropostaDocumento } from "@/components/orcamento/proposta-documento";
 import { RespostaPublica } from "@/components/orcamento/resposta-publica";
 import { versaoDoOrcamento } from "@/lib/publico/ja-respondido";
@@ -196,7 +197,7 @@ async function OrcamentoPublicoPage({
           <div className="bg-white rounded-card shadow-card p-6 md:p-10 print:p-0 print:shadow-none" data-documento-orcamento>
             {proposta ? (
               <PropostaDocumento
-                orcamento={orcamento}
+                orcamento={comCpfMascarado(orcamento)}
                 empresa={orcamento.empresa}
                 cliente={orcamento.cliente}
                 responsavelTecnico={orcamento.responsavelTecnico}
@@ -204,7 +205,7 @@ async function OrcamentoPublicoPage({
               />
             ) : (
               <OrcamentoDocumento
-                orcamento={orcamento}
+                orcamento={comCpfMascarado(orcamento)}
                 empresa={orcamento.empresa}
                 cliente={orcamento.cliente}
                 anexos={anexosDoDocumento(orcamento.anexos, `/api/publico/orcamentos/${token}/anexos`)}

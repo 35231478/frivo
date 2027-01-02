@@ -5,6 +5,7 @@ import { destinoDoRelatorioAntigo } from "@/lib/relatorio-os/destino-unico-serve
 import { carregarRelatorioComFotosPeloLink } from "@/lib/relatorio-server";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
 import { osCancelada } from "@/lib/publico/cancelado";
+import { comCpfMascarado } from "@/lib/publico/cpf-de-quem-assinou";
 import { RelatorioDocumento } from "@/components/relatorio/relatorio-documento";
 import { executadoPorDoRelatorio } from "@/lib/relatorio-os/executado-por-server";
 import { AprovacaoRelatorio } from "@/components/relatorio/aprovacao-relatorio";
@@ -84,7 +85,7 @@ async function RelatorioPublicoPage({ params }: { params: Promise<{ token: strin
           )}
 
           <div className="bg-white rounded-card shadow-card p-6 md:p-10 print:p-0 print:shadow-none">
-            <RelatorioDocumento relatorio={relatorio} empresa={empresa} os={os} equipamentos={equipamentos} blocos={blocos} adicionais={adicionais} fotosServico={fotosServico} executadoPor={executadoPor} />
+            <RelatorioDocumento relatorio={comCpfMascarado(relatorio)} empresa={empresa} os={os} equipamentos={equipamentos} blocos={blocos} adicionais={adicionais} fotosServico={fotosServico} executadoPor={executadoPor} />
           </div>
 
           {podeAprovar && <div className="print:hidden"><AprovacaoRelatorio token={token} /></div>}
