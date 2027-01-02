@@ -1,7 +1,7 @@
 /**
  * O DIA INTEIRO SEM SINAL com tudo o que o escritório mudou no mesmo dia (Pacote BQ): uma visita que ficou aberta, uma
- * remarcada depois de feita, uma com o técnico trocado e o checklist editado, num celular só e num envio só, à noite, com
- * resposta perdida e o app fechado no meio. O motor do app, as rotas e o PostgreSQL de verdade. Dados fictícios.
+ * remarcada depois de feita, uma com o técnico trocado, uma com a OS cancelada e o checklist editado, num celular só e num
+ * envio só, à noite, com resposta perdida e o app fechado no meio. O escritório fica sabendo só do que não entrou. O motor do app, as rotas e o PostgreSQL de verdade. Dados fictícios.
  *   PG_TESTE_URL="postgresql://ci:ci@localhost:5432/ci" npx vitest run tests/unit/sem-sinal-dia-completo-pg
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -10,12 +10,11 @@ import { diaSemSinal } from "../util/dia-sem-sinal-pg";
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
-vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
 vi.setConfig({ testTimeout: 60_000 });
 
 const d = diaSemSinal("teste_dia_completo", sessao);
 const hm = (x: Date) => new Date(+x - 3 * 3_600_000).toISOString().slice(11, 16);
-const MUDOU = "Checklist alterado durante a visita", REMARCADA = "Visita iniciada antes da data remarcada";
+const MUDOU = "Checklist alterado durante a visita", REMARCADA = "Visita iniciada antes da data remarcada", NAO_ENTROU = "Registro feito sem sinal não entrou";
 
 describe.skipIf(!URL_PG)("o dia inteiro sem sinal, com o escritório mudando a agenda e o checklist", () => {
   const horas: Record<number, Record<string, Date>> = {}, banco: Record<number, Awaited<ReturnType<typeof d.noBanco>>> = {};
@@ -26,7 +25,7 @@ describe.skipIf(!URL_PG)("o dia inteiro sem sinal, com o escritório mudando a a
     await d.prisma.checklistTipoItem.updateMany({ data: { criadoEm: d.hora(6, 30), atualizadoEm: d.hora(6, 30) } });
     c = await d.celular("t1");
     d.hora(7);
-    for (const n of [1, 2, 3, 4]) await c.motor.baixarRetrato(`a${n}`);
+    for (const n of [1, 2, 3, 4, 5]) await c.motor.baixarRetrato(`a${n}`);
     const { tudoNormalNoEquipamento, estadoDaAtividade } = await import("@/lib/tecnico/offline/estado");
     // O "Tudo normal" leva os itens que marcou, como a tela faz
     const gravar = async (...ops: any[]) => {
@@ -51,6 +50,10 @@ describe.skipIf(!URL_PG)("o dia inteiro sem sinal, com o escritório mudando a a
     d.hora(12);
     await d.escritorio("PUT", "ordens/[id]/atividades/[atividadeId]", { id: "os3", atividadeId: "a3" }, { tecnicoIds: ["t2"], responsavelId: "t2", equipeId: null, equipeIds: [] });
     d.hora(14); horas[4] = await d.visita({ gravar }, 4);
+    // 16:30: a OS da visita 5, já feita, é cancelada
+    d.hora(15, 10); horas[5] = await d.visita({ gravar }, 5);
+    d.hora(16, 30);
+    await d.escritorio("PUT", "ordens/[id]", { id: "os5" }, { status: "CANCELADA" });
 
     // 18:30: volta o sinal; a primeira resposta se perde, o app fecha e o resto sobe
     d.hora(18, 30);
@@ -59,7 +62,7 @@ describe.skipIf(!URL_PG)("o dia inteiro sem sinal, com o escritório mudando a a
     await c.fechar(); await c.abrir();
     await c.subir(20);
     recusadas = await c.recusadas();
-    for (const n of [1, 2, 3, 4, 8]) banco[n] = await d.noBanco(n);
+    for (const n of [1, 2, 3, 4, 5, 8]) banco[n] = await d.noBanco(n);
   }, 180_000);
   afterAll(async () => { await d.descer(); });
 
@@ -87,8 +90,20 @@ describe.skipIf(!URL_PG)("o dia inteiro sem sinal, com o escritório mudando a a
     expect([b.atividade.status, b.atividade.tecnicoId, b.respostas.length, b.fotos.length, b.fotosOs.length, b.materiais.length]).toEqual(["AGENDADA", "t2", 8, 10, 1, 0]);
     expect(hm(b.respostas.find((r: any) => r.equipamentoId === "eq3A" && r.itemId === "insuflamento").respondidoEm)).toBe(hm(horas[3].medicaoA));
     expect(hm(b.fotos.find((f: any) => f.clientId === "foto-3-A-antes1").criadoEm)).toBe(hm(horas[3].antesA));
-    expect(recusadas.length).toBeGreaterThan(0);
-    expect(recusadas.every((r) => /^a3 .*OS com outro técnico: .+ não entra mais\. Fotos, respostas e medições entram\./.test(r))).toBe(true);
+    expect(new Set(recusadas.map((r) => r.slice(0, 2)))).toEqual(new Set(["a3", "a5"]));
+    const da3 = recusadas.filter((r) => r.startsWith("a3 "));
+    expect(da3.every((r) => /^a3 .*OS com outro técnico: .+ não entra mais\. Fotos, respostas e medições entram\./.test(r))).toBe(true);
+  });
+
+  it("a OS cancelada não recebe nada, e o escritório é avisado só das duas visitas que não entraram, com a hora e o motivo", async () => {
+    const b = banco[5], h = horas[5];
+    expect([b.atividade.iniciadaEm, b.respostas.length, b.fotos.length, b.aceite.length]).toEqual([null, 0, 0, 0]);
+    const linhas = (n: number) => banco[n].historico.filter((x: any) => x.acao === NAO_ENTROU).map((x: any) => x.detalhes);
+    expect([1, 2, 4, 8].flatMap(linhas)).toEqual([]);
+    expect(linhas(3)).toEqual([expect.stringContaining(`a chegada (${hm(horas[3].chegada)}). Motivo: OS com outro técnico.`)]);
+    expect(linhas(5)).toEqual([expect.stringContaining(`a chegada (${hm(h.chegada)}). Motivo: OS cancelada.`)]);
+    await vi.waitFor(async () => expect((await d.prisma.pushEnvio.findMany({ where: { usuarioId: "uE", tipo: "NAO_ENTROU" }, select: { titulo: true } })).map((x: any) => x.titulo).sort())
+      .toEqual(["Registro do app não entrou: OS-0003", "Registro do app não entrou: OS-0005"]), { timeout: 5000 });
   });
 
   it("a visita que o escritório deixou aberta não segurou o dia nem mudou; nada entrou em dobro", async () => {

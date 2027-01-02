@@ -35,9 +35,9 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | BN | 28: de #2625 a #2636, de #2638 a #2652 e o #2682 | `claude/pacote-bn`, sobre a master com o BM | `9b0270f65` | #2676, já na master |
 | BO | 47: de #2653 a #2675, de #2677 a #2681 e de #2683 a #2701 | `claude/pacote-bo`, sobre a master com o BN | `0e6f2f766` | #2728, já na master |
 | BP | 27: de #2702 a #2727 e o #2729 | `claude/pacote-bp`, sobre a master com o BO | `9c40a7a98` | #2749, já na master |
-| BQ | 41: de #2730 a #2748 e de #2750 a #2771 | `claude/pacote-bq`, sobre a master com o BP | a ponta do ramo | em PR, à espera da CI e do merge |
+| BQ | 42: de #2730 a #2748 e de #2750 a #2772 | `claude/pacote-bq`, sobre a master com o BP | a ponta do ramo | em PR, à espera da CI e do merge |
 
-- **O que chegar agora:** a lista do BQ está fechada. O que vier depois do #2771 vai para o BR.
+- **O que chegar agora:** a lista do BQ está fechada. O que vier depois do #2772 vai para o BR.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -541,13 +541,13 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 
 ### BQ
 
-- **PRs, na ordem:** #2732, #2734, #2735, #2736, #2731, #2762, #2763, #2764, #2765, #2766, #2737 a #2745, #2755, #2730, #2750, #2751, #2756, #2746, #2747, #2748, #2752, #2753, #2754, #2757 a #2761, #2767, #2733 e #2768 a #2771.
+- **PRs, na ordem:** #2732, #2734, #2735, #2736, #2731, #2762, #2763, #2764, #2765, #2766, #2737 a #2745, #2755, #2730, #2750, #2751, #2756, #2746, #2747, #2748, #2752, #2753, #2754, #2757 a #2761, #2767, #2733 e #2768 a #2772.
 - **Inter:** nenhuma linha da emissão mudou.
 - **Conflitos:** ficam os dois lados. Nas listas de registro da Frivo IA (#2750, #2751 e #2756), todas as linhas: compra, chamado, separação e envio do orçamento.
 - **Acerto de texto:** em Envio do relatório, o automático diz que, sem contato marcado, o relatório vai para o e-mail do cadastro do cliente (#2712).
 - **Cruzamentos com teste:**
   - página pública do orçamento em rascunho, ajuste pedido, versão nova, aprovado, pago, vencido e cancelado, no mesmo link (#2739, #2742, #2744, #2745 e #2755). O rascunho nunca mostra o quadro Pagamento, e o CPF de quem assinou só sai mascarado;
-  - dia inteiro sem sinal num celular só: visita aberta, remarcada, técnico trocado e checklist editado, num envio à noite (#2733 e #2768 a #2771);
+  - dia inteiro sem sinal num celular só: visita aberta, remarcada, técnico trocado, OS cancelada e checklist editado, num envio à noite. O escritório é avisado só do que não entrou (#2733 e #2768 a #2772);
   - mesma obra com aditivo aprovado: entrada do orçamento, valor vigente e custo do aditivo (#2748, #2754 e #2761);
   - coluna Terceiros igual na tela da Margem de lucro e no Exportar (#2752).
 
@@ -606,7 +606,7 @@ Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, 
 
 ## Como retomar
 
-1. **BQ:** esperar a CI e o merge. O BR começa depois, com o que chegar após o #2771.
+1. **BQ:** esperar a CI e o merge. O BR começa depois, com o que chegar após o #2772.
 2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
 3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.
