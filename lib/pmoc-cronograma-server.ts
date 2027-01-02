@@ -30,8 +30,8 @@ import { ACAO_JUSTIFICOU, ACAO_RETIROU_JUSTIFICATIVA, justificativasDoHistorico 
 import { plural } from "@/lib/texto/plural";
 import { SELECT_COMECOU, visitaComecou } from "@/lib/os/comecou";
 import {
-  comDescricaoDoContrato, descricaoDaOs, equipamentoNoItem, equipamentosSemCronograma, execucaoPendente, execucoesDesejadas, periodoDaOs, planejarCronograma,
-  nomeComPmoc, resumirPlano, soCriar, soDoEquipamento, type EstadoCronograma, type ExecucaoExistente, type ItemCronograma, type MotivoSemGerar, type OsDaExecucao,
+  comDescricaoDoContrato, descricaoDaOs, entregaDosEquipamentos, equipamentoNoItem, equipamentosSemCronograma, execucaoPendente, execucoesDesejadas, periodoDaOs, planejarCronograma,
+  nomeComPmoc, resumirPlano, soCriar, soDoEquipamento, type EntregaDaObra, type EstadoCronograma, type ExecucaoExistente, type ItemCronograma, type MotivoSemGerar, type OsDaExecucao,
   type PlanoCronograma, type ResumoPlano,
 } from "@/lib/pmoc-cronograma";
 
@@ -375,6 +375,8 @@ export interface CronogramaTela {
   motivo: MotivoSemGerar | null;
   /** O que "Reagendar atividades" faria agora */
   previa: ResumoPlano;
+  /** A entrega da obra que instalou os equipamentos do plano: a primeira preventiva sugerida sai dela */
+  entrega?: EntregaDaObra | null;
   /** O que o formulário do item oferece (só o que é desta empresa e deste plano) */
   opcoes: OpcoesCronograma;
   /** PMOC B-1: o executor padrão do plano ("Técnico Fulano" / "Equipe X"), para o item mostrar o que herda */
@@ -390,6 +392,11 @@ export interface OpcoesCronograma {
   /** Equipamentos ativos do plano */
   equipamentos: { id: string; rotulo: string; local: string | null }[];
 }
+
+/** A obra que instalou o equipamento, para a primeira preventiva */
+export const SELECT_ENTREGA = { projeto: { select: { numero: true, situacao: true, dataEntrega: true } } } as const;
+export const entregaDoEquipamento = (p: { numero: string; situacao: string; dataEntrega: Date | null } | null): EntregaDaObra | null =>
+  p?.dataEntrega && ["ENTREGUE", "ENCERRADO"].includes(p.situacao) ? { dia: dataISO(p.dataEntrega)!, obra: p.numero } : null;
 
 const MAX_OS_NA_TELA = 200;
 
@@ -441,7 +448,7 @@ export async function lerCronograma(pmocId: string, empresaId: string, agora: Da
     prisma.tipoEquipamentoCustom.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, chaveEnum: true }, orderBy: { nome: "asc" } }),
     prisma.pmocEquipamento.findMany({
       where: { pmocId, equipamento: { ativo: true, unidade: { clienteId: c.clienteId } } }, orderBy: { criadoEm: "asc" },
-      select: { equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true, unidade: { select: { nome: true } } } } },
+      select: { equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true, unidade: { select: { nome: true } }, ...SELECT_ENTREGA } } },
     }),
   ]);
   const ativos = c.estado.equipamentos.filter((e) => e.ativo);
@@ -460,6 +467,7 @@ export async function lerCronograma(pmocId: string, empresaId: string, agora: Da
     ordens: [...futuras, ...passadas].slice(0, MAX_OS_NA_TELA), totais: { futuras: futuras.length, passadas: passadas.length },
     feriados: { datas: [...(c.estado.feriados?.datas ?? [])], todoAno: [...(c.estado.feriados?.todoAno ?? [])] },
     motivo: plano.motivo, previa: resumirPlano(plano),
+    entrega: entregaDosEquipamentos(doPlano.map(({ equipamento }) => ({ entrega: entregaDoEquipamento(equipamento.projeto) }))),
     executorPlano,
     executorContrato: executorPlano ? null : await nomeDoExecutorPlano({ tecnicoPadraoId: c.contrato?.tecnicoPreventivaId ?? null, equipePadraoId: c.contrato?.equipePreventivaId ?? null }),
   };

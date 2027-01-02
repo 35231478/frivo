@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  FREQUENCIAS, descricaoDaOs, equipamentoNoItem, equipamentosSemCronograma, escopoDoItem, execucaoPendente, itemCronogramaSchema, motivoSemGerar,
+  FREQUENCIAS, entregaDosEquipamentos, primeiraPreventiva, descricaoDaOs, equipamentoNoItem, equipamentosSemCronograma, escopoDoItem, execucaoPendente, itemCronogramaSchema, motivoSemGerar,
   FIM_SEMANA_PADRAO, FINS_DE_SEMANA, execucoesDesejadas, nomeComPmoc, prevalece,
   ocorrenciasDoItem, periodoDaOs, planejarCronograma, planoTemMudanca, proximaOcorrencia, resumirPlano, rotuloFrequencia, soCriar, textoResultado,
   type EquipamentoPlano, type EstadoCronograma, type ExecucaoExistente, type ItemCronograma, type OsDaExecucao, type PlanoCronograma,
@@ -639,5 +639,22 @@ describe("cronograma: textos", () => {
     expect(textoResultado({ criadas: [1], incluidos: 1, movidas: 1, retirados: 1, canceladas: 1 })).toBe("1 OS criada · 1 equipamento incluído · 1 OS com data nova · 1 equipamento retirado · 1 OS cancelada");
     expect(textoResultado({ criadas: 12, incluidos: 0, movidas: 2, retirados: 3, canceladas: 0 })).toBe("12 OS criadas · 2 OS com data nova · 3 equipamentos retirados");
     expect(textoResultado({ criadas: [], incluidos: 0, movidas: 0, retirados: 0, canceladas: 0 })).toBe("");
+  });
+});
+
+describe("a primeira preventiva depois da entrega da obra", () => {
+  const entrega = { dia: "2027-01-31", obra: "OBR-1" };
+  it("um período depois, no dia da entrega (até 28); período já passado, sem entrega ou intervalo inválido: sem sugestão", () => {
+    expect(primeiraPreventiva(entrega, 1, "2027-02-01")).toEqual({ dataInicio: "2027-02-28", diaExecucao: 28 });
+    expect(primeiraPreventiva({ dia: "2026-11-15", obra: "OBR-1" }, 3, "2026-11-20")).toEqual({ dataInicio: "2027-02-15", diaExecucao: 15 });
+    expect(primeiraPreventiva(entrega, 1, "2027-03-01")).toBeNull();
+    expect(primeiraPreventiva(null, 1, "2027-02-01")).toBeNull();
+    expect(primeiraPreventiva(entrega, Number.NaN, "2027-02-01")).toBeNull();
+  });
+  it("só quando todos vieram de obra entregue, e vale a entrega mais recente", () => {
+    const outra = { dia: "2027-02-10", obra: "OBR-2" };
+    expect(entregaDosEquipamentos([{ entrega }, { entrega: outra }])).toEqual(outra);
+    expect(entregaDosEquipamentos([{ entrega }, { entrega: null }])).toBeNull();
+    expect(entregaDosEquipamentos([])).toBeNull();
   });
 });

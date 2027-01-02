@@ -167,6 +167,24 @@ describe.skipIf(!URL_PG)("Proposta vira plano: os planos de manutenção do cont
     expect(hist).toEqual([{ acao: expect.stringMatching(/^Plano criado em rascunho a partir do contrato CT-/), detalhes: expect.stringContaining("Vigência: 01/02/2027 a 31/01/2028. 2 equipamentos do local."), usuarioId: "uA" }]);
   });
 
+  it("equipamentos de uma obra entregue: a primeira preventiva do rascunho sai um período depois da entrega", async () => {
+    const obra = await prisma.projeto.create({ data: { empresaId: "e1", numero: "OBR-9", titulo: "Obra (fictícia)", clienteId: "c1", situacao: "ENTREGUE", dataEntrega: new Date("2027-02-15") } });
+    await prisma.equipamento.updateMany({ where: { id: { in: ["q1", "q2"] } }, data: { projetoId: obra.id } });
+    try {
+      const k = await propostaConvertida({ diaExecucao: null });
+      expect((await chamar("doContrato", "POST", { corpo: { contratoId: k } })).status).toBe(201);
+      const por = Object.fromEntries((await planos(k)).map((p: any) => [p.unidadeId, p.cronograma[0]]));
+      // Trimestral: 15/02 + 3 meses. O local sem obra continua no início do contrato
+      expect([iso(por.u1.dataInicio), por.u1.diaExecucao]).toEqual(["2027-05-15", 15]);
+      expect(iso(por.u2.dataInicio)).toBe("2027-02-01");
+      // O dia escolhido na proposta fica, no mês sugerido
+      await prisma.pmoc.deleteMany({}); await prisma.orcamento.update({ where: { id: "o1" }, data: { diaExecucao: 10 } });
+      expect((await chamar("doContrato", "POST", { corpo: { contratoId: k } })).status).toBe(201);
+      const u1 = (await planos(k)).find((p: any) => p.unidadeId === "u1").cronograma[0];
+      expect([iso(u1.dataInicio), u1.diaExecucao]).toEqual(["2027-05-10", 10]);
+    } finally { await prisma.equipamento.updateMany({ data: { projetoId: null } }); await prisma.projeto.deleteMany({}); }
+  });
+
   it("repetir não duplica, e dois pedidos ao mesmo tempo também não", async () => {
     const k = await propostaConvertida();
     const [a, b] = await Promise.all([chamar("doContrato", "POST", { corpo: { contratoId: k } }), chamar("doContrato", "POST", { corpo: { contratoId: k } })]);
