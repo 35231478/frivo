@@ -818,3 +818,33 @@ describe("cancelar nota autorizada (Financeiro › Cancelar NFS-e)", () => {
     expect(txt($('[data-tabela] [data-pedido-cancelamento="EM_ANALISE"]'))).toBe("Cancelamento em análise");
   });
 });
+
+describe("02/01: a lista mais cedo na tela", () => {
+  const pendencia = (id: string) => ({ id, titulo: `Item ${id}`, detalhe: "Falta enviar.", estado: "DESCONFIGURADO", trava: true, href: "/configuracoes", botao: "Enviar" });
+  const aviso = async (ids: string[]) => {
+    const { SituacaoEmissao } = await import("@/components/fiscal/situacao-emissao");
+    caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+    const s = { nivel: "travada", titulo: "Emissão de NFS-e não liberada", ambiente: "Homologação (testes)", hrefConfig: "/configuracoes", certificadoAte: null, pendencias: ids.map(pendencia) };
+    await act(async () => { root.render(createElement(SituacaoEmissao, { s } as any)); });
+    return $("[role=alert]")!;
+  };
+  it("uma pendência: o aviso fiscal inteiro continua, numa faixa só no computador", async () => {
+    const a = await aviso(["a1"]);
+    expect(txt(a)).toContain("Emissão de NFS-e não liberada");
+    expect(txt(a)).toContain("Homologação (testes)");
+    expect(txt(a)).toContain("Falta enviar.");
+    expect(a.className).toContain("xl:flex");
+  });
+  it("duas pendências: uma por linha, como antes", async () => {
+    const a = await aviso(["a1", "im"]);
+    expect($$("[data-pendencia-emissao]", a)).toHaveLength(2);
+    expect(a.className).not.toContain("xl:flex");
+  });
+  it("o cartão do celular mantém todos os campos, na mesma ordem", async () => {
+    await tela();
+    const t = txt($('[data-cartoes] [data-nota="nD"]'));
+    const ordem = ["Falha na emissão", "A prefeitura não aceita", "Hospital Santa Clara", "60.701.190/0001-04", "Nº", "R$ 300,00", "Fatura 2026-0015", "Homologação"].map((x) => t.indexOf(x));
+    expect(ordem, t).not.toContain(-1);
+    expect(ordem).toEqual([...ordem].sort((a, b) => a - b));
+  });
+});

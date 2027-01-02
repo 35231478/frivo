@@ -57,6 +57,12 @@ export function NotasCentralView({ dados, emissao = null }: { dados: DadosCentra
   return <SelecaoLinhasProvider idsPagina={dados.notas.map((n) => n.id)}><NotasCentralCorpo dados={dados} emissao={emissao} /></SelecaoLinhasProvider>;
 }
 
+/** Três quadros por linha no celular: o rótulo um ponto menor não encosta na ⓘ e o valor não quebra no meio dos centavos */
+const QUADROS_NO_CELULAR = cn(
+  "max-md:[&_[data-card-rotulo].px-4]:pl-0 max-md:[&_[data-card-rotulo].px-4]:pr-5",
+  "max-md:[&_[data-card-rotulo]]:text-[11px] max-lg:[&_[data-card-valor]]:text-sm",
+  "max-lg:[&_[data-card-valor]]:tracking-tight max-[379px]:[&_[data-card-valor]]:text-[13px]",
+);
 const DICA_EM_ABERTO = "Faturas do período prontas para virar nota: aprovadas, com o pedido do cliente recebido, ainda sem NFS-e.";
 const DICA_TOTAL_PERIODO = "A soma das cinco partes: em aberto, em transmissão, emitidas, com falha e canceladas. Cada fatura conta uma vez só.";
 const DICAS_PARTES = {
@@ -157,11 +163,11 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
   );
 
   return (
-    <div className="space-y-3" data-notas-central>
+    <div className={cn("space-y-3", QUADROS_NO_CELULAR)} data-notas-central>
       {/* Impressão: folha deitada, as colunas da tela cabem; janela aberta não vai ao papel */}
       <style>{"@media print { @page { size: A4 landscape; margin: 1cm; } [role=dialog] { display: none !important; } }"}</style>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 className="page-title">Notas fiscais de serviço</h1>
+      <div className="flex flex-wrap items-center gap-x-3 max-md:gap-x-1 gap-y-2">
+        <h1 className="page-title max-md:!text-lg">Notas fiscais de serviço</h1>
         <Dica texto="NFS-e emitidas pelo PlugNotas a partir das faturas e das OS concluídas." rotulo="Notas fiscais de serviço" lado="direita" />
         {/* Os botões do topo do Conta Azul: Nova venda, Exportar, Imprimir e Mais ações */}
         <BotoesTopoNotas />
@@ -220,7 +226,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
       {/* A faixa do período (e do ambiente escolhido), na ordem e no jeito do Conta Azul: a quantidade no rótulo e o valor
           embaixo. "Em aberto" são as faturas ainda sem nota. O total é a soma das cinco partes
           (totalDoPeriodo) */}
-      <FaixaQuantidade rotuloAcessivel="Notas do período" ativa={filtros.situacao || "periodo"} onEscolher={escolherParte} partes={[
+      <FaixaQuantidade semRolar rotuloAcessivel="Notas do período" ativa={filtros.situacao || "periodo"} onEscolher={escolherParte} partes={[
         { id: "aberto", rotulo: "Em aberto", cor: "text-previsto-texto", q: resumo.aberto.q, v: resumo.aberto.v, dica: DICA_EM_ABERTO },
         { id: "transmissao", rotulo: "Em transmissão", cor: "text-atencao-texto", ...resumo.transmissao, dica: DICAS_PARTES.transmissao },
         { id: "emitidas", rotulo: "Emitidas", cor: "text-ok-texto", ...resumo.emitidas, dica: DICAS_PARTES.emitidas },
@@ -247,7 +253,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
                   { id: "origem", titulo: "Venda", largura: 168 },
                   { id: "tomador", titulo: "Cliente", obrigatoria: true, minimo: 180 },
                   { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true, ordenar: "valor" satisfies OrdemNotas },
-                  { id: "situacao", titulo: "Situação", largura: 200, obrigatoria: true },
+                  { id: "situacao", titulo: "Situação", largura: 240, obrigatoria: true },
                   { id: "ambiente", titulo: "Ambiente", largura: 120 },
                   { id: "acoes", titulo: "Ações", fixa: true, largura: 96, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
                 ]}
@@ -283,21 +289,23 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
             <LugarBarraCartoes tela="notas-fiscais" className="md:hidden print:hidden" />
             <ul className="md:hidden print:hidden divide-y divide-surface-border" data-cartoes>
               {dados.notas.map((n) => (
-                <li key={n.id} className={cn("p-3 space-y-2", notaComFalha(n.status) && "border-l-4 border-l-atrasado", selecionados.has(n.id) && "bg-primary-50")} data-nota={n.id} data-status={n.status} data-selecionada={selecionados.has(n.id) ? "" : undefined}>
+                <li key={n.id} className={cn("px-3 py-2 space-y-0.5", notaComFalha(n.status) && "border-l-4 border-l-atrasado", selecionados.has(n.id) && "bg-primary-50")} data-nota={n.id} data-status={n.status} data-selecionada={selecionados.has(n.id) ? "" : undefined}>
                   <div className="flex items-start justify-between gap-2">
-                    {comSelecao && <div className="pt-0.5 w-4 shrink-0"><CheckboxSelecao id={n.id} rotulo={n.numero ? `nota ${n.numero}` : n.tomadorNome} /></div>}
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <Situacao n={n} />
-                      <p className="font-medium text-ink truncate">{n.tomadorNome}</p>
-                      <p className="text-xs text-ink-subtle">{formatarDocumento(n.tomadorCpfCnpj)}</p>
+                    {comSelecao && <div className="pt-0.5 w-5 shrink-0"><CheckboxSelecao id={n.id} rotulo={n.numero ? `nota ${n.numero}` : n.tomadorNome} /></div>}
+                    <div className="min-w-0 flex-1 text-xs text-ink-muted">
+                      <div className="mb-1"><Situacao n={n} /></div>
+                      <p className="truncate text-base leading-tight font-medium text-ink">{n.tomadorNome}</p>
+                      <p className="text-ink-subtle">{formatarDocumento(n.tomadorCpfCnpj)}</p>
                     </div>
                     {acoesDe(n)}
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-ink-muted">
-                    <span>Nº <span className="font-mono text-ink">{n.numero ?? "—"}</span>{n.rpsNumero && ` · RPS ${n.rpsNumero}`} · <DataNota n={n} /></span>
-                    <span className="font-semibold text-sm text-ink tabular-nums">{formatarMoeda(n.valorServicos)}</span>
+                  <div className={cn("text-xs text-ink-muted", comSelecao && "pl-7")}>
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                      <span>Nº <span className="font-mono text-ink">{n.numero ?? "—"}</span>{n.rpsNumero && ` · RPS ${n.rpsNumero}`} · <DataNota n={n} /></span>
+                      <span className="font-semibold text-sm text-ink tabular-nums">{formatarMoeda(n.valorServicos)}</span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2"><Origem n={n} emLinha /><SeloAmbiente a={n.ambiente} /></div>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><Origem n={n} /><SeloAmbiente a={n.ambiente} /></div>
                 </li>
               ))}
             </ul>
@@ -339,7 +347,7 @@ const BORDA_FALHA_LINHA = "[&>td:first-child]:shadow-[inset_3px_0_0_0] [&>td:fir
 function Situacao({ n }: { n: NotaLinha }) {
   const falhou = notaComFalha(n.status);
   return (
-    <div className="space-y-1 max-w-[190px]">
+    <div className="space-y-1 min-w-0 md:max-w-[300px]">
       <StatusPill tom={TOM_STATUS_NOTA[n.status] ?? "previsto"} tamanho="sm" data-situacao={n.status}>
         {(n.status === "ENVIANDO" || n.status === "PROCESSANDO") && <Loader2 className="w-3 h-3 animate-spin" />}{n.statusLabel}
       </StatusPill>
@@ -371,14 +379,15 @@ function SeloNegociacao({ n }: { n: NotaLinha }) {
     </span>
   );
 }
-function Origem({ n }: { n: NotaLinha }) {
+function Origem({ n, emLinha }: { n: NotaLinha; /** No cartão do celular: a venda e o tipo na mesma linha */ emLinha?: boolean }) {
   const os = n.ordemServicoId && n.osNumero && n.origem === "OS";
   // O perfil somente leitura (Contador) não abre a OS nem a medição: a origem aparece em texto
   const { somenteLeitura } = usePermissoes();
+  const classe = emLinha ? "inline-flex flex-wrap items-center gap-x-2" : "inline-flex flex-col gap-0.5";
   const medicao = n.medicaoRotulo ?? (n.medicaoNumero ? rotuloMedicao({ numero: n.medicaoNumero }) : "");
   if (somenteLeitura) {
     return (
-      <span className="inline-flex flex-col gap-0.5" data-origem>
+      <span className={classe} data-origem>
         {os && <span className="whitespace-nowrap">OS {n.osNumero}</span>}
         {n.medicaoId && n.medicaoNumero && <span className={cn("whitespace-nowrap", os && "text-xs text-ink-muted")}>{medicao}</span>}
         {!os && !n.medicaoId && <span className="text-ink-subtle">—</span>}
@@ -387,7 +396,7 @@ function Origem({ n }: { n: NotaLinha }) {
     );
   }
   return (
-    <span className="inline-flex flex-col gap-0.5" data-origem>
+    <span className={classe} data-origem>
       {os && <LinkSePode prefetch={false} href={hrefOs(n.ordemServicoId!)} className="text-acento hover:underline whitespace-nowrap">OS {n.osNumero}</LinkSePode>}
       {n.medicaoId && n.medicaoNumero && (
         <LinkSePode prefetch={false} href={hrefMedicao(n.medicaoId)} className={cn("hover:underline whitespace-nowrap", os ? "text-xs text-ink-muted" : "text-acento")}>{medicao}</LinkSePode>
