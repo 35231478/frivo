@@ -153,6 +153,30 @@ export function ocorrenciasDoItem(item: DatasDoItem, dataExpiracao: string, feri
   }).map((o) => ({ periodo: o.periodo, data: o.data }));
 }
 
+/** A entrega da obra que instalou os equipamentos do plano */
+export interface EntregaDaObra { dia: string; obra: string }
+
+/**
+ * A entrega que vale para a primeira preventiva: a mais recente, quando TODOS os equipamentos vieram de obra entregue (um
+ * aparelho antigo no meio não espera a entrega de outro). null = sem sugestão.
+ */
+export function entregaDosEquipamentos(equipamentos: readonly { entrega: EntregaDaObra | null }[]): EntregaDaObra | null {
+  if (!equipamentos.length || equipamentos.some((e) => !e.entrega)) return null;
+  return equipamentos.map((e) => e.entrega!).reduce((m, x) => (x.dia > m.dia ? x : m));
+}
+
+/**
+ * A primeira preventiva de quem acabou de receber a obra: um período (o intervalo do item) depois da entrega, e não no dia
+ * seguinte. Só sugere: a data e o dia seguem editáveis. Período já passado: null (o item começa hoje, como sempre).
+ */
+export function primeiraPreventiva(entrega: EntregaDaObra | null | undefined, intervaloMeses: number, hoje: string): { dataInicio: string; diaExecucao: number } | null {
+  if (!entrega || !Number.isInteger(intervaloMeses) || intervaloMeses < 1) return null;
+  const [a, m, d] = entrega.dia.split("-").map(Number);
+  const dia = Math.min(d, DIA_EXECUCAO_MAX);
+  const dataInicio = diaCivilUTC(a, m - 1 + intervaloMeses, dia).toISOString().slice(0, 10);
+  return dataInicio < hoje ? null : { dataInicio, diaExecucao: dia };
+}
+
 /** A próxima execução de um item a partir de hoje (null = não há mais nenhuma dentro do plano) */
 export function proximaOcorrencia(item: DatasDoItem, dataExpiracao: string, agora: Date = new Date(), feriados?: FeriadosDaEmpresa): Ocorrencia | null {
   const hoje = hojeISO(agora);

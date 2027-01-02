@@ -21,7 +21,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { dataBR, hojeISO } from "@/lib/pmoc";
 import {
   DIA_EXECUCAO_MAX, FIM_SEMANA_CURTO, FIM_SEMANA_PADRAO, FINS_DE_SEMANA, FREQUENCIAS, INTERVALO_MESES_MAX, TEXTO_SEM_GERAR, escopoDoItem,
-  ocorrenciasDoItem, rotuloFrequencia, textoResultado, type EscopoItem, type FimSemana, type ResumoPlano,
+  ocorrenciasDoItem, primeiraPreventiva, rotuloFrequencia, textoResultado, type EscopoItem, type FimSemana, type ResumoPlano,
 } from "@/lib/pmoc-cronograma";
 import { ROTULO_VISITA, situacaoDaVisita, type SituacaoVisita } from "@/lib/pmoc-cumprimento";
 import type { CronogramaTela, ItemCronogramaTela, OsDoCronograma } from "@/lib/pmoc-cronograma-server";
@@ -419,11 +419,14 @@ function ModalItem({ item, dados, dataExpiracao, url, onFechar, onSalvo }: {
   item: ItemCronogramaTela | null; dados: CronogramaTela; dataExpiracao: string; url: string;
   onFechar: () => void; onSalvo: (c: CronogramaTela, texto: string) => void;
 }) {
+  // Equipamentos de uma obra entregue: a primeira preventiva sai um período depois da entrega, até alguém mexer na data
+  const sugerida = (meses: number) => (item ? null : primeiraPreventiva(dados.entrega, meses, hojeISO()));
+  const [dataMexida, setDataMexida] = useState(false);
   const [f, setF] = useState<FormItem>(() => ({
     escopo: item ? escopoDoItem(item) : "TODOS",
     tipoEquipamentoId: item?.tipoEquipamentoId ?? "", equipamentoId: item?.equipamentoId ?? "",
     tipoOsId: item?.tipoOsId ?? (dados.opcoes.tiposOs.length === 1 ? dados.opcoes.tiposOs[0].id : ""),
-    dataInicio: item?.dataInicio ?? hojeISO(), intervaloMeses: String(item?.intervaloMeses ?? 1), diaExecucao: String(item?.diaExecucao ?? ""),
+    dataInicio: item?.dataInicio ?? sugerida(1)?.dataInicio ?? hojeISO(), intervaloMeses: String(item?.intervaloMeses ?? 1), diaExecucao: String(item?.diaExecucao ?? sugerida(1)?.diaExecucao ?? ""),
     fimSemana: item?.fimSemana ?? FIM_SEMANA_PADRAO,
     // PMOC B-1: "" = o padrão do plano; "t:<id>" / "e:<id>" = troca só neste item
     executor: codificarExecutor({ tecnicoId: item?.tecnicoId, equipeId: item?.equipeId }),
@@ -445,6 +448,13 @@ function ModalItem({ item, dados, dataExpiracao, url, onFechar, onSalvo }: {
   const outrosItens = dados.itens.filter((i) => i.id !== item?.id).length;
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
+
+  /** O intervalo mudou: a data sugerida acompanha; a que a pessoa escolheu fica */
+  const mudarIntervalo = (v: string) => setF((x) => {
+    const s = dataMexida || !dados.entrega || item ? null : sugerida(Number(v));
+    return { ...x, intervaloMeses: v, ...(s ? { dataInicio: s.dataInicio, diaExecucao: String(s.diaExecucao) } : !dataMexida && dados.entrega && !item && Number(v) >= 1 ? { dataInicio: hojeISO() } : {}) };
+  });
+  const naSugestao = !dataMexida && sugerida(Number(f.intervaloMeses))?.dataInicio === f.dataInicio;
 
   // O que já está gravado continua escolhível mesmo que tenha saído das opções (tipo inativado, equipamento inativo)
   const tiposOs = useMemo(() => (item && !dados.opcoes.tiposOs.some((t) => t.id === item.tipoOsId) ? [...dados.opcoes.tiposOs, { id: item.tipoOs.id, nome: item.tipoOs.nome }] : dados.opcoes.tiposOs), [item, dados.opcoes.tiposOs]);
@@ -515,19 +525,19 @@ function ModalItem({ item, dados, dataExpiracao, url, onFechar, onSalvo }: {
               {tiposOs.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
             </Select>
           </FormField>
-          <FormField label="Data de início" required>
-            <InputData aria-label="Data de início" value={f.dataInicio} onChange={(iso) => set("dataInicio", iso)} />
+          <FormField label="Data de início" required hint={naSugestao ? `Sugestão: ${Number(f.intervaloMeses) === 1 ? "1 mês" : `${f.intervaloMeses} meses`} após a entrega da ${dados.entrega!.obra}.` : undefined}>
+            <InputData aria-label="Data de início" value={f.dataInicio} onChange={(iso) => { setDataMexida(true); set("dataInicio", iso); }} />
           </FormField>
         </FormGrid>
         <FormGrid cols={3}>
           <FormField label="Frequência" required>
-            <SeletorFrequencia meses={f.intervaloMeses} onChange={(v) => set("intervaloMeses", v)} />
+            <SeletorFrequencia meses={f.intervaloMeses} onChange={mudarIntervalo} />
           </FormField>
           <FormField label="A cada (meses)" required>
-            <Input aria-label="A cada quantos meses" type="number" inputMode="numeric" min={1} max={INTERVALO_MESES_MAX} step={1} value={f.intervaloMeses} onChange={(e) => set("intervaloMeses", e.target.value)} />
+            <Input aria-label="A cada quantos meses" type="number" inputMode="numeric" min={1} max={INTERVALO_MESES_MAX} step={1} value={f.intervaloMeses} onChange={(e) => mudarIntervalo(e.target.value)} />
           </FormField>
           <FormField label="Dia de execução" required hint="De 1 a 28">
-            <Input aria-label="Dia de execução" type="number" inputMode="numeric" min={1} max={DIA_EXECUCAO_MAX} step={1} value={f.diaExecucao} onChange={(e) => set("diaExecucao", e.target.value)} placeholder="Ex: 25" />
+            <Input aria-label="Dia de execução" type="number" inputMode="numeric" min={1} max={DIA_EXECUCAO_MAX} step={1} value={f.diaExecucao} onChange={(e) => { setDataMexida(true); set("diaExecucao", e.target.value); }} placeholder="Ex: 25" />
           </FormField>
         </FormGrid>
         <FormGrid>
