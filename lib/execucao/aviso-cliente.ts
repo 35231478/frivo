@@ -194,7 +194,7 @@ export async function avisarCliente(ctx: ContextoExecucao, d: AvisoCliente, relo
   const { empresaId, atividade } = ctx;
   const { registradoEm, atrasoMs } = horarioDoToque(relogio.em, agora.getTime(), relogio.agoraAparelho);
   // N4 (decisão do Edione): OS de dia futuro não tem "Cheguei" nem "A caminho" no app — nada é gravado, ninguém é avisado
-  const futuro = await travaDiaFuturo(ctx, registradoEm);
+  const futuro = await travaDiaFuturo(ctx, registradoEm, relogio);
   if (futuro) return { ok: false, status: 409, erro: futuro } as ResultadoAcao<never>;
   // "Cheguei" é começar: o cliente que exige o pedido dele ANTES da execução (lib/pedido-cliente) trava aqui, antes de
   // registrar a chegada — o técnico vê o motivo e o escritório informa o pedido (ou libera)
