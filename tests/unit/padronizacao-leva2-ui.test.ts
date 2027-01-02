@@ -688,8 +688,8 @@ describe("uso: 'Editando este item do orçamento' (detalhe do orçamento)", () =
     expect($("[data-editar-no-contexto]")).toBeNull();
   });
 
-  it("documento: o lápis só existe na tela do escritório (edicaoLinhas) e fica fora da impressão; o do cliente não tem", async () => {
-    const { OrcamentoDocumento } = await import("@/components/orcamento/orcamento-documento");
+  it("aba Itens: o lápis fica fora da impressão; o do cliente não tem", async () => {
+    const { OrcamentoDocumento, TabelaGrupo } = await import("@/components/orcamento/orcamento-documento");
     const orcamento = {
       codigo: "2026-0001", nome: "Orçamento", status: "RASCUNHO", criadoEm: new Date("2026-11-01"), totalServicos: 1680, totalProdutos: 125, totalGeral: 1805, desconto: 0, tipoDesconto: "VALOR",
       // serviço com materiais: unitário efetivo 840 (base 800 + ajuste 40), 2 unidades
@@ -697,7 +697,11 @@ describe("uso: 'Editando este item do orçamento' (detalhe do orçamento)", () =
       produtos: [{ id: "p1", descricao: "Fita", quantidade: 3, valorUnitario: 15, valorTotal: 45, observacao: null }, { id: "p2", descricao: "Capacitor", quantidade: 1, valorUnitario: 80, valorTotal: 80, materialId: "m1" }],
     };
     const empresa = { nome: "Clima Total", cnpj: "12.345.678/0001-90" }, cliente = { nome: "Hospital", cpfCnpj: "22.101.333/0001-11" };
-    await montar(createElement(OrcamentoDocumento as any, { orcamento, empresa, cliente, versao: "interna", edicaoLinhas: { orcamentoId: "o1", faturado: false } }));
+    const grupo = (titulo: string, tipoCatalogo: string, itens: { valorTotal: number }[]) => createElement(TabelaGrupo as any, {
+      key: titulo, titulo, rotulo: titulo.toLowerCase(), tipoCatalogo, itens, edicao: { orcamentoId: "o1", faturado: false, status: "RASCUNHO" },
+      grupo: { itens, subtotal: itens.reduce((t, i) => t + i.valorTotal, 0), desconto: 0, total: itens.reduce((t, i) => t + i.valorTotal, 0) },
+    });
+    await montar(createElement("div", null, [grupo("Serviços", "servico", orcamento.servicos), grupo("Produtos", "produto", orcamento.produtos)]));
     const celulas = $$("[data-editar-linha]");
     expect(celulas).toHaveLength(3);
     for (const c of celulas) expect(c.className).toContain("print:hidden");

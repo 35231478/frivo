@@ -493,6 +493,8 @@ model Empresa {
   /// Timbre do orçamento: inscrições estadual/municipal (vazias = não aparecem no documento)
   inscricaoEstadual    String?  @map("inscricao_estadual")
   inscricaoMunicipal   String?  @map("inscricao_municipal")
+  /// Registro da empresa no CREA, opcional: sai no cabeçalho do orçamento
+  registroCrea         String?  @map("registro_crea")
   /// CNAE principal (subclasse, 7 dígitos). Serviço sem CNAE próprio usa este na NFS-e (lib/nfse/servico.ts)
   cnaePrincipal        String?  @map("cnae_principal") @db.VarChar(7)
   /// Data de fundação (início da atividade na Receita), informada ou trazida pelo "Buscar dados" do CNPJ
@@ -5856,6 +5858,8 @@ model OrcamentoAnexo {
   legenda     String?
   /// De onde veio a foto (ex.: "OS-2026-0304 · Split Samsung"); nulo = enviada aqui
   origem      String?
+  /// Foto que veio da OS: o equipamento dela (sem chave estrangeira: equipamento excluído não muda o orçamento)
+  equipamentoId String? @map("equipamento_id")
   ordem       Int      @default(0)
   criadoPorId String?  @map("criado_por_id")
   criadoEm    DateTime @default(now()) @map("criado_em")

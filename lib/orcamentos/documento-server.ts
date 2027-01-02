@@ -2,6 +2,8 @@ import type { Prisma } from "@prisma/client";
 import { ordenarAnexos, SELECT_ANEXO_ORCAMENTO, type AnexoOrcamentoMeta } from "@/lib/orcamentos/anexos-server";
 import type { AnexoDocumento } from "@/components/orcamento/orcamento-documento";
 import { tituloArquivoOrcamento } from "@/lib/orcamentos/proposta";
+import type { EquipamentoDoDocumento } from "@/lib/orcamentos/equipamentos-do-documento";
+import { equipamentosDasLinhas } from "@/lib/orcamentos/equipamentos-do-item";
 import { prisma } from "@/lib/prisma";
 import { orcamentoCancelado, TITULO_CANCELADO } from "@/lib/publico/cancelado";
 import { textoEmRevisao } from "@/lib/publico/textos-do-link";
@@ -26,8 +28,12 @@ export const SELECT_RELATORIO_CLIENTE_OS = {
  * RT, itens e os anexos (só metadados; o arquivo é servido à parte).
  */
 export const INCLUDE_DOCUMENTO_ORCAMENTO = {
-  empresa: true,
+  // A cor do documento é a do portal (lib/documento-cor)
+  empresa: { include: { configuracao: { select: { portalCorPrimaria: true } } } },
   cliente: true,
+  // Quem assina pela empresa
+  vendedor: { select: { id: true, nome: true } },
+  criadoPor: { select: { id: true, nome: true } },
   responsavelTecnico: { select: { nome: true, crea: true, formacao: true, registroUf: true, rnp: true } },
   unidade: { select: { nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
   contatoCliente: { select: { nome: true, cargo: true, email: true, telefone: true, whatsapp: true } },
@@ -37,15 +43,36 @@ export const INCLUDE_DOCUMENTO_ORCAMENTO = {
   // ("Orçamento E"). Aparecem no documento com a opção "Mostrar materiais" (lib/orcamentos/documento-opcoes).
   servicos: {
     orderBy: { ordem: "asc" },
-    include: { servico: { select: { nome: true } }, materiais: { orderBy: { ordem: "asc" }, select: SELECT_MATERIAL_DOCUMENTO } },
+    include: { servico: { select: { nome: true, unidade: true } }, materiais: { orderBy: { ordem: "asc" }, select: SELECT_MATERIAL_DOCUMENTO } },
   },
-  produtos: { orderBy: { ordem: "asc" }, include: { produto: { select: { nome: true } } } },
+  produtos: { orderBy: { ordem: "asc" }, include: { produto: { select: { nome: true, unidade: true } } } },
   // Parte 18c: as despesas (3ª tabela da aba Itens; no documento, depois dos produtos)
   despesas: { orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }] },
   // OS vinculadas: o número sai no cabeçalho do documento (lib/orcamentos/proposta → numerosOsDoDocumento)
   // e vira link para a "versão do cliente" da OS (relatório GERAL, /relatorio/os/<token>) quando ela existe
   ordensServico: { select: { ordemServico: { select: { numero: true, criadoEm: true, empresaId: true, relatorios: SELECT_RELATORIO_CLIENTE_OS } } } },
 } satisfies Prisma.OrcamentoInclude;
+
+interface LinhaComEquipamento { descricao: string; equipamentoIds?: string[] }
+
+const SELECT_EQUIPAMENTO_DOCUMENTO = {
+  id: true, nome: true, tipo: true, capacidade: true, fluido: true, tensao: true, localizacao: true, setor: true,
+  tipoEquipamento: { select: { nome: true } }, unidade: { select: { nome: true } },
+} satisfies Prisma.EquipamentoSelect;
+
+/**
+ * Os equipamentos que o documento mostra: os cobertos pela proposta ou os das linhas do orçamento, só os da empresa. O
+ * excluído não volta, e o documento segue sem ele.
+ */
+export async function equipamentosDoDocumento(
+  o: { empresaId: string; tipo: string; equipamentosCobertos: string[]; servicos: readonly LinhaComEquipamento[]; produtos: readonly LinhaComEquipamento[] },
+): Promise<EquipamentoDoDocumento[]> {
+  const ids = o.tipo === "PROPOSTA_CONTRATO" ? o.equipamentosCobertos : equipamentosDasLinhas([...o.servicos, ...o.produtos]);
+  if (!ids.length) return [];
+  const lidos = await prisma.equipamento.findMany({ where: { id: { in: ids }, empresaId: o.empresaId }, select: SELECT_EQUIPAMENTO_DOCUMENTO });
+  const porId = new Map(lidos.map((e) => [e.id, e]));
+  return ids.flatMap((id) => porId.get(id) ?? []);
+}
 
 /** Título da página do documento (= nome sugerido ao salvar em PDF): "Orçamento 2026-0015 - Cliente" */
 export async function metadataDocumentoOrcamento(token: string) {
@@ -64,6 +91,6 @@ export async function metadataDocumentoOrcamento(token: string) {
 export function anexosDoDocumento(anexos: AnexoOrcamentoMeta[], base: string): AnexoDocumento[] {
   return ordenarAnexos(anexos).map((a) => ({
     id: a.id, tipo: a.tipo === "FOTO" ? "FOTO" : "ARQUIVO", nome: a.nome, mime: a.mime, tamanho: a.tamanho,
-    legenda: a.legenda, origem: a.origem, url: `${base}/${a.id}`,
+    legenda: a.legenda, origem: a.origem, equipamentoId: a.equipamentoId, url: `${base}/${a.id}`,
   }));
 }

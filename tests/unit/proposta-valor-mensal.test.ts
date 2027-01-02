@@ -41,21 +41,21 @@ describe("o valor da negociação", () => {
     expect(html("TRIMESTRAL")).not.toContain("Valor mensal");
     expect(html("MENSAL")).toContain("Valor mensal");
   });
-  it("visitas separadas da cobrança: o documento diz as duas; sem separar, sai igual a antes", () => {
+  it("o documento diz a cobrança e as visitas; sem separar, as visitas seguem a cobrança", () => {
     const html = (intervaloVisitas?: number | null) => renderToStaticMarkup(createElement(PropostaDocumento, {
       orcamento: { codigo: "ORC-1", nome: "Manutenção", status: "ENVIADO", criadoEm: "2027-01-05", valorMensal: 650, frequenciaContrato: "MENSAL", intervaloVisitas, servicos: [] },
       empresa: { nome: "Clima Teste", cnpj: "11111111000111" }, cliente: { nome: "Escola Fictícia", cpfCnpj: null },
     } as never));
-    expect(html(3)).toMatch(/Periodicidade da cobrança[\s\S]*?Mensal[\s\S]*?Periodicidade das visitas[\s\S]*?Trimestral/);
+    expect(html(3)).toMatch(/Pagamento[\s\S]*?Cobrança mensal[\s\S]*?Visitas[\s\S]*?Trimestrais/);
     expect(html(null)).toBe(html(undefined));
-    expect(html(null)).not.toContain("visitas");
+    expect(html(null)).toMatch(/Visitas[\s\S]*?Mensais/);
   });
   it("o documento diz o dia do vencimento combinado", () => {
     const html = renderToStaticMarkup(createElement(PropostaDocumento, {
       orcamento: { codigo: "ORC-1", nome: "Manutenção", status: "ENVIADO", criadoEm: "2027-01-05", valorMensal: 1850, frequenciaContrato: "MENSAL", diaFaturamento: 5, diaVencimentoContrato: 15, servicos: [] },
       empresa: { nome: "Clima Teste", cnpj: "11111111000111" }, cliente: { nome: "Condomínio Fictício", cpfCnpj: null },
     } as never));
-    expect(html).toMatch(/Dia do vencimento[\s\S]*?Dia 15/);
+    expect(html).toContain("vencimento: dia 15");
   });
 });
 

@@ -86,6 +86,21 @@ describe.skipIf(!URL_PG)("NFS-e: CNAE principal da empresa + apoio da seção fi
     expect(await cnae("e2")).toBe("6201501");
   });
 
+  it("registro no CREA: opcional, grava, o GET devolve, vazio limpa, sem o campo não mexe, e fica na empresa da sessão", async () => {
+    const crea = async (id = "e1") => (await prisma.empresa.findUnique({ where: { id }, select: { registroCrea: true } })).registroCrea;
+    expect(await crea()).toBeNull();
+    expect((await putEmpresa({ registroCrea: " CREA 12345/D-GO " })).status).toBe(200);
+    expect(await crea()).toBe("CREA 12345/D-GO");
+    expect((await getEmpresa()).json.registroCrea).toBe("CREA 12345/D-GO");
+    expect((await putEmpresa({ nome: "Clima Total Ltda" })).status).toBe(200);
+    expect(await crea()).toBe("CREA 12345/D-GO");
+    expect((await putEmpresa({ registroCrea: "x".repeat(41) })).status).toBe(400);
+    expect(await crea()).toBe("CREA 12345/D-GO");
+    expect((await putEmpresa({ registroCrea: "" })).status).toBe(200);
+    expect(await crea()).toBeNull();
+    expect(await crea("e2")).toBeNull();
+  });
+
   it("caçada PC-2: a logo não muda por aqui (só pela rota própria, que confere tipo e tamanho)", async () => {
     await prisma.empresa.update({ where: { id: "e1" }, data: { logo: "data:image/png;base64,AAAA" } });
     for (const logo of ["https://rastreio.exemplo/x.png", null, "data:image/png;base64," + "A".repeat(1000)]) {

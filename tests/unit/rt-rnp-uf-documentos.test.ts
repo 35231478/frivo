@@ -52,7 +52,7 @@ describe("orçamento e proposta", () => {
       d.innerHTML = renderToStaticMarkup(createElement(OrcamentoDocumento as any, { versao: "cliente", orcamento: { ...orcamento, responsavelTecnico: rt }, empresa, cliente }));
       return d;
     };
-    expect(html(PAULA).querySelector("[data-rt-documento] [data-rt-registro]")?.textContent).toBe("CREA SP-506 · UF SP · RNP 2612345678");
+    expect(html(PAULA).querySelector("[data-rt-documento] [data-rt-registro]")?.textContent).toBe("CREA SP-506, UF SP, RNP 2612345678");
     // RT sem UF nem RNP: só o registro, como antes; sem registro nenhum, sem a linha
     expect(html({ nome: "Rui", crea: "CFT 9" }).querySelector("[data-rt-registro]")?.textContent).toBe("CFT 9");
     expect(html({ nome: "Rui", crea: null }).querySelector("[data-rt-documento]")).not.toBeNull();
@@ -64,7 +64,7 @@ describe("orçamento e proposta", () => {
     const html = renderToStaticMarkup(createElement(PropostaDocumento as any, {
       orcamento: { ...orcamento, tipo: "PROPOSTA_CONTRATO" }, empresa, cliente, responsavelTecnico: PAULA, equipamentos: [],
     }));
-    expect(html).toContain("Paula Rezende, Engenheira mecânica — CREA SP-506 · UF SP · RNP 2612345678");
+    expect(html).toContain("Paula Rezende, Engenheira mecânica, CREA SP-506, UF SP, RNP 2612345678");
   });
 });
 

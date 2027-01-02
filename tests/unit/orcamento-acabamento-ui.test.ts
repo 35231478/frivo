@@ -96,103 +96,81 @@ describe("documento: planilha, total, Para: e dados para pagamento", () => {
     return d;
   };
 
-  it("tabela estilo planilha: # e colunas numéricas à direita, sem 'R$' nas células, zebrado e fios finos", async () => {
+  const linhas = (d: Element, tipo: string) => [...d.querySelectorAll(`tr[data-linha-item='${tipo}']`)];
+  const celula = (tr: Element, k: string) => tr.querySelector(`[data-${k}]`)?.textContent;
+
+  it("uma tabela só: os grupos em faixas com o subtotal, colunas numéricas à direita, sem 'R$' nas células", async () => {
     const d = await html("cliente");
-    const tab = d.querySelector("[data-grupo-documento='serviços'] table[data-tabela-planilha]")!;
-    expect([...tab.querySelectorAll("thead th")].map((th) => [th.textContent, th.className.includes("text-right")])).toEqual([
-      ["#", true], ["Descrição", false], ["Quantidade", true], ["Valor unitário (R$)", true], ["Valor total (R$)", true],
+    expect(d.querySelectorAll("table[data-itens-documento]")).toHaveLength(1);
+    expect([...d.querySelectorAll("[data-itens-documento] thead th")].map((th) => [th.textContent, th.className.includes("orc-n")])).toEqual([
+      ["Item", false], ["Descrição", false], ["Un.", false], ["Qtd.", true], ["Unitário (R$)", true], ["Total (R$)", true],
     ]);
-    expect(tab.className).toMatch(/text-\[13px\]/);
-    expect(tab.className).toMatch(/print:text-\[11px\]/);
-    const linhas = [...tab.querySelectorAll("tbody tr[data-linha-item]")];
-    expect(linhas).toHaveLength(2);
-    expect(linhas.map((tr) => tr.className.includes("bg-surface-alt/60"))).toEqual([false, true]); // zebrado
-    for (const tr of linhas) {
-      expect(tr.className).toContain("border-surface-linha"); // fio fino
-      expect(tr.className).toContain("break-inside-avoid"); // linha nunca cortada na quebra de página
-      for (const k of ["qtd", "unitario", "total-item"]) {
-        const td = tr.querySelector(`[data-${k}]`)!;
-        expect(td.className).toContain("text-right");
-        expect(td.className).toContain("tabular-nums");
-        expect(td.textContent).not.toContain("R$");
-      }
+    expect([...d.querySelectorAll("[data-faixa-grupo]")].map(texto)).toEqual(["Serviços1.050,00", "Produtos105,00"]);
+    expect(linhas(d, "servico")).toHaveLength(2);
+    for (const tr of d.querySelectorAll("tr[data-linha-item]")) for (const k of ["qtd", "unitario", "total-item"]) {
+      expect(tr.querySelector(`[data-${k}]`)!.className).toContain("orc-n");
+      expect(celula(tr, k)).not.toContain("R$");
     }
     // Cliente: ISS (5%) embutido nos serviços — 450 → 472,50 — e nenhuma linha de ISS
-    expect([linhas[0].querySelector("td")!.textContent, linhas[0].querySelector("[data-unitario]")!.textContent, linhas[0].querySelector("[data-total-item]")!.textContent]).toEqual(["1", "472,50", "945,00"]);
+    const [um] = linhas(d, "servico");
+    expect([um.querySelector("td")!.textContent, celula(um, "unitario"), celula(um, "total-item")]).toEqual(["1", "472,50", "945,00"]);
     expect(texto(d)).not.toMatch(/ISS/);
     expect(d.querySelector("[data-linha-iss-documento]")).toBeNull();
   });
 
-  it("quantidades alinhadas pela vírgula no grupo (2,5 e 1,0); grupo inteiro sem casas", async () => {
+  it("a numeração segue de um grupo para o outro, e a quantidade sai como foi digitada", async () => {
     const d = await html("cliente");
-    const qtd = (g: string) => [...d.querySelectorAll(`[data-grupo-documento='${g}'] [data-qtd]`)].map((td) => td.textContent);
-    expect(qtd("produtos")).toEqual(["2,5", "1,0"]);
-    expect(qtd("serviços")).toEqual(["2", "1"]);
+    expect([...d.querySelectorAll("tr[data-linha-item] td:first-child")].map((td) => td.textContent)).toEqual(["1", "2", "3", "4"]);
+    expect([...d.querySelectorAll("[data-qtd]")].map((td) => td.textContent)).toEqual(["2", "1", "2,5", "1"]);
     // No celular, Qtd × Unitário vai embaixo da descrição (com R$)
-    expect(texto(d.querySelector("[data-grupo-documento='produtos'] [data-qtd-unitario-celular]"))).toBe("2,5 × R$ 30,00");
+    expect(texto(linhas(d, "produto")[0].querySelector("[data-qtd-unitario-celular]"))).toBe("2,5 un × R$ 30,00");
   });
 
-  it("TOTAL GERAL destacado mas sóbrio: tom primário, tamanho contido, nada do verde gigante", async () => {
+  it("valor total na barra, com o extenso embaixo", async () => {
     const d = await html("cliente");
     const v = d.querySelector("[data-total-geral]")!;
     expect(v.textContent?.replace(/\s/g, " ")).toBe("R$ 1.155,00");
-    expect(v.className).toContain("text-lg");
-    expect(v.className).toContain("text-primary-700");
-    expect(v.className).not.toMatch(/text-2xl|text-3xl|success/);
-    expect(v.parentElement!.className).toContain("bg-primary-50");
-    // DOC-51: o quadro final é só o total geral; cada grupo fecha com o seu subtotal logo acima
-    expect(texto(d.querySelector("[data-totais-documento]"))).toContain("Total geralR$ 1.155,00");
-    expect(texto(d.querySelector("[data-totais-documento]"))).not.toContain("Total serviços");
-    expect(texto(d.querySelector("[data-subtotais-grupo='serviços']"))).toContain("R$ 1.050,00");
-    expect(texto(d.querySelector("[data-subtotais-grupo='produtos']"))).toContain("R$ 105,00");
+    expect(texto(v.closest("tr"))).toContain("Valor total");
+    expect(d.querySelector("[data-valor-por-extenso]")!.textContent).toBe("Mil, cento e cinquenta e cinco reais.");
+    // O total fica no mesmo corpo do último item (nunca num tfoot, que a impressão repete em toda folha)
+    expect(d.querySelector("tfoot")).toBeNull();
+    expect(v.closest("tbody")!.querySelector("tr[data-linha-item]")).toBeTruthy();
   });
 
-  it("Para: razão social em destaque; CNPJ · IE na mesma linha; A/C com contato; local com endereço — alinhados", async () => {
+  it("quadro do cliente: razão social em destaque, só os campos preenchidos", async () => {
     const d = await html("cliente");
-    const para = d.querySelector("[data-para]")!;
-    expect(texto(para.querySelector("[data-para-razao]"))).toBe("Hospital Santa Clara S/A");
-    expect(para.querySelector("[data-para-razao]")!.className).toContain("font-bold");
-    expect(texto(para.querySelector("[data-para-documentos]"))).toBe("CNPJ 22.101.333/0001-11 · IE ISENTO");
-    const dl = para.querySelector("dl")!;
-    expect(dl.className).toContain("grid-cols-[4.25rem_1fr]");
-    expect([...dl.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual(["A/C", "Local"]);
-    expect([...dl.querySelector("[data-para-ac]")!.children].map((c) => c.textContent)).toEqual(["Juliana Ramos (Compras)", "(31) 98888-7777 · compras@hsc.com.br"]);
-    expect([...dl.querySelector("[data-para-endereco]")!.children].map((c) => c.textContent)).toEqual(["Matriz", "Av. Afonso Pena, 2300 — Belo Horizonte/MG"]);
+    const quadro = d.querySelector("[data-quadro-cliente]")!;
+    expect([...quadro.querySelectorAll("dt")].map((dt) => [dt.textContent, dt.nextElementSibling!.textContent])).toEqual([
+      ["Cliente", "Hospital Santa Clara S/AHospital Santa Clara"], ["CNPJ", "22.101.333/0001-11, IE ISENTO"],
+      ["Local", "Matriz, Av. Afonso Pena, 2300, Belo Horizonte/MG"], ["Contato", "Juliana Ramos (Compras), (31) 98888-7777, compras@hsc.com.br"],
+    ]);
+    expect(quadro.querySelector("[data-para-razao]")!.tagName).toBe("B");
   });
 
-  it("Para: sem contato A/C mostra 'Contato'; sem unidade, 'Endereço' do cadastro; sem nada, nenhuma linha", async () => {
+  it("sem unidade, o local é o endereço do cadastro; sem nada, nenhuma linha; pessoa física tem CPF", async () => {
     const { OrcamentoDocumento } = await import("@/components/orcamento/orcamento-documento");
-    const render = (cli: Record<string, unknown>) => {
+    const campos = (cli: Record<string, unknown>) => {
       const d = document.createElement("div");
       d.innerHTML = renderToStaticMarkup(createElement(OrcamentoDocumento as any, { orcamento: { ...orcamento, unidade: null, contatoCliente: null }, empresa, cliente: cli, versao: "cliente" }));
-      return d;
+      return [...d.querySelectorAll("[data-quadro-cliente] dt")].map((dt) => `${dt.textContent}=${dt.nextElementSibling!.textContent}`);
     };
-    let d = render({ ...cliente, email: "geral@hsc.com.br", endereco: "Rua A", numero: "10", cidade: "BH", estado: "MG" });
-    expect([...d.querySelectorAll("[data-para] dt")].map((dt) => dt.textContent)).toEqual(["Contato", "Local"]);
-    expect(d.querySelector("[data-para-ac]")).toBeNull();
-    d = render({ nome: "Fulano", cpfCnpj: "12345678909" });
-    expect(d.querySelector("[data-para] dl")).toBeNull();
-    expect(texto(d.querySelector("[data-para-documentos]"))).toBe("CPF 123.456.789-09");
+    expect(campos({ ...cliente, nomeFantasia: null, email: "geral@hsc.com.br", endereco: "Rua A", numero: "10", cidade: "BH", estado: "MG" }).slice(2)).toEqual(["Local=Rua A, 10, BH/MG", "Contato=geral@hsc.com.br"]);
+    expect(campos({ nome: "Fulano", cpfCnpj: "12345678909" })).toEqual(["Cliente=Fulano", "CPF=123.456.789-09"]);
+    expect(campos({ nome: "Fulano", cpfCnpj: null })).toEqual(["Cliente=Fulano"]);
   });
 
-  it("dados para pagamento em duas colunas alinhadas: conta | favorecido (titular, CNPJ, PIX)", async () => {
-    const d = await html("cliente");
-    const bloco = d.querySelector("[data-dados-bancarios]")!;
-    const col = (c: string) => [...bloco.querySelectorAll(`[data-coluna-banco='${c}'] dt`)].map((dt) => `${dt.textContent}=${dt.nextElementSibling?.textContent}`);
-    expect(col("conta")).toEqual(["Banco=Banco Inter (077)", "Agência=0001", "Conta corrente=12345-6"]);
-    expect(col("favorecido")).toEqual(["Titular=Clima Total Ltda", "CNPJ=12.345.678/0001-90", "Chave PIX=pix@clima.com"]);
-    for (const dl of bloco.querySelectorAll("dl")) expect(dl.className).toContain("grid-cols-[6.5rem_1fr]");
-    // Só PIX: só a coluna do favorecido
-    const s = await html("cliente", {}, { nome: "Clima Total Ltda", cnpj: "12345678000190", pixChave: "pix@clima.com" });
-    expect(s.querySelector("[data-coluna-banco='conta']")).toBeNull();
-    expect(s.querySelector("[data-coluna-banco='favorecido']")).toBeTruthy();
+  it("dados bancários: a conta e o favorecido, uma frase para cada", async () => {
+    const frases = async (emp?: Record<string, unknown>) => [...(await html("cliente", {}, emp)).querySelectorAll("[data-dados-bancarios] p")].map((p) => p.textContent);
+    expect(await frases()).toEqual(["Banco Inter (077), Agência 0001, Conta corrente 12345-6", "Titular Clima Total Ltda, CNPJ 12.345.678/0001-90, Chave PIX pix@clima.com"]);
+    // Só PIX: só a do favorecido
+    expect(await frases({ nome: "Clima Total Ltda", cnpj: "12345678000190", pixChave: "pix@clima.com" })).toHaveLength(1);
   });
 
   it("versão interna mantém a linha de ISS (e o mesmo total geral)", async () => {
     const d = await html("interna");
-    expect(texto(d.querySelector("[data-linha-iss-documento]"))).toContain("ISS (5%)+ R$ 50,00");
+    expect(texto(d.querySelector("[data-linha-iss-documento]"))).toBe("ISS (5%)50,00");
     expect(d.querySelector("[data-total-geral]")?.textContent?.replace(/\s/g, " ")).toBe("R$ 1.155,00");
-    expect(d.querySelector("[data-grupo-documento='serviços'] [data-unitario]")!.textContent).toBe("450,00");
+    expect(celula(linhas(d, "servico")[0], "unitario")).toBe("450,00");
   });
 });
 

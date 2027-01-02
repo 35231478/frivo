@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { OrcamentoDocumento } from "@/components/orcamento/orcamento-documento";
-import { anexosDoDocumento, INCLUDE_DOCUMENTO_ORCAMENTO, metadataDocumentoOrcamento } from "@/lib/orcamentos/documento-server";
+import { anexosDoDocumento, equipamentosDoDocumento, INCLUDE_DOCUMENTO_ORCAMENTO, metadataDocumentoOrcamento } from "@/lib/orcamentos/documento-server";
+import { comCpfMascarado } from "@/lib/publico/cpf-de-quem-assinou";
 import { PropostaDocumento } from "@/components/orcamento/proposta-documento";
 import { EstiloFolha } from "@/components/documento/estilo-documento";
 import { AutoPrint } from "@/components/orcamento/auto-print";
@@ -41,21 +41,16 @@ export default async function ImprimirOrcamentoPage({
   if (await linkVencidoParaQuemAbre(orcamento, enviosDoOrcamento(orcamento))) return <LinkVencido empresa={await empresaDoLink(orcamento.empresaId)} />;
 
   const proposta = orcamento.tipo === "PROPOSTA_CONTRATO";
-  const equipamentos = proposta && orcamento.equipamentosCobertos.length
-    ? (await prisma.equipamento.findMany({
-        where: { id: { in: orcamento.equipamentosCobertos }, empresaId: orcamento.empresaId },
-        select: { id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, numeroSerie: true, tipoEquipamento: { select: { nome: true } }, unidade: { select: { nome: true } } },
-      })).map((e) => ({ id: e.id, rotulo: rotuloEquipamentoCoberto(e) }))
-    : [];
+  const equipamentos = await equipamentosDoDocumento(orcamento);
 
   return (
     <>
       <EstiloFolha />
       <div className="min-h-screen bg-surface-page py-6 print:min-h-0 print:bg-white print:py-0">
-        <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0" data-folhas>
+        <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0" data-folhas="orcamento">
           {proposta ? (
             <PropostaDocumento
-              orcamento={orcamento}
+              orcamento={comCpfMascarado(orcamento)}
               empresa={orcamento.empresa}
               cliente={orcamento.cliente}
               responsavelTecnico={orcamento.responsavelTecnico}
@@ -63,10 +58,11 @@ export default async function ImprimirOrcamentoPage({
             />
           ) : (
             <OrcamentoDocumento
-              orcamento={orcamento}
+              orcamento={comCpfMascarado(orcamento)}
               empresa={orcamento.empresa}
               cliente={orcamento.cliente}
               anexos={anexosDoDocumento(orcamento.anexos, `/api/publico/orcamentos/${token}/anexos`)}
+              equipamentos={equipamentos}
             />
           )}
         </div>
