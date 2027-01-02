@@ -18,11 +18,11 @@ import { referenciaNota } from "@/lib/faturamento/fatura";
 import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino";
 import { abertaPeloPortal, tituloDaFaturaNoPortal } from "@/lib/portal/fatura-portal";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
-import { medicaoCancelada, TITULO_CANCELADO } from "@/lib/publico/cancelado";
+import { medicaoCancelada } from "@/lib/publico/cancelado";
 import { escritorioLogado, medicaoVencidaNoLink } from "@/lib/publico/validade-server";
 import { empresaDoLink } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
-import { metadataDaEmpresa } from "@/lib/publico/previa-server";
+import { metadataCancelado, metadataDaEmpresa, metadataLinkVencido } from "@/lib/publico/previa-server";
 
 type Busca = Promise<Record<string, string | string[] | undefined>>;
 
@@ -30,10 +30,11 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Busca }): Promise<Metadata> {
   const [{ token }, sp] = await Promise.all([params, searchParams ?? Promise.resolve({})]);
-  const m = await prisma.medicao.findUnique({ where: { tokenPublico: token }, select: { numero: true, avulsa: true, status: true, empresaId: true } });
+  const m = await prisma.medicao.findUnique({ where: { tokenPublico: token }, select: { numero: true, avulsa: true, status: true, empresaId: true, clienteId: true, criadoEm: true, dataEnvio: true, linkEnviadoEm: true } });
   // G5: a prévia do link com a empresa da medição (nome e logo), nunca o Frivo
   const caminho = `/medicao/${encodeURIComponent(token)}`;
-  if (m && medicaoCancelada(m.status)) return metadataDaEmpresa(m.empresaId, { titulo: TITULO_CANCELADO, caminho });
+  if (m && medicaoCancelada(m.status)) return metadataCancelado(m.empresaId, caminho);
+  if (m && await medicaoVencidaNoLink(m)) return metadataLinkVencido(m.empresaId, caminho);
   // PC2-11: aberta pelo portal, "Fatura 9001" no título
   const titulo = !m ? "Fatura" : abertaPeloPortal(sp) ? tituloDaFaturaNoPortal(m.numero) : referenciaNota(m);
   return metadataDaEmpresa(m?.empresaId, { titulo, caminho });

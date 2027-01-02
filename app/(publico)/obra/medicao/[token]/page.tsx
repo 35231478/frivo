@@ -18,7 +18,7 @@ import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { medicaoCancelada } from "@/lib/publico/cancelado";
 import { medicaoObraVencidaNoLink } from "@/lib/publico/validade-server";
-import { metadataDaEmpresa } from "@/lib/publico/previa-server";
+import { metadataCancelado, metadataDaEmpresa, metadataLinkVencido } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
 
@@ -27,9 +27,14 @@ const dataBR = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const { token } = await params;
-  const m = /^[A-Za-z0-9_-]{20,80}$/.test(token) ? await prisma.projetoMedicao.findUnique({ where: { tokenPublico: token }, select: { numero: true, projeto: { select: { numero: true, empresaId: true } } } }) : null;
+  const m = /^[A-Za-z0-9_-]{20,80}$/.test(token) ? await prisma.projetoMedicao.findUnique({ where: { tokenPublico: token }, select: { numero: true, situacao: true, projeto: { select: { numero: true, empresaId: true, ativo: true } } } }) : null;
+  const caminho = `/obra/medicao/${encodeURIComponent(token)}`;
+  // A página que não abre também não diz de qual obra é
+  if (!m?.projeto.ativo) return metadataDaEmpresa(null, { titulo: "Medição" });
+  if (medicaoCancelada(m.situacao)) return metadataCancelado(m.projeto.empresaId, caminho);
+  if (await medicaoObraVencidaNoLink(token)) return metadataLinkVencido(m.projeto.empresaId, caminho);
   // G5: a prévia do link com a empresa da obra, nunca o Frivo
-  return metadataDaEmpresa(m?.projeto.empresaId, { titulo: m ? `${tituloMedicao(m.numero)} da obra ${m.projeto.numero}` : "Medição", caminho: `/obra/medicao/${encodeURIComponent(token)}` });
+  return metadataDaEmpresa(m.projeto.empresaId, { titulo: `${tituloMedicao(m.numero)} da obra ${m.projeto.numero}`, caminho });
 }
 
 /** Uma célula de valor: no celular, o rótulo em cima e o valor inteiro numa linha; no computador, a coluna da tabela */

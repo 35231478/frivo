@@ -12,7 +12,7 @@ import { AssinaturaTermo } from "@/components/projetos/assinatura-termo";
 import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { termoVencidoNoLink } from "@/lib/publico/validade-server";
-import { metadataDaEmpresa } from "@/lib/publico/previa-server";
+import { metadataDaEmpresa, metadataLinkVencido } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
 
@@ -20,9 +20,13 @@ const dataBR = (iso: string | null) => (iso ? iso.slice(0, 10).split("-").revers
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const { token } = await params;
-  const t = tokenTermoValido(token) ? await prisma.projetoTermoEntrega.findUnique({ where: { token }, select: { projeto: { select: { numero: true, empresaId: true } } } }) : null;
+  const t = tokenTermoValido(token) ? await prisma.projetoTermoEntrega.findUnique({ where: { token }, select: { projeto: { select: { numero: true, empresaId: true, ativo: true } } } }) : null;
+  const caminho = `/obra/termo/${encodeURIComponent(token)}`;
+  // A página que não abre também não diz de qual obra é
+  if (!t?.projeto.ativo) return metadataDaEmpresa(null, { titulo: "Termo de entrega" });
+  if (await termoVencidoNoLink(token)) return metadataLinkVencido(t.projeto.empresaId, caminho);
   // G5: a prévia do link com a empresa da obra, nunca o Frivo
-  return metadataDaEmpresa(t?.projeto.empresaId, { titulo: t ? `Termo de entrega da obra ${t.projeto.numero}` : "Termo de entrega", caminho: `/obra/termo/${encodeURIComponent(token)}` });
+  return metadataDaEmpresa(t.projeto.empresaId, { titulo: `Termo de entrega da obra ${t.projeto.numero}`, caminho });
 }
 
 /**

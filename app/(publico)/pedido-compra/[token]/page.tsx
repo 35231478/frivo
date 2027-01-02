@@ -10,6 +10,7 @@ import { AutoPrint } from "@/components/orcamento/auto-print";
 import { BotaoImprimir } from "@/components/compras/botao-imprimir";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
 import { pedidoCompraCancelado } from "@/lib/publico/cancelado";
+import { textoLinkVencido } from "@/lib/publico/textos-do-link";
 import { enviosDoPedidoCompra, linkVencidoParaQuemAbre } from "@/lib/publico/validade-server";
 import { empresaDoLink } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
@@ -17,7 +18,8 @@ import { LinkVencido } from "@/components/public/link-vencido";
 export const dynamic = "force-dynamic";
 /** O título é o nome do arquivo ao salvar em PDF */
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
-  const p = await prisma.pedidoCompraInterno.findUnique({ where: { tokenPublico: (await params).token }, select: { numero: true, status: true, empresa: { select: { nome: true, nomeFantasia: true } } } });
+  const p = await prisma.pedidoCompraInterno.findUnique({ where: { tokenPublico: (await params).token }, select: { id: true, empresaId: true, criadoEm: true, numero: true, status: true, empresa: { select: { nome: true, nomeFantasia: true } } } });
+  if (p && !pedidoCompraCancelado(p.status) && await linkVencidoParaQuemAbre({ empresaId: p.empresaId }, enviosDoPedidoCompra(p))) return tituloDeArquivo([], textoLinkVencido().titulo);
   const partes = p && !pedidoCompraCancelado(p.status) ? [`Pedido de compra ${p.numero}`, p.empresa.nomeFantasia || p.empresa.nome] : [];
   return { ...tituloDeArquivo(partes, "Pedido de compra"), robots: { index: false, follow: false } };
 }
