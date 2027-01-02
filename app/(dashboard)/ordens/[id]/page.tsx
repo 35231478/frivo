@@ -194,7 +194,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
   const [
     [galeria, pedidos], contasReceber, despesasQtd, formulariosQtd, cobranca, cfg, comissaoExecutor, conferencia, pmoc,
     foraDoPlano, obra, vinculosQtd, mesesFechadosDoAtraso, materiaisAFaturar, conversasWhatsapp, avisosChegada, podeFaturarMateriais, garantia,
-    fotosTecnicos, fotosUsuarios, desinstalados, registroDepois,
+    fotosTecnicos, fotosUsuarios, desinstalados, registroDepois, nomesEquipamentos,
   ] = await Promise.all([
     // Fotos & anexos do serviço (só metadados; as imagens são servidas à parte)
     Promise.all([carregarGaleria(empresaId, os.id), pedidoDasOs(empresaId, [os.id])]),
@@ -276,6 +276,8 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
     pode(u.permissoes, "equipamentos", "excluir", u.role) ? equipamentosDesinstalados(empresaId, os.id).catch(() => []) : [],
     // OS do que já foi feito: quem registrou depois do serviço, e quando
     marcaDaOs(empresaId, os.id),
+    // Os nomes dos equipamentos de cada linha do orçamento
+    nomesDosEquipamentos(prisma, empresaId, equipamentosDasLinhas(os.itensOrcamento)).then((m) => Object.fromEntries(m)),
   ]);
   const { fatura, notaEmitida, faturamento, nadaACobrar } = cobranca;
   for (const a of os.atividades) for (const t of [a.tecnico, ...a.tecnicosEquipe.map((x) => x.tecnico)]) if (t) Object.assign(t, { avatar: fotosTecnicos.get(t.id) ?? null });
@@ -287,7 +289,6 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
 
   // Custo na OS: sem permissão de ver custo (lib/estoque/custo-acesso), o custo dos materiais NÃO vai ao navegador
   const verCusto = usuarioVeCustoDeCompra(u);
-  const nomesEquipamentos = Object.fromEntries(await nomesDosEquipamentos(prisma, empresaId, equipamentosDasLinhas(os.itensOrcamento)));
   const itensOrcamento = verCusto ? os.itensOrcamento : semCustoNosItensOs(os.itensOrcamento);
   // Decimal não atravessa para a tela (lib/decimal): o item de orçamento e os materiais, o valor do serviço adicional,
   // o total do orçamento ligado e o da medição/conta vão como número. O corte do custo (verCusto) já foi feito acima
