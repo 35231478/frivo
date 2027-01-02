@@ -90,7 +90,7 @@ export function podeResponder(o: OrcamentoCiclo, agora: Date = new Date()): bool
  * envio, as visualizações, a resposta já vista e os lembretes eram da versão anterior; a linha do tempo guarda o histórico.
  * Sem limpar a resposta vista, a aprovação da versão nova não chega ao sino; sem zerar os lembretes, ela não é lembrada.
  */
-export const CICLO_RECOMECA = { enviadoEm: null, visualizadoEm: null, visualizacoes: 0, respostaVistaEm: null, totalLembretes: 0, lembreteEnviadoEm: null } as const;
+export const CICLO_RECOMECA = { enviadoEm: null, visualizadoEm: null, visualizacoes: 0, respostaVistaEm: null, totalLembretes: 0, lembreteEnviadoEm: null, retornoEm: null, retornoNota: null } as const;
 
 export const MSG_ENVIO_ENCERRADO = "Orçamento já encerrado, não é possível reenviar";
 export const MSG_ENVIO_VENCIDO = "A validade deste orçamento já venceu. Volte para rascunho, ajuste a validade e envie de novo.";
@@ -278,6 +278,8 @@ export const ROTULO_EVENTO: Record<string, string> = {
   ENVIADO_WHATSAPP: "Link enviado por WhatsApp",
   LINK_COPIADO: "Link copiado",
   LEMBRETE_EMAIL: "Lembrete enviado por e-mail",
+  RETORNO: "Próximo retorno",
+  RETORNO_WHATSAPP: "WhatsApp aberto para o retorno",
   VISUALIZADO: "Cliente abriu o link",
   APROVADO: "Aprovado pelo cliente",
   RECUSADO: "Recusado pelo cliente",

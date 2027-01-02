@@ -88,11 +88,11 @@ describe.skipIf(!URL_PG)("Documento do orçamento: título do PDF e item do cat�
     const html = renderToStaticMarkup(await Pagina({ params: Promise.resolve({ token: "tok-1" }) }));
     const d = document.createElement("div");
     d.innerHTML = html;
-    const linhas = (g: string) => [...d.querySelectorAll(`[data-grupo-documento='${g}'] tr[data-linha-item]`)].map((tr) =>
+    const linhas = (g: string) => [...d.querySelectorAll(`tr[data-linha-item='${g}']`)].map((tr) =>
       [...tr.querySelectorAll("[data-nome-item], [data-descricao-item], [data-observacao-item]")].map((e) => e.textContent));
-    expect(linhas("serviços")).toEqual([
-      ["Limpeza de Filtro", "Higienização completa", "2º andar"], ["Instalação — 2 aparelhos"], ["Split — 12.000 BTUs", "Instalação padrão"],
+    expect(linhas("servico")).toEqual([
+      ["Limpeza de Filtro", "Higienização completa.", "2º andar."], ["Instalação — 2 aparelhos"], ["Split — 12.000 BTUs", "Instalação padrão."],
     ]);
-    expect(linhas("produtos")).toEqual([["Capacitor 35uF", "Duplo"], ["Tubo — 1/4 pol", "Cobre flexível"]]);
+    expect(linhas("produto")).toEqual([["Capacitor 35uF", "Duplo."], ["Tubo — 1/4 pol", "Cobre flexível."]]);
   });
 });

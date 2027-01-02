@@ -215,7 +215,8 @@ const fimDepoisDoInicio = (d: { dataInicio: string | null; dataFim: string | nul
 };
 export const projetoSchema = camposDoProjeto.superRefine(fimDepoisDoInicio);
 /** Ao criar: os mesmos campos e o orçamento aprovado de onde a obra nasce (PRJ-09; a edição não muda a origem) */
-export const projetoNovoSchema = camposDoProjeto.extend({ orcamentoId: idOpcional }).superRefine(fimDepoisDoInicio);
+/** `trocarFaturaId`: a fatura do orçamento que a pessoa mandou trocar pelo plano da obra */
+export const projetoNovoSchema = camposDoProjeto.extend({ orcamentoId: idOpcional, trocarFaturaId: idOpcional }).superRefine(fimDepoisDoInicio);
 export type ProjetoNovoInput = z.infer<typeof projetoNovoSchema>;
 /**
  * O cadastro da obra é o MÍNIMO (obra criada em dois minutos): título, cliente, local, responsável, período e valor

@@ -32,7 +32,7 @@ import { EditorInline } from "@/components/financeiro/detalhe/editor-inline";
 import { TabelaCategorias } from "@/components/financeiro/detalhe/tabela-categorias";
 import { InformacoesDoLancamento, RateioDoLancamento, resumoDoLancamento, type DadosDoLancamento } from "@/components/financeiro/detalhe/blocos-informar";
 import { cn, formatarData, formatarDataHora, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
-import { contaDeFatura, situacaoNaTela, statusVisualReceber, textoVencida } from "@/lib/financeiro-status";
+import { cobrancaCombinada, situacaoNaTela, statusVisualReceber, textoVencida } from "@/lib/financeiro-status";
 import { LABEL_STATUS_NOTA, type StatusNota } from "@/lib/nfse/nota";
 import {
   hrefContrato, hrefFatura, hrefObra, hrefOrcamento, hrefOs, ROTULO_EVENTO_CR, ROTULO_ORIGEM, type OrigemConta,
@@ -674,7 +674,7 @@ function Avisos({ d, onAbrirConta }: { d: DetalheConta; onAbrirConta: (id: strin
 
 function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirConta: (id: string) => void): LinhaMovimento[] {
   const { regras, abrir, reabrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco } = acoes;
-  const sv = situacaoNaTela(statusVisualReceber(d.status, d.dataVencimento, undefined, contaDeFatura(d)));
+  const sv = situacaoNaTela(statusVisualReceber(d.status, d.dataVencimento, undefined, cobrancaCombinada(d)));
   const nomeConta = d.contaBancaria ? `${d.contaBancaria.nome}${d.contaBancaria.ativo ? "" : " (inativa)"}` : d.banco ?? "—";
   const temBoleto = !!d.boleto && d.boleto.status !== "CANCELADO";
   // O ícone do boleto (como no Conta Azul): abre a cobrança (linha digitável, PDF, enviar, conferir)
@@ -698,7 +698,7 @@ function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirCont
   // O lançamento parcelado: uma linha por parcela (o dinheiro e as ações estão nelas)
   if (d.status === "PARCELADO") {
     for (const p of d.parcelas ?? []) {
-      const svp = situacaoNaTela(statusVisualReceber(p.status, p.dataVencimento, undefined, contaDeFatura(d)));
+      const svp = situacaoNaTela(statusVisualReceber(p.status, p.dataVencimento, undefined, cobrancaCombinada(d)));
       linhas.push({
         id: `parcela-${p.id}`, vencimento: data(p.dataVencimento), forma: forma(d.formaPagamento), conta: nomeConta,
         valor: p.valor, juros: 0, desconto: 0, situacao: { rotulo: svp.label, classe: svp.classe, detalhe: juntar(`Parcela ${rotuloNoConjunto(p.parcelaNumero, p.parcelaTotal)}`, textoVencida(svp)) },
@@ -839,7 +839,7 @@ function ListaParcelas({ d, onAbrirConta }: { d: DetalheConta; onAbrirConta: (id
   return (
     <ul className="divide-y divide-surface-border text-sm border border-surface-border rounded-lg" data-detalhe-parcelas>
       {d.parcelas!.map((p) => {
-        const svp = situacaoNaTela(statusVisualReceber(p.status, p.dataVencimento, undefined, contaDeFatura(d)));
+        const svp = situacaoNaTela(statusVisualReceber(p.status, p.dataVencimento, undefined, cobrancaCombinada(d)));
         const atual = p.id === d.id;
         const linha = (
           <>

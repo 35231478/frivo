@@ -5,6 +5,7 @@
  */
 import { descricaoNaOs } from "@/lib/orcamentos/descricao-na-os";
 
+import { idsDeEquipamento } from "@/lib/orcamentos/equipamentos-do-item";
 import { grupoDaLinha, linhasNaTela } from "@/lib/orcamentos/grupos";
 
 /** Por que o orçamento não pode gerar OS (null = pode). */
@@ -24,6 +25,8 @@ interface ItemOrcamento {
   metrosLinha?: unknown; metrosPadrao?: unknown; valorMetroAdicional?: unknown;
   /** Grupo opcional (lib/orcamentos/grupos) */
   pavimento?: string | null; ambiente?: string | null;
+  /** Equipamentos da linha (lib/orcamentos/equipamentos-do-item) */
+  equipamentoIds?: string[] | null;
 }
 
 export interface ItemParaOs {
@@ -38,6 +41,7 @@ export interface ItemParaOs {
   /** Peça derivada: o id do material do ORÇAMENTO de onde veio */
   materialOrigemId: string | null;
   pavimento: string | null; ambiente: string | null;
+  equipamentoIds: string[];
 }
 
 const n = (v: unknown) => Number(v ?? 0) || 0;
@@ -67,6 +71,7 @@ export function itensParaOs(servicos: ItemOrcamento[], produtos: ItemOrcamento[]
     })),
     materialOrigemId: i.materialId ?? null,
     ...grupoDaLinha(i),
+    equipamentoIds: idsDeEquipamento(i.equipamentoIds),
   });
   // Com pavimento, na ordem dos grupos (a peça, gravada por último, fica depois do serviço dela)
   return linhasNaTela(

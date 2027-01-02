@@ -22,7 +22,7 @@ import {
   BASE_INADIMPLENTES, type AnaliseInadimplentes, type ContaInadimplencia, type ContaResolvida, type ContaResolvidaBruta, type EventoCobranca,
 } from "@/lib/financeiro/inadimplentes";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
-import { contaDeFatura } from "@/lib/financeiro-status";
+import { contaDeFatura, contaDeObra } from "@/lib/financeiro-status";
 
 type Db = Pick<typeof prisma, "contaReceber" | "contaReceberEvento" | "cobrancaLembrete">;
 
@@ -56,7 +56,7 @@ async function lerVencidas(empresaId: string, agora: Date, db: Db, onde: Prisma.
     where: { AND: [{ empresaId, excluidaEm: null }, condStatusVisualReceber("VENCIDO", agora) as object, onde] },
     select: {
       id: true, numero: true, descricao: true, status: true, valor: true, valorRecebido: true, dataVencimento: true, clienteId: true,
-      previsaoRecebimento: true, boletoStatus: true, formaPagamento: true, medicaoId: true, lancamento: { select: { medicaoId: true } },
+      previsaoRecebimento: true, boletoStatus: true, formaPagamento: true, medicaoId: true, projetoId: true, lancamento: { select: { medicaoId: true, projetoId: true } },
       cliente: { select: SELECT_CONTATO },
       // Número da parcela (18/12): o "2/3" na frente da descrição, como nas listas
       ...SELECT_SERIE_RECEBER,
@@ -80,7 +80,7 @@ async function lerVencidas(empresaId: string, agora: Date, db: Db, onde: Prisma.
     dataVencimento: c.dataVencimento, clienteId: c.clienteId ?? "", clienteNome: nomeDoCliente(c.cliente),
     ...(devolvidas.has(c.id) && { emailDevolvido: true }),
     clienteWhatsapp: c.cliente && whatsappDe(c.cliente), clienteEmail: c.cliente && emailDe(c.cliente),
-    ultimaCobrancaEm: ultimaDe.get(c.id) ?? null, previsaoRecebimento: c.previsaoRecebimento, boletoStatus: c.boletoStatus, faturada: contaDeFatura(c),
+    ultimaCobrancaEm: ultimaDe.get(c.id) ?? null, previsaoRecebimento: c.previsaoRecebimento, boletoStatus: c.boletoStatus, faturada: contaDeFatura(c), daObra: contaDeObra(c),
     semJuros: c.dataVencimento ? textoSemJuros(chaveDiaCivil(c.dataVencimento), hoje, cobradaPorBoleto(c), feriados) : null,
   }));
 }

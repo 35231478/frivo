@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, Copy, Download, FileUp, Layers, ListPlus, MoreHorizontal, Package, Plus, Save, Trash2, FileInput } from "lucide-react";
 import { ACEITA_PLANILHA } from "@/lib/folha/aceita";
+import { EscolherArquivo } from "@/components/ui/escolher-arquivo";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
@@ -25,6 +26,9 @@ import {
   AdicionarDoCatalogo, AplicarModelo, ModelosDeComposicao, SalvarCapituloComoModelo, useApoioCusto, type ApoioCusto,
 } from "@/components/projetos/planilha-custo";
 import { TrazerDoOrcamento } from "@/components/projetos/planilha-orcamento";
+import { CadastroRapidoModal, usePodeCriar } from "@/components/ui/select-cadastro-rapido";
+import { camposRapidos, permissaoCriarCadastro } from "@/components/cadastros/seletor-cadastro";
+import { CADASTROS } from "@/lib/cadastros/registro";
 import { capituloDoGrupo, comoCapitulo, type GrupoTrazido } from "@/lib/projetos/planilha-orcamento";
 import { ErroAoCarregar, PrimeiraVez } from "@/components/ui/sem-dado";
 
@@ -66,6 +70,7 @@ function quantidadeDe(i: ItemEd, mo: boolean, diasPrazo: number | null): number 
 type Erros = Record<string, string>;
 const chaveErro = (ci: number, ii: number | null, campo: string) => (ii === null ? `capitulos.${ci}.${campo}` : `capitulos.${ci}.itens.${ii}.${campo}`);
 const MSG_FUNCAO = "Escolha a função.";
+const NOVO_CARGO = "+novo";
 const MSG_PESSOAS = "Informe as pessoas.";
 const MSG_DIAS = "Informe os dias: a obra não tem início e fim previstos.";
 
@@ -183,7 +188,12 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
   const resultado = useMemo(() => (custo && receita && caps
     ? resultadoPrevisto(receita, caps.map((c) => ({ grupo: c.grupo, itens: c.itens.filter((i) => !vazioItem(i)).map((i) => ({ quantidade: quantidadeDe(i, ehMaoDeObra(c, planilha), diasPrazo), valorUnitario: numDe(i.valorUnitario) ?? 0 })) })))
     : null), [custo, receita, caps, diasPrazo, planilha]);
-  const funcoes = apoio.dados?.funcoes ?? [];
+  // A função cadastrada aqui mesmo (+ Novo cargo) entra na lista na hora; sem colaborador nela, o custo por dia é digitado
+  const [criadas, setCriadas] = useState<ApoioCusto["funcoes"]>([]);
+  const [novoCargo, setNovoCargo] = useState<{ ci: number; ii: number } | null>(null);
+  const podeCriarCargo = usePodeCriar(permissaoCriarCadastro(CADASTROS.cargos));
+  const lidas = apoio.dados?.funcoes ?? [];
+  const funcoes = [...lidas, ...criadas.filter((c) => !lidas.some((f) => f.cargoId === c.cargoId))].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 
   /* ───────── navegação e colagem ───────── */
 
@@ -247,8 +257,22 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
   };
   /** A função escolhida: a média dela vira o custo por dia (congelado na obra); sem média, a pessoa digita */
   function escolherFuncao(ci: number, ii: number, cargoId: string) {
+    if (cargoId === NOVO_CARGO) { setNovoCargo({ ci, ii }); return; }
     const f = funcoes.find((x) => x.cargoId === cargoId);
     setItem(ci, ii, { cargoId, descricao: f?.nome ?? "", ...(f?.custoDia != null ? { valorUnitario: textoPreco(f.custoDia), custoDiaOrigem: "MEDIA" as const } : { custoDiaOrigem: "DIGITADO" as const }) });
+  }
+  async function criarCargo(valores: Record<string, string>) {
+    const r = await fetch("/api/cadastros/cargos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(valores) });
+    const d = await r.json().catch(() => null);
+    if (!r.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível criar o cargo. Tente de novo.");
+    return { value: d.id as string, label: d.nome as string };
+  }
+  function usarCargoNovo(o: { value: string; label: string }) {
+    const { ci, ii } = novoCargo!;
+    setCriadas((l) => [...l, { cargoId: o.value, nome: o.label, colaboradores: 0, custoDia: null }]);
+    setItem(ci, ii, { cargoId: o.value, descricao: o.label, custoDiaOrigem: "DIGITADO" });
+    setNovoCargo(null);
+    focar(ci, ii, "pessoas");
   }
   function inserirItens(ci: number, novos: CapituloGrade["itens"]) {
     const eds = doServidor([{ id: null, codigo: null, nome: "", grupo: null, itens: novos }])[0].itens;
@@ -463,6 +487,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
                               onKeyDown={(e) => { if (e.key === "Enter") aoTeclar(e, ci, ii, "cargoId"); }} {...invalido(ok("cargoId"))} className={cn(celula, "pr-6", comErro(ok("cargoId")))} data-cel={`${ci}-${ii}-cargoId`}>
                               <option value="">{i.cargoId ? i.descricao : "Escolha a função"}</option>
                               {funcoes.map((x) => <option key={x.cargoId} value={x.cargoId}>{x.nome}</option>)}
+                              {podeCriarCargo && <option value={NOVO_CARGO}>+ Novo cargo</option>}
                             </select>
                           </td>
                           <td className="px-1 py-0.5">{num("pessoas", "Pessoas")}</td>
@@ -601,6 +626,10 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
       {dialogo === "orcamento" && <TrazerDoOrcamento base={base} planilha={planilha} etapas={etapas} atuais={caps.flatMap((c) => c.itens.filter((i) => !vazioItem(i)).map((i) => ({ ...i, capitulo: c.nome })))} onFechar={() => setDialogo(null)} onAplicar={porDoOrcamento} />}
       {dialogo === "copiar" && <CopiarPlanilha base={base} planilha={planilha} temItens={temItens} onFechar={() => setDialogo(null)} onCopiado={() => { setDialogo(null); void carregar(); router.refresh(); }} />}
       {dialogo === "modelos" && <ModelosDeComposicao podeEditar={editavel} catalogo={apoio.dados?.catalogo ?? []} onFechar={() => { setDialogo(null); void apoio.recarregar(); }} />}
+      {novoCargo && (
+        <CadastroRapidoModal aberto onFechar={() => setNovoCargo(null)} titulo="Novo cargo" campos={camposRapidos(CADASTROS.cargos)} criar={criarCargo}
+          linkCadastroCompleto={CADASTROS.cargos.rota} onCriado={usarCargoNovo} />
+      )}
       {noCapitulo?.o === "catalogo" && capituloAlvo && (
         <AdicionarDoCatalogo base={base} catalogo={apoio.dados?.catalogo ?? []} capitulo={capituloAlvo.nome} onFechar={() => setNoCapitulo(null)}
           onAdicionar={(itens) => { inserirItens(noCapitulo.ci, itens); setNoCapitulo(null); }} />
@@ -645,8 +674,7 @@ function ImportarPlanilhaObra({ base, temItens, onFechar, onAplicar }: { base: s
     <Modal aberto onFechar={onFechar} titulo="Importar planilha" tamanho="lg">
       <div className="space-y-4" data-importar-dialogo>
         <FormField label="Arquivo (xlsx, xls ou csv)" required name="arquivo" error={erro || undefined}>
-          <input type="file" accept={ACEITA_PLANILHA} onChange={(e) => { setArquivo(e.target.files?.[0] ?? null); setPrevia(null); setErro(""); }}
-            className="block w-full text-sm text-ink file:mr-3 file:rounded-lg file:border-0 file:bg-surface-alt file:px-3 file:py-2 file:text-sm file:font-medium file:text-ink" data-arquivo-planilha />
+          <EscolherArquivo arquivo={arquivo} onChange={(f) => { setArquivo(f); setPrevia(null); setErro(""); }} aceita={ACEITA_PLANILHA} data-arquivo="planilha" />
         </FormField>
         {!previa && <div className="flex justify-end gap-2"><Button variant="secondary" onClick={onFechar}>Cancelar</Button><Button onClick={() => ler()} loading={ocupado} disabled={!arquivo} data-ler-arquivo>Ler arquivo</Button></div>}
         {previa && ligando && (

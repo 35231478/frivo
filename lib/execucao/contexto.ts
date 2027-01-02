@@ -10,13 +10,15 @@ import type { Session } from "next-auth";
 import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { STATUS_BLOQUEADOS } from "@/lib/execucao/dados";
+import { horaDoCancelamento } from "@/lib/execucao/feito-antes-do-cancelamento";
 import { MSG_FORA_DO_ESCOPO, escopoDaSessao, filtroEscopo, type EscopoTecnico } from "@/lib/tecnico/escopo";
 import { ehDiaFuturo, msgDiaFuturo } from "@/lib/tecnico/aviso-cliente";
 import { STATUS_JA_CONCLUIDA, STATUS_TECNICO_TROCADO } from "@/lib/tecnico/offline/trava";
-import { chaveDiaBR, horaBR } from "@/lib/fuso";
+import { chaveDiaBR, horaBR, meioDiaBR } from "@/lib/fuso";
 import { toqueSemSinal } from "@/lib/execucao/sem-sinal";
 import type { RelogioDaConclusao } from "@/lib/os/conclusao-atividade";
-import { formatarData, formatarInstante } from "@/lib/utils";
+import { ultimaVisita } from "@/lib/os/visitas";
+import { formatarDataHora, formatarInstante } from "@/lib/utils";
 
 export const MSG_BLOQUEADA = "Atividade concluída: reabra a atividade para alterar a execução.";
 export const MSG_CANCELADA = "Atividade cancelada: a execução não pode ser alterada. Atualize a tela.";
@@ -40,6 +42,8 @@ export interface ContextoExecucao {
   vinculo: { id: string; feito: boolean; equipamento: { id: string; tipoEquipamentoId: string | null; temperaturaMin?: number | null; temperaturaMax?: number | null } } | null;
   /** Quem preenche: o app do técnico (a fila de sincronização) ou o escritório (as rotas de execução da OS) */
   canal: "app" | "escritorio";
+  /** D-80: a OS está cancelada, e isto foi feito antes do cancelamento: fica guardado, sem baixar estoque nem cobrar */
+  osCancelada?: boolean;
   /** 23/12: quem grava saiu desta atividade (o escritório trocou o técnico); o que ele fez antes, sem sinal, entra */
   saiu?: boolean;
   /** N9: a atividade foi concluída enquanto quem grava estava sem sinal */
@@ -108,7 +112,7 @@ export const atorDaSessao = (session: Session): Ator => ({
  * Carrega o contexto para um ator já autenticado. `osId` (rotas da OS) confere que a atividade é
  * daquela OS; `permitirBloqueada` deixa passar atividade concluída/cancelada (quem decide é a ação).
  * OS CANCELADA recusa toda gravação da execução (`MSG_OS_CANCELADA`), também com `permitirBloqueada`; só passa com
- * `permitirOsCancelada` — o que não é execução e tem regra própria (a despesa que o técnico já pagou, o comentário).
+ * `feitoEm` anterior ao cancelamento (D-80) ou `permitirOsCancelada` — o que não é execução e tem regra própria (a despesa que o técnico já pagou, o comentário).
  * `depoisDeConcluida` (N9, só o app): a gravação atrasada numa atividade CONCLUÍDA — a que `entra` (foto, resposta do
  * checklist) passa; a outra volta com STATUS_JA_CONCLUIDA e quem concluiu (`oque` = o que não entrou). Cancelada não.
  */
@@ -119,6 +123,8 @@ export async function carregarContexto(
     depoisDeConcluida?: { entra: boolean; oque: string };
     /** 23/12 (só o app): a gravação do técnico que saiu da atividade; ausente = recusada, como nas rotas do escritório */
     depoisDaTroca?: { entra: boolean; oque: string };
+    /** D-80 (só o app): a hora do toque no aparelho; feito antes do cancelamento da OS, entra (lib/execucao/feito-antes-do-cancelamento) */
+    feitoEm?: Date;
   } = {},
 ): Promise<ContextoExecucao | Falha> {
   const select = {
@@ -138,7 +144,8 @@ export async function carregarContexto(
     }
   }
   const { ordemServico: { status: statusOs, ...ordemServico }, ...resto } = achada;
-  if (statusOs === "CANCELADA" && !op.permitirOsCancelada) return falha(409, MSG_OS_CANCELADA);
+  const guardar = statusOs === "CANCELADA" && !op.permitirOsCancelada && !!op.feitoEm && op.feitoEm < ((await horaDoCancelamento(ordemServico.id)) ?? op.feitoEm);
+  if (statusOs === "CANCELADA" && !op.permitirOsCancelada && !guardar) return falha(409, MSG_OS_CANCELADA);
   const atividade = { ...resto, ordemServico };
   const atrasada = atividade.status === "CONCLUIDA" && op.depoisDeConcluida;
   if (atrasada && !atrasada.entra) return recusaConcluidaAntes(ator, atividade, atrasada.oque);
@@ -152,7 +159,7 @@ export async function carregarContexto(
     });
     if (!vinculo) return falha(404, "Este equipamento não está vinculado a esta atividade.");
   }
-  return { ok: true, ...ator, atividade, vinculo, canal: op.canal ?? "app", ...(saiu && { saiu }), ...(atrasada && { atrasada: true }) };
+  return { ok: true, ...ator, atividade, vinculo, canal: op.canal ?? "app", ...(saiu && { saiu }), ...(atrasada && { atrasada: true }), ...(guardar && { osCancelada: true }) };
 }
 
 /**
@@ -169,17 +176,30 @@ export async function travaDiaFuturo(ctx: ContextoExecucao, quando: Date, relogi
 }
 
 /**
- * A visita começou sem sinal num dia e, antes de subir, o escritório a remarcou para outro: o serviço entra, e o
- * histórico da OS diz que a data nova já não precisa de ninguém. A data agendada fica como o escritório deixou.
+ * A visita começou sem sinal num dia e, antes de subir, o escritório a remarcou para outro: a data agendada volta para o
+ * dia em que foi feita (a hora é a do início), e o histórico diz de onde e para onde. Sem isto, ela seguia na Agenda do
+ * dia novo, com ninguém para ir. A data prevista da OS acompanha, como ao reagendar.
  */
 export async function registrarFeitaAntesDaRemarcacao(ctx: ContextoExecucao, inicio: Date) {
-  const a = await prisma.atividadeOs.findFirst({ where: { id: ctx.atividade.id, empresaId: ctx.empresaId }, select: { dataAgendada: true } });
-  const dia = a?.dataAgendada ? chaveDiaBR(a.dataAgendada) : null;
-  if (!dia || !ehDiaFuturo(dia, inicio)) return;
-  await prisma.osHistorico.create({ data: {
-    ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Visita iniciada antes da data remarcada",
-    detalhes: `"${ctx.atividade.titulo}": iniciada sem sinal em ${formatarData(inicio)} às ${horaBR(inicio)}. A data agendada é ${formatarInstante(a!.dataAgendada)}.`,
-  } });
+  const { id, titulo, ordemServico: { id: ordemServicoId } } = ctx.atividade;
+  const a = await prisma.atividadeOs.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { dataAgendada: true, semHorario: true } });
+  const de = a?.dataAgendada;
+  if (!a || !de || !ehDiaFuturo(chaveDiaBR(de), inicio)) return;
+  // A visita só com o dia continua sem hora
+  const para = a.semHorario ? meioDiaBR(inicio) : inicio;
+  const texto = (d: Date) => (a.semHorario ? formatarInstante(d) : formatarDataHora(d));
+  await prisma.$transaction(async (tx) => {
+    // Só a partir da data lida: o escritório que mexeu de novo nesse instante não perde a alteração
+    const { count } = await tx.atividadeOs.updateMany({ where: { id, empresaId: ctx.empresaId, dataAgendada: de }, data: { dataAgendada: para } });
+    if (!count) return;
+    const visitas = await tx.atividadeOs.findMany({ where: { ordemServicoId, empresaId: ctx.empresaId }, select: { status: true, dataAgendada: true } });
+    await tx.ordemServico.update({ where: { id: ordemServicoId, empresaId: ctx.empresaId }, data: { previsaoConclusao: ultimaVisita(visitas) } });
+    await tx.osHistorico.create({ data: {
+      ordemServicoId, usuarioId: ctx.usuarioId, acao: "Data da visita voltou para o dia em que foi feita",
+      detalhes: `"${titulo}": de ${texto(de)} para ${texto(para)}. Iniciada sem sinal em ${formatarInstante(inicio)} às ${horaBR(inicio)}, antes da remarcação.`,
+      alteracoes: { atividadeId: id, mudancas: [{ campo: "Data agendada", antes: texto(de), depois: texto(para) }] },
+    } });
+  });
 }
 
 /** Rotas REST da OS: guarda de permissão + contexto. */

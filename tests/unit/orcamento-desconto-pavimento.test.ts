@@ -91,27 +91,27 @@ describe("o documento", () => {
     const h = renderToStaticMarkup(createElement(OrcamentoDocumento as any, { orcamento, versao, empresa: { nome: "Clima Fictício", cnpj: "12345678000190" }, cliente: { nome: "Cliente Fictício", cpfCnpj: null } }));
     return { h, t: h.replace(/<[^>]+>/g, " ").replace(/&nbsp;|\u00a0/g, " ").replace(/\s+/g, " ") };
   };
-  it("mostra o desconto e o total embaixo do nome do pavimento, e as somas no fim fecham", async () => {
+  it("cada desconto numa linha antes do total, e a soma das faixas menos os descontos é o total", async () => {
     const { h, t } = await doc(d([["Térreo", 10, "PERCENTUAL"]], { valor: 100, tipo: "VALOR" }));
-    expect(h.match(/data-desconto-faixa/g)).toHaveLength(1);
+    expect(h.match(/data-desconto-documento/g)).toHaveLength(2);
     // Com o ISS embutido: 1.830,00 no Térreo. 180 + 100 de desconto, mais o ISS dos serviços
     const v = (re: RegExp) => Number(t.match(re)![1].replace(".", "").replace(",", "."));
-    const pavimento = v(/Desconto: − ([\d.,]+)/), venda = v(/Desconto da venda − R\$ ([\d.,]+)/);
-    expect(v(/Desconto por pavimento − R\$ ([\d.,]+)/)).toBe(pavimento);
-    expect(round2(v(/Subtotal itens R\$ ([\d.,]+)/) - pavimento - venda)).toBe(v(/Total geral R\$ ([\d.,]+)/));
+    const pavimento = v(/Desconto, Térreo −([\d.,]+)/), venda = v(/Desconto da venda −([\d.,]+)/);
+    const faixas = [...h.matchAll(/data-subtotal-faixa="true">([\d.,]+)</g)].reduce((s, m) => s + Number(m[1].replace(".", "").replace(",", ".")), 0);
+    expect(round2(faixas - pavimento - venda)).toBe(v(/Valor total R\$ ([\d.,]+)/));
   });
   it("no documento do cliente, o desconto em reais é o digitado, e o total é o mesmo da tela", async () => {
     const descontos = d([["Térreo", 150, "VALOR"], ["Cobertura", 40, "VALOR"]], { valor: 100, tipo: "VALOR" });
     const [cliente, interna] = [(await doc(descontos)).t, (await doc(descontos, "interna")).t];
-    for (const t of [cliente, interna]) for (const trecho of ["Desconto: − 150,00", "Desconto: − 40,00", "Desconto por pavimento − R$ 190,00", "Desconto da venda − R$ 100,00"]) expect(t).toContain(trecho);
-    const total = (t: string) => t.match(/Total geral R\$ ([\d.,]+)/)![1];
+    for (const t of [cliente, interna]) for (const trecho of ["Desconto, Térreo −150,00", "Desconto, Cobertura −40,00", "Desconto da venda −100,00"]) expect(t).toContain(trecho);
+    const total = (t: string) => t.match(/Valor total R\$ ([\d.,]+)/)![1];
     expect(total(cliente)).toBe(total(interna));
     expect(cliente).not.toContain("Arredondamento");
   });
   it("na tela do escritório, o valor é o digitado; sem desconto por pavimento, nada muda", async () => {
-    expect((await doc(d([["Térreo", 10, "PERCENTUAL"]]), "interna")).t).toContain("Desconto: − 180,00 Total: 1.620,00");
+    expect((await doc(d([["Térreo", 10, "PERCENTUAL"]]), "interna")).t).toContain("Desconto, Térreo −180,00");
     const { h, t } = await doc(null);
-    expect(h).not.toContain("data-desconto-faixa");
-    expect(t).not.toContain("Desconto por pavimento");
+    expect(h).not.toContain("data-desconto-documento");
+    expect(t).not.toContain("Desconto");
   });
 });

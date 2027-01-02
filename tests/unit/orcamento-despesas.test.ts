@@ -120,7 +120,7 @@ describe("Aba Itens (tela)", () => {
     expect(itens).toMatch(/acaoLinha=\{travado \? undefined :/);
   });
   it("o documento do cliente (link, PDF) mostra as despesas e o link público lê as despesas", () => {
-    expect(ler("components/orcamento/orcamento-documento.tsx")).toMatch(/titulo="Despesas" rotulo="despesas"/);
+    expect(ler("components/orcamento/orcamento-documento.tsx")).toContain('grupoComFaixa("despesa", "Despesas", despesas');
     expect(ler("lib/orcamentos/documento-server.ts")).toMatch(/despesas: \{ orderBy:/);
     expect(ler("app/api/publico/orcamentos/[token]/route.ts")).toMatch(/despesas: \{ orderBy: \{ ordem: "asc" \}/);
   });

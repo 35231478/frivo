@@ -74,10 +74,12 @@ function Cartao({ titulo, children, className, dados }: { titulo: string; childr
   );
 }
 
-export function EditarAtividadePagina({ osId, atividade: a, sugerirData = false, onSalvo }: {
+export function EditarAtividadePagina({ osId, atividade: a, sugerirData = false, diasDoCliente, onSalvo }: {
   osId: string; atividade: any; onSalvo: () => void;
   /** Aberta por "Agendar visita": sem data, começa no próximo horário */
   sugerirData?: boolean;
+  /** Os dias que o cliente indicou ao aprovar o orçamento (lib/orcamentos/dias-do-cliente) */
+  diasDoCliente?: string | null;
 }) {
   const { pode } = usePermissoes();
   const podeEditar = pode("ordens", "editar");
@@ -223,6 +225,7 @@ export function EditarAtividadePagina({ osId, atividade: a, sugerirData = false,
           </FormField>
           <FormField label="Data e hora do agendamento" required>
             <InputDataHora value={f.dataAgendada} onChange={(v) => mudar({ dataAgendada: v })} aria-label="Data/hora do agendamento" horaPadrao={horaPadrao} onProblema={problemaDe("agendamento")} />
+            {diasDoCliente && <p className="mt-1 text-xs text-ink-muted" data-dias-do-cliente>Dias indicados pelo cliente: {diasDoCliente}</p>}
           </FormField>
         </div>
         <FormField label="Observação da atividade">

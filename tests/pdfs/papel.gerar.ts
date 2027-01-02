@@ -8,6 +8,7 @@ import { describe, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CASOS, clienteDo, D, EMISSAO, empresaDo, itensDo, somaDe, type Caso } from "./casos";
 import { comTabelas, sessao } from "./simulado";
+import { SORTEADOS, orcamentoSorteado } from "./sorteio";
 
 vi.mock("@/lib/prisma", async () => ({ prisma: (await import("./simulado")).prisma }));
 vi.mock("@/lib/auth", async () => ({ auth: async () => (await import("./simulado")).sessao }));
@@ -105,7 +106,7 @@ const DOCS: Record<string, { pagina: string; props?: object; tabelas: (c: Caso) 
 
 describe("gera o papel", () => {
   mkdirSync(SAIDA, { recursive: true });
-  if (SO.length && !SO.some((d) => DOCS[d])) it.skip("nenhum destes foi pedido");
+  if (SO.length && !SO.some((d) => DOCS[d]) && !SORTEADOS.length) it.skip("nenhum destes foi pedido");
   for (const [doc, d] of Object.entries(DOCS)) for (const c of CASOS) {
     if (SO.length && !SO.includes(doc)) continue;
     it(`${doc} ${c.id}`, async () => {
@@ -115,5 +116,11 @@ describe("gera o papel", () => {
       writeFileSync(path.join(SAIDA, `${doc}__${c.id}.html`), renderToStaticMarkup(no));
     });
   }
+  // --sorteio 1-60: só o orçamento, com os casos sorteados de ./sorteio
+  for (const n of SORTEADOS) it(`orcamento-sorteado ${n}`, async () => {
+    comTabelas(orcamentoSorteado(n));
+    const { default: Pagina } = await import("@/app/(publico)/orcamento/[token]/imprimir/page");
+    writeFileSync(path.join(SAIDA, `orcamento-sorteado__n${String(n).padStart(3, "0")}.html`), renderToStaticMarkup(await Pagina(P({ token: "t" }))));
+  });
   void sessao;
 });

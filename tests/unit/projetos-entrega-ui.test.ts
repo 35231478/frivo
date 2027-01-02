@@ -90,7 +90,7 @@ const ENTREGA = (extra: Partial<EntregaTela> = {}): EntregaTela => ({
   ],
   termo: null,
   tiposEquipamento: [{ id: "t1", nome: "Split (fictício)" }, { id: "t2", nome: "Cassete (fictício)" }],
-  ...extra,
+  osAbertas: { total: 0, lista: [] }, ...extra,
 });
 const URL_E = "/api/projetos/p1/entrega";
 
@@ -255,6 +255,25 @@ describe("o modal da entrega (Marcar como entregue)", () => {
     expect($("[data-campo-signatario]")!.getAttribute("aria-invalid")).toBe("true");
     expect(texto($("[data-modal-entrega]"))).toContain("Informe quem assinou o termo.");
     expect(pedidos.filter((p) => p.url.endsWith("/anexar"))).toHaveLength(0);
+  });
+
+  it("com OS aberta: avisa e mostra quais, sem travar a entrega; sem nenhuma, sem aviso", async () => {
+    const os = (n: number, extra = {}) => ({ id: `o${n}`, numero: `OS-${n}`, status: "AGENDADA", dia: "2027-02-20", ...extra });
+    respostas[`GET ${URL_E}`] = { status: 200, corpo: { ...ENTREGA(), osAbertas: { total: 7, lista: [os(1), os(2, { status: "ABERTA", dia: null }), os(3), os(4), os(5), os(6), os(7)] } } };
+    await abrir();
+    await clicar($("[data-acao-principal='ENTREGUE']"));
+    const aviso = $("[data-aviso-os-abertas='7']");
+    expect(texto(aviso)).toContain("7 OS da obra em aberto.");
+    expect($$("[data-os-aberta]").map((l) => texto(l))).toEqual(["OS-1 · Agendada · 20/02/2027", "OS-2 · Aberta", "OS-3 · Agendada · 20/02/2027", "OS-4 · Agendada · 20/02/2027", "OS-5 · Agendada · 20/02/2027"]);
+    expect(texto(aviso)).toContain("E mais 2.");
+    expect(aviso!.querySelector("a")!.getAttribute("href")).toBe("/ordens/o1");
+    await clicar($("[data-opcao-entrega='SEM_TERMO']"));
+    respostas["POST /api/projetos/p1/entrega/entregar"] = { status: 200, corpo: { ok: true } };
+    await clicar($("[data-confirmar-entrega]"));
+    expect($("[data-modal-entrega]")).toBeNull();
+    respostas[`GET ${URL_E}`] = { status: 200, corpo: { ...ENTREGA(), osAbertas: { total: 0, lista: [] } } };
+    await clicar($("[data-acao-principal='ENTREGUE']"));
+    expect($("[data-aviso-os-abertas]")).toBeNull();
   });
 
   it("as outras situações seguem com a mudança de situação de sempre", async () => {

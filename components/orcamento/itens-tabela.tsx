@@ -26,6 +26,7 @@ import { valorDaLinha, type CobrancaMateriais, type MaterialOrcamento } from "@/
 import { useErrosCtx } from "@/components/ui/formulario-erros";
 import { catalogoDoCliente } from "@/lib/precos/catalogo-cliente";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
+import { EquipamentosDaLinha } from "@/components/orcamento/equipamentos-da-linha";
 import { AlcaDaLinha, AdicionarPavimento, DestinoDoItem, FaixasAntes, GrupoDaLinha } from "@/components/orcamento/pavimentos";
 
 export interface ItemTabela {
@@ -71,6 +72,8 @@ export interface ItemTabela {
   pavimento?: string | null;
   ambiente?: string | null;
   ordem?: number | null;
+  /** Equipamentos em que o item é feito, opcionais (lib/orcamentos/equipamentos-do-item) */
+  equipamentoIds?: string[];
   /** Tabela única (components/orcamento/itens-unicos): de qual lista a linha é (não é gravado) */
   grupo?: GrupoItem;
 }
@@ -586,6 +589,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
               {!derivada && (
                 <div className="flex flex-wrap items-center gap-x-3 pl-0.5 [&>:not(button):not(label)]:w-full">
                   <ObservacaoItem valor={it.observacao ?? ""} onChange={(v) => atualizar(it.id, { observacao: v })} descricao={partes.nome} />
+                  <EquipamentosDaLinha ids={it.equipamentoIds} item={partes.nome} onChange={(ids) => atualizar(it.id, { equipamentoIds: ids })} />
                   <GrupoDaLinha id={it.id} />
                 </div>
               )}

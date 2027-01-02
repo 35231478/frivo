@@ -38,8 +38,6 @@ describe("custo de referência = custo médio", () => {
       "app/api/estoque/[produtoId]/preco/route.ts", // salvar o preço pela margem
       "lib/estoque/custo-referencia.ts", // composição do serviço, kit e formação de preço (o médio vale antes da nota e do informado)
       "lib/cadastros/especificos.ts", // kits de material
-      "lib/orcamentos/materiais-server.ts", // materiais do orçamento
-      "lib/orcamentos/estoque-margem-server.ts", // margem do orçamento
       "lib/os/materiais-server.ts", // materiais da OS (base da comissão do técnico)
       "lib/projetos/materiais-server.ts", // material da obra
       "lib/compras/produtos-da-nota-server.ts", // sugestão de produto na nota de compra
@@ -49,6 +47,7 @@ describe("custo de referência = custo médio", () => {
     expect(QUEM_USA("custosDeReferencia", "custo-referencia")).toEqual([
       "lib/cadastros/especificos.ts", "lib/estoque/composicao-server.ts",
       "lib/ia/orcar-sugerido-server.ts", // preço sugerido no orçamento pela conversa: a mesma conta da tela do serviço
+      "lib/orcamentos/estoque-margem-server.ts", "lib/orcamentos/materiais-server.ts", // custo e margem do orçamento
     ]);
   });
 });

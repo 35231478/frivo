@@ -267,6 +267,20 @@ describe("A lista de contas financeiras", () => {
     expect($$("[data-abrir-pendencias]", d).length).toBeGreaterThan(0);
   });
 
+  it("no celular: o Ordenar fica ao lado da pesquisa, o nome aparece inteiro e a linha do extrato só existe na conta com extrato", async () => {
+    await montar([ITAU, CAIXA]);
+    expect($("[data-busca-contas]")!.nextElementSibling?.getAttribute("data-lugar-barra-cartoes")).toBe("contas-financeiras");
+    expect($("[data-ordenar-cartoes]", $("[data-lugar-barra-cartoes]")!)).not.toBeNull();
+    const itau = $("[data-cartao-conta=\"itau\"]")!, cartaoCaixa = $("[data-cartao-conta=\"caixa\"]")!;
+    for (const parte of ["Itaú Unibanco", "Corrente", "QA Conta Itau", "R$ 1.234,50", "3 pendências", "Importar"]) expect(txt(itau)).toContain(parte);
+    expect($("[data-extrato-da-conta]", itau)).not.toBeNull();
+    expect($("[data-extrato-da-conta]", cartaoCaixa)).toBeNull();
+    for (const c of [itau, cartaoCaixa]) expect($("[data-mais-acoes-conta], [data-mais-acoes]", c)).not.toBeNull();
+    expect($$(".truncate", itau).map(txt)).not.toContain("QA Conta Itau");
+    await montar([]);
+    expect($("[data-contas-financeiras]:last-of-type [data-lugar-barra-cartoes]", caixa)).toBeNull();
+  });
+
   it("o rodapé: Lançamentos sem conta, com a ⓘ do que ele junta e o número que veio; o saldo de todas as contas", async () => {
     await montar([ITAU, PRINCIPAL]);
     const linha = $("[data-saldo-em-branco]")!;

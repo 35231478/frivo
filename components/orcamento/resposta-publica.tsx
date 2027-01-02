@@ -13,11 +13,11 @@ import { AJUSTE_MAX, AJUSTE_MIN } from "@/lib/orcamentos/ajuste";
 const campo = "mt-1 w-full bg-white border border-surface-border rounded-lg px-3 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 transition-all";
 
 /** Resposta do cliente no link público: aprovar (assinatura), recusar (nome + motivo) ou pedir ajuste (nome + comentário). `versao`: o que o cliente leu. `nomeSugerido`: quem abriu pelo portal. */
-export function RespostaPublica({ token, versao, nomeSugerido }: { token: string; versao?: string; nomeSugerido?: string | null }) {
+export function RespostaPublica({ token, versao, nomeSugerido, comDias }: { token: string; versao?: string; nomeSugerido?: string | null; comDias?: boolean }) {
   const [caminho, setCaminho] = useState<"aprovar" | "recusar" | "ajuste">("aprovar");
   if (caminho === "recusar") return <RecusaPublica token={token} versao={versao} nomeSugerido={nomeSugerido} onVoltar={() => setCaminho("aprovar")} />;
   if (caminho === "ajuste") return <PedidoAjustePublico token={token} versao={versao} nomeSugerido={nomeSugerido} onVoltar={() => setCaminho("aprovar")} />;
-  return <AprovacaoPublica token={token} versao={versao} nomeSugerido={nomeSugerido} onRecusar={() => setCaminho("recusar")} onPedirAjuste={() => setCaminho("ajuste")} />;
+  return <AprovacaoPublica token={token} versao={versao} nomeSugerido={nomeSugerido} comDias={comDias} onRecusar={() => setCaminho("recusar")} onPedirAjuste={() => setCaminho("ajuste")} />;
 }
 
 const DICA_AJUSTE = "Itens, quantidades, prazo ou condição de pagamento";

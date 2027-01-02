@@ -534,8 +534,9 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
     if (Object.keys(erros).length) { setErrosEdicao(erros); setEdicao((e) => Object.fromEntries(Object.entries(e ?? {}).filter(([id]) => id in erros))); } else sairDaEdicao();
   }
 
-  // O cartão do produto tem dois dados por linha: SKU e Formato, Valor e Estoque disponível. O que não couber desce inteiro
-  const emPares = entidade === "produtos";
+  // O cartão do produto e o do serviço têm dois dados por linha (SKU e Formato, Valor e Estoque disponível; Código e Tipo,
+  // Custo e Venda). O que não couber desce inteiro
+  const emPares = entidade === "produtos" || entidade === "servicos";
   const nTitulo = colunasDef[0]?.formato === "codigo" ? 2 : 1;
   const lido = (col: ColunaCadastro, item: Item, i: number) => celula?.(col.key, item) ?? <Celula col={col} item={item} primeira={i === nTitulo - 1} />;
   /** O detalhe do cadastro (`detalhe`) embaixo do nome, na mesma célula */
@@ -722,7 +723,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
                       <dl className={cn("mt-1.5 gap-y-0.5 text-xs", emPares ? EM_PARES : "grid grid-cols-[auto,1fr] gap-x-2")}>
                         {colunasDef.slice(nTitulo).map((col, i) => !col.oculta && (
                           <div key={col.key} className={emPares ? "flex gap-1.5 max-w-full whitespace-nowrap" : "contents"}>
-                            <dt className="text-ink-subtle">{col.label}</dt>
+                            <dt className="text-ink-subtle">{col.rotuloNoCartao ?? col.label}</dt>
                             {/* CNPJ / CPF inteiro, como na tabela (em 390 o cartão cortava "11.222.333/0001…"); só quebra se não couber */}
                             <dd className={cn("text-ink min-w-0", col.key === "documento" ? "[overflow-wrap:anywhere]" : "truncate")} data-cartao-valor={col.key}>{valor(col, item, i + nTitulo)}</dd>
                           </div>

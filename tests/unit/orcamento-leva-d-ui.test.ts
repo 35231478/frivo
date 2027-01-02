@@ -132,14 +132,14 @@ describe("O documento — materiais dentro do serviço e a OS como link", () => 
 
   it("padrão (nada gravado) = ligado: a lista de materiais aparece dentro do serviço", async () => {
     const d = await html({});
-    expect([...d.querySelectorAll("[data-linha-item] [data-materiais-servico] [data-material-documento]")].map(t)).toEqual(["Filtro G4 · 2 un"]);
+    expect([...d.querySelectorAll("[data-linha-item] [data-materiais-servico] [data-material-documento]")].map(t)).toEqual(["Filtro G4 (2 un)"]);
   });
 
   it("materiais: dentro da linha do serviço (mesma célula), só os materiais, SEM valor nem custo", async () => {
     const d = await html({ mostrarMateriais: true });
     const bloco = d.querySelector("[data-linha-item] [data-materiais-servico]");
     expect(bloco).toBeTruthy();
-    expect([...bloco!.querySelectorAll("[data-material-documento]")].map(t)).toEqual(["Filtro G4 · 2 un"]);
+    expect([...bloco!.querySelectorAll("[data-material-documento]")].map(t)).toEqual(["Filtro G4 (2 un)"]);
     expect(t(bloco)).not.toMatch(/R\$|89,90|179,80|38,50/);
     expect(d.innerHTML).not.toMatch(/data-valor-material|38,50|38\.5|custo/i);
   });
@@ -156,7 +156,7 @@ describe("O documento — materiais dentro do serviço e a OS como link", () => 
     const d = await html({ mostrarMateriais: true,
       produtos: [{ descricao: "Capacitor", quantidade: 1, valorUnitario: 30, valorTotal: 30, materiais: BASE.servicos[0].materiais }], totalProdutos: 30, totalGeral: 470 });
     expect(d.querySelectorAll("[data-materiais-servico]")).toHaveLength(1);
-    expect(d.querySelector("[data-grupo-documento='produtos'] [data-materiais-servico]")).toBeNull();
+    expect(d.querySelector("[data-linha-item='produto'] [data-materiais-servico]")).toBeNull();
   });
 
   it("os três iguais: a versão interna mostra o mesmo bloco", async () => {
@@ -169,9 +169,8 @@ describe("O documento — materiais dentro do serviço e a OS como link", () => 
     const d = await html({ mostrarMateriais: false });
     const links = [...d.querySelectorAll("[data-os-documento] a")] as HTMLAnchorElement[];
     expect(links.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("target")])).toEqual([["OS-8901", "/relatorio/os/5ff6ddb2-d03c-4865-b40a-1d433ddcc5d0", "_blank"]]);
-    expect(t(d.querySelector("[data-os-documento] dd"))).toBe("OS-8901, OS-8902");
-    // DOC-11: o rótulo por extenso (o número já começa com "OS-")
-    expect(t(d.querySelector("[data-os-documento] dt"))).toBe("Ordens de serviço");
+    expect(t(d.querySelector("[data-os-documento]"))).toBe("OS-8901, OS-8902");
+    expect(t(d.querySelector("[data-os-documento]")!.previousElementSibling)).toBe("Origem");
   });
 });
 

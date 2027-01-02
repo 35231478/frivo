@@ -1,20 +1,21 @@
-import { textoCpfDeQuemAssinou } from "@/lib/publico/cpf-de-quem-assinou";
+import { Fragment } from "react";
 import { linhaLonga, quebraDaLinha, TextoCorrido } from "@/components/documento/texto-corrido";
-import { MarcaCancelado } from "@/components/orcamento/marca-cancelado";
-import { CabecalhoDasFolhas, nomeDaFolha, CabecalhoDocumento, EmPartes, RodapeDocumento, semCepSolto } from "@/components/documento/timbre-empresa";
-import { CorpoTabela, DOC, ValorTotal } from "@/components/documento/estilo-documento";
+import { semCepSolto } from "@/components/documento/timbre-empresa";
+import { CorpoTabela, DOC } from "@/components/documento/estilo-documento";
+import {
+  Assinatura, CondicoesEAssinatura, FolhaOrcamento, ListaDeGrupos, QuadroDoCliente, TabelaDeEquipamentos, type Condicao, type EmpresaDoOrcamento,
+} from "@/components/orcamento/folha-orcamento";
 import { EditarLinhaOrcamento } from "@/components/orcamento/editar-linha-orcamento";
 import { formatarCpfCnpj, formatarData, formatarMoeda, formatarTelefone, cn, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { descontosGravados, descontosNoDocumento, partesDosServicos } from "@/lib/orcamentos/desconto-pavimento";
 import { mesmoNome, emOrdem, linhasComFaixas, temGrupos, type Faixa } from "@/lib/orcamentos/grupos";
 import { calcularOrcamento, round2, versaoCliente, type EntradaCalculo, type TipoDesconto } from "@/lib/orcamentos/calculo";
-import { PLANILHA } from "@/lib/planilha";
 import { lerPlano, planoQueOClienteLe } from "@/lib/orcamentos/venda";
 import { CLASSE_ETAPA, LABELS_ETAPA, etapaCiclo } from "@/lib/orcamentos/ciclo";
 import { linhasDadosBancarios } from "@/lib/orcamentos/dados-bancarios";
 import {
   quantidadesAlinhadas, valorSemMoeda,
-  destinatarioOrcamento, linhasCondicoes, linhasNaoIncluso, normasDoDocumento, numeroFormalOrcamento, partesItemDocumento, textoArt,
+  destinatarioOrcamento, linhasNaoIncluso, normasDoDocumento, numeroFormalOrcamento, partesItemDocumento, textoArt,
   type ContatoPara, type UnidadePara,
 } from "@/lib/orcamentos/proposta";
 import {
@@ -24,6 +25,9 @@ import {
 import { formatarQtd } from "@/lib/estoque/regras";
 import { registroCompletoRt } from "@/lib/rt/registro";
 import { formaPagamentoDoDocumento } from "@/lib/orcamentos/condicao-pagamento";
+import { emVirgulas, comPonto, nomeDaParcela, textoDaGarantia, textoDoNaoIncluso, textosDoBanco, unidadeNoDocumento } from "@/lib/orcamentos/condicoes-do-documento";
+import { gruposDasLinhas, letrasDaLinha, MAX_GRUPOS_NO_QUADRO, type EquipamentoDoDocumento, type GrupoDeEquipamentos } from "@/lib/orcamentos/equipamentos-do-documento";
+import { valorPorExtenso } from "@/lib/valor-por-extenso";
 
 export interface ItemDoc {
   /** Presentes quando o documento vem do banco (a edição da linha no detalhe do orçamento usa) */
@@ -39,8 +43,11 @@ export interface ItemDoc {
   /** Vínculo com o catálogo: separa "Nome — descrição cadastrada" em nome (destaque) + descrição (discreta) */
   servicoId?: string | null;
   produtoId?: string | null;
-  servico?: { nome: string } | null;
-  produto?: { nome: string } | null;
+  servico?: { nome: string; unidade?: string | null } | null;
+  produto?: { nome: string; unidade?: string | null } | null;
+  /** Os equipamentos da linha (lib/orcamentos/equipamentos-do-item); o documento mostra a letra de cada grupo */
+  equipamentoIds?: string[] | null;
+  metrosLinha?: unknown;
   /** Pavimento e ambiente, opcionais, e a posição gravada (lib/orcamentos/grupos) */
   pavimento?: string | null;
   ambiente?: string | null;
@@ -82,6 +89,8 @@ export interface AnexoDocumento {
   legenda: string | null;
   origem: string | null;
   url: string;
+  /** O equipamento da foto que veio da OS: a letra dele sai na legenda */
+  equipamentoId?: string | null;
 }
 
 export interface OrcamentoDocumentoProps {
@@ -143,8 +152,11 @@ export interface OrcamentoDocumentoProps {
     mostrarMateriais?: boolean | null;
     /** "Orçamento E2": como os materiais entram na cobrança deste orçamento (INCLUSO | A_PARTE) */
     cobrancaMateriais?: string | null;
+    /** Quem vende assina à esquerda; sem vendedor escolhido, quem fez o orçamento */
+    vendedor?: { nome: string } | null;
+    criadoPor?: { nome: string } | null;
   };
-  empresa: {
+  empresa: EmpresaDoOrcamento & {
     nome: string;
     nomeFantasia?: string | null;
     cnpj: string;
@@ -195,12 +207,10 @@ export interface OrcamentoDocumentoProps {
    * status e observações internas.
    */
   versao?: "cliente" | "interna";
-  /**
-   * Detalhe do orçamento (tela do escritório): cada linha ganha o lápis de "Editando este item do orçamento"
-   * — ou o cadeado com o motivo, quando o orçamento não se edita mais. Some na impressão.
-   */
-  /** `naTabela`: as chaves do catálogo (lib/precos/trava-tabela › chaveCatalogo) que estão na tabela do cliente */
-  edicaoLinhas?: { orcamentoId: string; faturado: boolean; naTabela?: string[] };
+  /** Os equipamentos das linhas que ainda existem; sem eles, nem a linha do quadro nem a coluna aparecem */
+  equipamentos?: readonly EquipamentoDoDocumento[];
+  /** A página do cliente com os botões de resposta: as linhas de assinar só saem impressas */
+  respondeNaTela?: boolean;
 }
 
 function n(v: unknown): number {
@@ -209,7 +219,7 @@ function n(v: unknown): number {
 
 const FORMATOS = { doc: formatarCpfCnpj, tel: formatarTelefone };
 
-/** Título de seção do documento: não fica sozinho no pé da página (vai junto com o conteúdo) */
+/** Título de seção da aba Itens: não fica sozinho no pé da página (vai junto com o conteúdo) */
 function Rotulo({ children }: { children: React.ReactNode }) {
   return <p className={DOC.titulo}>{children}</p>;
 }
@@ -218,8 +228,57 @@ function tamanhoLegivel(bytes: number) {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], variante = "completa", versao = "cliente", edicaoLinhas }: OrcamentoDocumentoProps) {
-  const edicao = edicaoLinhas ? { ...edicaoLinhas, status: orcamento.status } : undefined;
+/** "− 135,00": o desconto como linha de conta, sem o R$ */
+const comSinal = (v: number) => `${v < 0 ? "−" : ""}${valorSemMoeda(Math.abs(v))}`;
+
+/** O nome do item e, embaixo, o que o explica: descrição, observação, metros de linha e materiais (nunca o valor deles) */
+export function ItemNoDocumento({ item, materiais }: { item: ItemDoc; materiais: MaterialDocumento[] }) {
+  const { nome, detalhe } = partesItemDocumento(item.descricao, {
+    vinculado: !!(item.servicoId || item.produtoId), nome: item.servico?.nome ?? item.produto?.nome,
+  });
+  const obs = (item.observacao ?? "").trim(), metros = n(item.metrosLinha);
+  const partes: [string, React.ReactNode, boolean][] = [];
+  if (detalhe) partes.push(["data-descricao-item", comPonto(detalhe), detalhe.includes("\n")]);
+  if (obs) partes.push(["data-observacao-item", comPonto(obs), obs.includes("\n")]);
+  if (metros > 0) partes.push(["data-metros-item", `${formatarQtd(metros)} m de linha frigorígena.`, false]);
+  if (materiais.length) partes.push(["data-materiais-servico", <>Materiais inclusos: {materiais.map((m, i) => (
+    <Fragment key={i}>{i > 0 && ", "}<span data-material-documento>{m.descricao} ({formatarQtd(m.quantidade)} {unidadeNoDocumento(m.unidade)})</span></Fragment>
+  ))}.</>, false]);
+  return (
+    <>
+      <b data-nome-item>{nome}</b>
+      {partes.length > 0 && (
+        <div className="orc-apoio">
+          {partes.map(([atributo, texto, linhas], i) => <Fragment key={atributo}>{i > 0 && " "}<span className={linhas ? "block whitespace-pre-line" : undefined} {...{ [atributo]: "" }}>{texto}</span></Fragment>)}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** O subtotal vai na faixa do grupo: à esquerda o nome, à direita o valor */
+export const FaixaDaTabela = ({ nome, valor, colunas, ambiente, ...atributos }: { nome: string; valor?: number; colunas: number; ambiente?: boolean } & Record<`data-${string}`, string>) => (
+  <tr className={ambiente ? "orc-ambiente" : "orc-faixa"} {...atributos}>
+    <td colSpan={colunas}><div className="orc-par"><span>{nome}</span>{valor !== undefined && <span data-subtotal-faixa>{valorSemMoeda(valor)}</span>}</div></td>
+  </tr>
+);
+
+/** A barra do total e, embaixo, o valor por extenso */
+export function LinhasDoTotal({ rotulo, valor, colunas, comImpostos, atributos, children }: { rotulo: string; valor: number; colunas: number; comImpostos?: boolean; atributos: Record<string, string>; children?: React.ReactNode }) {
+  return (
+    <>
+      <tr className="orc-total"><td colSpan={colunas}><div className="orc-par"><span>{rotulo}</span><span {...atributos}>{formatarMoeda(valor)}</span></div></td></tr>
+      <tr className="orc-extenso"><td colSpan={colunas}>
+        <p className="orc-apoio"><span data-valor-por-extenso>{valorPorExtenso(valor)}</span>{comImpostos && <> <span data-impostos-inclusos>Valores com impostos inclusos.</span></>}</p>
+        {children}
+      </td></tr>
+    </>
+  );
+}
+
+interface LinhaDoDocumento { tipo: "servico" | "produto" | "despesa"; item: ItemDoc; valores: GrupoDoc["itens"][number]; faixas: React.ReactNode[] }
+
+export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], variante = "completa", versao = "cliente", equipamentos = [], respondeNaTela = false }: OrcamentoDocumentoProps) {
   // Mesmo cálculo da tela e do servidor (lib/orcamentos/calculo.ts), a partir do que está gravado
   const entrada: EntradaCalculo = {
     servicos: orcamento.servicos, produtos: orcamento.produtos,
@@ -228,362 +287,232 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
     issAliquota: orcamento.issAliquota,
     despesas: orcamento.despesas ?? [],
   };
-  const despesas = orcamento.despesas ?? [];
+  const { servicos, produtos } = orcamento, despesas = orcamento.despesas ?? [];
   const t = calcularOrcamento(entrada);
-  const banco = linhasDadosBancarios(empresa, formatarCpfCnpj);
-  const doPavimento = descontosGravados(orcamento.descontosPavimento, orcamento.servicos, orcamento.produtos);
-  const vc = versao === "cliente" ? versaoCliente(entrada, doPavimento ? partesDosServicos(doPavimento, orcamento.servicos, orcamento.produtos) : undefined) : null;
+  const doPavimento = descontosGravados(orcamento.descontosPavimento, servicos, produtos);
+  const vc = versao === "cliente" ? versaoCliente(entrada, doPavimento ? partesDosServicos(doPavimento, servicos, produtos) : undefined) : null;
+  const comoGravado = (l: ItemDoc[]) => l.map((i) => ({ quantidade: n(i.quantidade), valorUnitario: n(i.valorUnitario), valorTotal: n(i.valorTotal) }));
   const grupoServicos: GrupoDoc = vc
     ? { itens: vc.servicos, subtotal: vc.subtotalServicos, desconto: vc.descontoServicos, arredondamento: vc.arredondamentoServicos, total: vc.totalServicos, partesDoDesconto: vc.partesDoDesconto }
-    : { itens: orcamento.servicos.map((s) => ({ quantidade: n(s.quantidade), valorUnitario: n(s.valorUnitario), valorTotal: n(s.valorTotal) })), subtotal: t.subtotalServicos, desconto: t.descontoServicos, total: t.totalServicos, issAliquota: t.issAliquota, valorIss: t.valorIss };
+    : { itens: comoGravado(servicos), subtotal: t.subtotalServicos, desconto: t.descontoServicos, total: t.totalServicos, issAliquota: t.issAliquota, valorIss: t.valorIss };
   const grupoProdutos: GrupoDoc = vc
     ? { itens: vc.produtos, subtotal: vc.subtotalProdutos, desconto: vc.descontoProdutos, total: vc.totalProdutos }
-    : { itens: orcamento.produtos.map((p) => ({ quantidade: n(p.quantidade), valorUnitario: n(p.valorUnitario), valorTotal: n(p.valorTotal) })), subtotal: t.subtotalProdutos, desconto: t.descontoProdutos, total: t.totalProdutos };
-  const grupoDespesas: GrupoDoc = vc
-    ? { itens: vc.despesas, subtotal: vc.totalDespesas, desconto: 0, total: vc.totalDespesas }
-    : { itens: despesas.map((d) => ({ quantidade: n(d.quantidade), valorUnitario: n(d.valorUnitario), valorTotal: n(d.valorTotal) })), subtotal: t.totalDespesas, desconto: 0, total: t.totalDespesas };
-  const agrupado = temGrupos([...orcamento.servicos, ...orcamento.produtos]);
-  const qtdGrupos = [orcamento.servicos, orcamento.produtos, despesas].filter((l) => l.length > 0).length;
+    : { itens: comoGravado(produtos), subtotal: t.subtotalProdutos, desconto: t.descontoProdutos, total: t.totalProdutos };
+  const itensDespesas = vc ? vc.despesas : comoGravado(despesas), totalDespesas = vc ? vc.totalDespesas : t.totalDespesas;
+
+  const grupos = gruposDasLinhas([...servicos, ...produtos], equipamentos);
+  const colunas = grupos.length ? 7 : 6;
+  const agrupado = temGrupos([...servicos, ...produtos]);
+  const qtdGrupos = [servicos, produtos, despesas].filter((l) => l.length > 0).length;
+  const arredondamento = grupoServicos.arredondamento ?? 0;
+
+  // As contas entre o último item e o total: cada desconto na sua linha
+  const contas: { nome: string; valor: number; atributos?: Record<string, string> }[] = [];
+  const conta = (nome: string, valor: number, atributo?: string) => { if (valor) contas.push({ nome, valor, atributos: atributo ? { [atributo]: "" } : undefined }); };
+  const porPavimento = agrupado ? juntarPorPavimento(servicos, produtos, grupoServicos, grupoProdutos, orcamento.descontosPavimento) : null;
+  for (const [nome, valor] of porPavimento?.partes ?? []) conta(nome, valor, "data-parte-do-subtotal");
+  if (porPavimento?.grupo.descontos) {
+    for (const f of porPavimento.faixas.flat()) if (f.desconto) conta(`Desconto, ${f.nome}`, -f.desconto, "data-desconto-documento");
+    conta("Desconto da venda", -porPavimento.grupo.descontos.geral, "data-desconto-documento");
+  } else {
+    conta("Desconto nos serviços", -grupoServicos.desconto, "data-desconto-documento");
+    conta("Desconto nos produtos", -grupoProdutos.desconto, "data-desconto-documento");
+  }
+  conta("Arredondamento", arredondamento, "data-arredondamento");
+  if (versao === "interna") conta(`ISS (${String(t.issAliquota).replace(".", ",")}%)`, t.valorIss, "data-linha-iss-documento");
+
+  // Um grupo só, sem nenhuma conta: o subtotal seria o próprio total
+  const comSubtotal = qtdGrupos > 1 || contas.length > 0;
+  const grupoComFaixa = (tipo: LinhaDoDocumento["tipo"], nome: string, itens: ItemDoc[], valores: GrupoDoc["itens"], subtotal: number): LinhaDoDocumento[] => itens.map((item, i) => ({
+    tipo, item, valores: valores[i], faixas: i === 0 && comSubtotal ? [<FaixaDaTabela key="g" nome={nome} valor={subtotal} colunas={colunas} data-faixa-grupo="tipo" />] : [],
+  }));
+  const linhas: LinhaDoDocumento[] = [
+    ...(porPavimento
+      ? porPavimento.itens.map((item, i) => ({
+          tipo: servicos.includes(item) ? "servico" as const : "produto" as const, item, valores: porPavimento.grupo.itens[i],
+          faixas: porPavimento.faixas[i].map((f) => <FaixaDaTabela key={f.nivel} nome={f.nome} valor={f.subtotal} colunas={colunas} ambiente={f.nivel === "ambiente"} data-faixa-grupo={f.nivel} />),
+        }))
+      : [...grupoComFaixa("servico", "Serviços", servicos, grupoServicos.itens, grupoServicos.subtotal), ...grupoComFaixa("produto", "Produtos", produtos, grupoProdutos.itens, grupoProdutos.subtotal)]),
+    ...grupoComFaixa("despesa", "Despesas", despesas, itensDespesas, totalDespesas),
+  ];
+  const opcoes = opcoesDoDocumento(orcamento);
 
   const para = destinatarioOrcamento(cliente, orcamento.unidade, orcamento.contatoCliente, FORMATOS);
-  // Com entrada, o cliente lê as datas e os valores como a cobrança vai sair (a mesma conta do Faturar)
-  const comEntrada = planoQueOClienteLe(orcamento);
-  const condicoes = linhasCondicoes({
-    prazoExecucao: orcamento.prazoExecucao, formaPagamento: formaPagamentoDoDocumento(orcamento.formaPagamento, orcamento.parcelas, comEntrada),
-    garantiaServico: orcamento.garantiaServico, garantiaPecas: orcamento.garantiaPecas,
-    validadeEm: orcamento.validadeEm ? formatarData(orcamento.validadeEm) : null,
-  });
-  const vencimentos = comEntrada ?? (orcamento.dataVenda ? lerPlano(orcamento.parcelasPlano) ?? [] : []);
-  // "Condições" só aparece com prazo/pagamento/garantia; a validade sozinha já está no cabeçalho
-  const temCondicoes = vencimentos.length > 0 || condicoes.some((c) => c.chave !== "validade");
-  const naoIncluso = linhasNaoIncluso(orcamento.naoIncluso);
-  const normas = normasDoDocumento(orcamento.normas);
-  const rt = orcamento.responsavelTecnico;
+  const numero = numeroFormalOrcamento(orcamento.codigo);
   const osDoc = osDoDocumento(orcamento.ordensServico, orcamento.empresaId);
-  const opcoes = opcoesDoDocumento(orcamento);
-  const fotos = anexos.filter((a) => a.tipo === "FOTO");
-  const arquivos = anexos.filter((a) => a.tipo === "ARQUIVO");
+  const pessoaJuridica = (cliente.cpfCnpj ?? "").replace(/\D/g, "").length > 11;
+  const contato = [para.aosCuidados, emVirgulas(para.contato)].filter(Boolean).join(", ");
 
-  // O total geral vai dentro da tabela do último grupo: sai sempre na folha da última linha
-  const totalGeral = (
-    <section className="mt-4 print:mt-3 py-4 print:py-3 border-t-2 border-primary-500 flex justify-end break-inside-avoid" data-totais-documento>
-      <div className="w-full md:w-80 space-y-1.5 text-sm print:text-xs">
-        {/* DOC-51: sem "Total serviços / Total produtos" aqui: cada grupo já fecha com o seu subtotal logo acima */}
-        {/* Destacado e sóbrio: fundo leve da identidade, valor no tom primário (nada de verde gigante) */}
-        <ValorTotal rotulo="Total geral" valor={formatarMoeda(t.totalGeral)} atributos={{ "data-total-geral": "" }} />
-        {vc?.impostosInclusos && (
-          <p className="text-right text-[11px] text-ink-subtle" data-impostos-inclusos>Valores com impostos inclusos.</p>
+  const aprovacao = orcamento.status === "APROVADO" && (orcamento.assinadoPor || orcamento.assinaturaUrl)
+    ? { nome: orcamento.assinadoPor, cpf: orcamento.assinadoCpf, quando: orcamento.assinadoEm, assinatura: orcamento.assinaturaUrl, atributos: orcamento.assinaturaUrl ? undefined : { "data-aprovacao-equipe": "" } }
+    : null;
+  const assinatura = (
+    <Assinatura vendedor={orcamento.vendedor?.nome ?? orcamento.criadoPor?.nome} empresa={empresa.nomeFantasia?.trim() || empresa.nome} cliente={para.razaoSocial} aprovacao={aprovacao} soNoPapel={respondeNaTela} />
+  );
+  const condicoes = condicoesDoOrcamento(orcamento, empresa);
+  const fotos = anexos.filter((a) => a.tipo === "FOTO"), arquivos = anexos.filter((a) => a.tipo === "ARQUIVO");
+  const ultimo = linhas.at(-1)?.item;
+
+  const listaDeArquivos = arquivos.length > 0 && (
+    <section className="orc-junto" data-arquivos-documento>
+      <h2>Anexos</h2>
+      <ul>
+        {arquivos.map((a) => (
+          <li key={a.id}>
+            <a href={a.url} className="[overflow-wrap:anywhere]" data-arquivo-documento={a.id}>{a.nome}</a>{" "}
+            <span className="orc-apoio">{tamanhoLegivel(a.tamanho)}{a.legenda ? `, ${a.legenda}` : ""}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+
+  return (
+    <FolhaOrcamento empresa={empresa} tipo={orcamento.dataVenda ? "Venda" : "Orçamento"} numero={numero} emitidoEm={orcamento.criadoEm} cliente={para.razaoSocial} status={orcamento.status}
+      atributos={{ "data-documento-orcamento": versao }} atributosNumero={{ "data-numero-orcamento": "" }}>
+      {versao === "interna" && <span className={cn("mt-2 inline-flex", CLASSE_ETAPA[etapaCiclo(orcamento)])} data-etapa-documento>{LABELS_ETAPA[etapaCiclo(orcamento)]}</span>}
+      <QuadroDoCliente campos={[
+        { rotulo: "Cliente", valor: <><b data-para-razao>{para.razaoSocial}</b>{para.nomeFantasia && <span className="orc-apoio block">{para.nomeFantasia}</span>}</>, atributos: { "data-para": "" } },
+        !!para.documentos && { rotulo: pessoaJuridica ? "CNPJ" : "CPF", valor: emVirgulas(para.documentos.replace(/^(CNPJ|CPF) /, "")), atributos: { "data-para-documentos": "" } },
+        !!(para.unidade || para.endereco) && { rotulo: "Local", valor: <>{para.unidade}{para.unidade && para.endereco && ", "}{para.endereco && semCepSolto(emVirgulas(para.endereco))}</>, atributos: { "data-para-endereco": "" } },
+        !!contato && { rotulo: "Contato", valor: contato, atributos: { "data-para-contato": "" } },
+        osDoc.length > 0 && {
+          rotulo: "Origem", atributos: { "data-os-documento": "" },
+          // Com a versão do cliente da OS, o número é link; no PDF também, porque o navegador grava o endereço completo
+          valor: osDoc.map((os, i) => <Fragment key={os.numero}>{i > 0 && ", "}{os.href ? <a href={os.href} target="_blank" rel="noopener" data-link-os title="Abrir a OS (versão do cliente)">{os.numero}</a> : os.numero}</Fragment>),
+        },
+        !!orcamento.dataVenda && { rotulo: "Data da venda", valor: formatarData(orcamento.dataVenda), atributos: { "data-data-venda-documento": "" } },
+        !!orcamento.validadeEm && { rotulo: "Válido até", valor: <b>{formatarData(orcamento.validadeEm)}</b>, atributos: { "data-validade-documento": "" } },
+        grupos.length > 0 && grupos.length <= MAX_GRUPOS_NO_QUADRO && { rotulo: "Equipamentos", valor: <ListaDeGrupos grupos={grupos} />, inteiro: true, atributos: { "data-equipamentos-documento": "" } },
+      ]} />
+
+      <section data-objeto-documento>
+        <h2>{orcamento.nome}</h2>
+        {/* DOC-50: a descrição igual ao nome não sai duas vezes */}
+        {orcamento.descricao && orcamento.descricao.trim().toLocaleLowerCase("pt-BR") !== orcamento.nome.trim().toLocaleLowerCase("pt-BR") && (
+          <div data-descricao-objeto><TextoCorrido texto={orcamento.descricao} /></div>
         )}
-        {versao === "interna" && t.valorIss > 0 && (
-          <p className="text-right text-[11px] text-ink-subtle print:hidden">Versão interna: no documento do cliente o ISS vem embutido nos preços dos serviços.</p>
+      </section>
+
+      <table className="orc-tabela" data-itens-documento>
+        {linhas.length > 0 && (
+          <thead>
+            <tr>
+              <th scope="col" className="orc-c">Item</th><th scope="col" className="orc-larga">Descrição</th>
+              {grupos.length > 0 && <th scope="col" className="orc-c orc-grande">Equip.</th>}
+              <th scope="col" className="orc-c orc-grande">Un.</th><th scope="col" className="orc-n orc-grande">Qtd.</th>
+              <th scope="col" className="orc-n orc-grande">Unitário (R$)</th><th scope="col" className="orc-n">Total (R$)</th>
+            </tr>
+          </thead>
         )}
+        {/* As contas e o total ficam no mesmo bloco do último item: o total nunca vai para uma folha sem item */}
+        <CorpoTabela colunas={colunas} partir={linhaLonga(ultimo?.descricao, ultimo?.observacao)} fecho={!condicoes.length && assinatura}
+          linhas={linhas.map((l, i) => {
+            const letras = letrasDaLinha(l.item.equipamentoIds, grupos), un = unidadeNoDocumento(l.item.servico?.unidade ?? l.item.produto?.unidade), qtd = formatarQtd(l.valores.quantidade);
+            return (
+              <Fragment key={i}>
+                {l.faixas}
+                <tr className={linhaLonga(l.item.descricao, l.item.observacao) ? "orc-longa" : undefined} data-linha-item={l.tipo}>
+                  <td className="orc-c">{i + 1}</td>
+                  <td>
+                    <ItemNoDocumento item={l.item} materiais={l.tipo === "servico" ? materiaisNoDocumento(l.item.materiais, opcoes, orcamento.cobrancaMateriais) : []} />
+                    <p className="orc-apoio orc-celular" data-qtd-unitario-celular>{qtd} {un} × {formatarMoeda(l.valores.valorUnitario)}{letras && <>, equip. <span className="orc-letra">{letras}</span></>}</p>
+                  </td>
+                  {grupos.length > 0 && <td className="orc-c orc-grande" data-equipamento-item><span className="orc-letra">{letras}</span></td>}
+                  <td className="orc-c orc-grande" data-unidade-item>{un}</td>
+                  <td className="orc-n orc-grande" data-qtd>{qtd}</td>
+                  <td className="orc-n orc-grande" data-unitario>{valorSemMoeda(l.valores.valorUnitario)}</td>
+                  <td className="orc-n" data-total-item>{valorSemMoeda(l.valores.valorTotal)}</td>
+                </tr>
+              </Fragment>
+            );
+          })}
+          linhaTotal={<>
+            {contas.map((c) => (
+              <tr key={c.nome} className="orc-conta" {...c.atributos}><td colSpan={colunas}><div className="orc-par"><span>{c.nome}</span><span>{comSinal(c.valor)}</span></div></td></tr>
+            ))}
+            <LinhasDoTotal rotulo="Valor total" valor={t.totalGeral} colunas={colunas} comImpostos={!!vc?.impostosInclusos} atributos={{ "data-total-geral": "" }}>
+              {versao === "interna" && t.valorIss > 0 && <p className="orc-apoio print:hidden">Versão interna: no documento do cliente, o ISS já vem nos preços dos serviços.</p>}
+            </LinhasDoTotal>
+          </>} />
+      </table>
+
+      {grupos.length > MAX_GRUPOS_NO_QUADRO && <TabelaDeEquipamentos titulo="Equipamentos" grupos={grupos} comLetra atributos={{ "data-equipamentos-documento": "" }} />}
+
+      {condicoes.length > 0 && <CondicoesEAssinatura condicoes={condicoes} assinatura={assinatura} atributos={{ "data-condicoes-documento": "" }} />}
+
+      {/* Só na tela do escritório: nunca no documento do cliente */}
+      {orcamento.observacao && variante === "completa" && versao === "interna" && (
+        <section data-observacoes-internas><h2>Observações internas</h2><p className="whitespace-pre-wrap">{orcamento.observacao}</p></section>
+      )}
+
+      {fotos.length > 0 ? (
+        <div className="orc-folha-nova" data-fora-da-medida>
+          <FotosDoDocumento fotos={fotos} grupos={grupos} />
+          {listaDeArquivos}
+        </div>
+      ) : listaDeArquivos}
+    </FolhaOrcamento>
+  );
+}
+
+function FotosDoDocumento({ fotos, grupos }: { fotos: AnexoDocumento[]; grupos: readonly GrupoDeEquipamentos[] }) {
+  return (
+    <section data-fotos-documento>
+      <h2>Registro fotográfico</h2>
+      <div className="orc-fotos">
+        {fotos.map((f) => {
+          const letra = f.equipamentoId ? letrasDaLinha([f.equipamentoId], grupos) : "";
+          return (
+            <figure key={f.id} data-foto-documento={f.id}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`${f.url}?inline=1`} alt={f.legenda ?? f.nome} />
+              <figcaption>{letra && <><span className="orc-letra">{letra}</span> </>}{f.legenda ?? f.nome}{f.origem && <span className="orc-apoio">, {f.origem}</span>}</figcaption>
+            </figure>
+          );
+        })}
       </div>
     </section>
   );
-  const ultimoGrupo = despesas.length ? "despesas" : orcamento.produtos.length ? "produtos" : "serviços";
+}
 
-  const nomeDocumento = `${orcamento.dataVenda ? "Venda" : "Orçamento"} Nº ${numeroFormalOrcamento(orcamento.codigo)}`;
-  const folha = nomeDaFolha(numeroFormalOrcamento(orcamento.codigo));
-
-  return (
-    <div className="bg-white text-ink print:text-[12px]" data-documento-orcamento={versao} data-folha={folha}>
-      <CabecalhoDasFolhas empresa={empresa} documento={nomeDocumento} cliente={para.razaoSocial} folha={folha} />
-      <MarcaCancelado status={orcamento.status} />
-      {/* Timbre: logo, razão social, CNPJ/IE/IM, endereço e contatos — do cadastro da empresa */}
-      {/* DOC-09: o cabeçalho único dos documentos (rótulo e número, "Emitido em" e o título no centro) */}
-      <CabecalhoDocumento empresa={empresa} rotulo={orcamento.dataVenda ? "Venda" : "Orçamento"} numero={numeroFormalOrcamento(orcamento.codigo)} titulo={orcamento.dataVenda ? "Pedido de venda" : "Proposta comercial"}
-        emitidoEm={orcamento.criadoEm} atributosNumero={{ "data-numero-orcamento": true }}>
-        {versao === "interna" && (
-          <span className={cn("mt-2 inline-flex", CLASSE_ETAPA[etapaCiclo(orcamento)])} data-etapa-documento>
-            {LABELS_ETAPA[etapaCiclo(orcamento)]}
-          </span>
-        )}
-      </CabecalhoDocumento>
-
-      {/* Para: (cliente destinatário) + datas */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-5 py-5 print:py-3.5 border-b border-surface-border break-inside-avoid">
-        <div className="md:col-span-2 min-w-0" data-para>
-          <Rotulo>Para</Rotulo>
-          {/* Hierarquia: razão social em destaque; documentos numa linha; A/C e local alinhados */}
-          <p className="text-[15px] print:text-[13px] font-bold text-ink leading-snug" data-para-razao>{para.razaoSocial}</p>
-          {para.nomeFantasia && <p className="text-xs text-ink-muted leading-snug">{para.nomeFantasia}</p>}
-          {para.documentos && <p className="text-xs text-ink-muted tabular-nums mt-0.5" data-para-documentos>{para.documentos}</p>}
-          {(para.aosCuidados || para.contato || para.unidade || para.endereco) && (
-            <dl className="mt-2.5 grid grid-cols-[4.25rem_1fr] gap-x-2 gap-y-1.5 text-xs leading-snug">
-              {(para.aosCuidados || para.contato) && (
-                <>
-                  <dt className="text-ink-muted text-xs">{para.aosCuidados ? "A/C" : "Contato"}</dt>
-                  <dd className="min-w-0" {...(para.aosCuidados ? { "data-para-ac": "" } : {})}>
-                    {para.aosCuidados && <span className="block font-medium text-ink">{para.aosCuidados}</span>}
-                    {para.contato && <span className="block text-ink-muted [overflow-wrap:anywhere]"><EmPartes texto={para.contato} /></span>}
-                  </dd>
-                </>
-              )}
-              {(para.unidade || para.endereco) && (
-                <>
-                  <dt className="text-ink-muted text-xs">Local</dt>
-                  <dd className="min-w-0" data-para-endereco>
-                    {para.unidade && <span className="block font-medium text-ink">{para.unidade}</span>}
-                    {para.endereco && <span className="block text-ink-muted">{semCepSolto(para.endereco)}</span>}
-                  </dd>
-                </>
-              )}
-            </dl>
-          )}
-        </div>
-        <dl className="text-sm print:text-xs space-y-1 md:border-l md:border-surface-border md:pl-5">
-          {orcamento.dataVenda && (
-            <div className="flex justify-between gap-3" data-data-venda-documento>
-              <dt className="text-ink-muted">Data da venda</dt>
-              <dd className="font-medium text-ink">{formatarData(orcamento.dataVenda)}</dd>
-            </div>
-          )}
-          {orcamento.validadeEm && (
-            <div className="flex justify-between gap-3" data-validade-documento>
-              <dt className="text-ink-muted">Válido até</dt>
-              <dd className="font-medium text-ink">{formatarData(orcamento.validadeEm)}</dd>
-            </div>
-          )}
-          {osDoc.length > 0 && (
-            <div className="flex justify-between gap-3" data-os-documento>
-              {/* DOC-11: o número já começa com "OS-": o rótulo por extenso, sem o "OS OS-1180" */}
-              <dt className="text-ink-muted">{osDoc.length > 1 ? "Ordens de serviço" : "Ordem de serviço"}</dt>
-              <dd className="font-medium text-ink font-mono text-right [overflow-wrap:anywhere]">
-                {/* Com a versão do cliente da OS: o número é link (no PDF também — o navegador grava o endereço completo) */}
-                {osDoc.map((os, i) => (
-                  <span key={os.numero}>
-                    {i > 0 && ", "}
-                    {os.href ? (
-                      <a href={os.href} target="_blank" rel="noopener" className="text-primary-600 underline decoration-dotted underline-offset-2 hover:decoration-solid" data-link-os title="Abrir a OS (versão do cliente)">{os.numero}</a>
-                    ) : os.numero}
-                  </span>
-                ))}
-              </dd>
-            </div>
-          )}
-        </dl>
-      </section>
-
-      {/* Objeto */}
-      <section className="py-5 print:py-3.5 border-b border-surface-border">
-        <Rotulo>{orcamento.dataVenda ? "Descrição da venda" : "Objeto da proposta"}</Rotulo>
-        <p className="text-base print:text-[13px] font-semibold text-ink">{orcamento.nome}</p>
-        {/* DOC-50: a descrição igual ao nome não sai duas vezes */}
-        {orcamento.descricao && orcamento.descricao.trim().toLocaleLowerCase("pt-BR") !== orcamento.nome.trim().toLocaleLowerCase("pt-BR") && (
-          <div data-descricao-objeto><TextoCorrido texto={orcamento.descricao} className="text-sm print:text-xs text-ink mt-2" /></div>
-        )}
-      </section>
-
-      {agrupado && (
-        <TabelaGrupo titulo="Itens" rotulo="itens" fecho={!despesas.length && totalGeral} tipoCatalogo="produto" {...juntarPorPavimento(orcamento.servicos, orcamento.produtos, grupoServicos, grupoProdutos, orcamento.descontosPavimento)} opcoes={opcoes} regraMateriais={orcamento.cobrancaMateriais} unico={!despesas.length} />
-      )}
-
-      {!agrupado && orcamento.servicos.length > 0 && (
-        <TabelaGrupo titulo="Serviços" rotulo="serviços" fecho={ultimoGrupo === "serviços" && totalGeral} tipoCatalogo="servico" itens={orcamento.servicos} grupo={grupoServicos} edicao={edicao} opcoes={opcoes} regraMateriais={orcamento.cobrancaMateriais} unico={qtdGrupos === 1} />
-      )}
-
-      {!agrupado && orcamento.produtos.length > 0 && (
-        <div className="border-t border-surface-border">
-          <TabelaGrupo titulo="Produtos" rotulo="produtos" fecho={ultimoGrupo === "produtos" && totalGeral} tipoCatalogo="produto" itens={orcamento.produtos} grupo={grupoProdutos} edicao={edicao} unico={qtdGrupos === 1} />
-        </div>
-      )}
-
-      {/* Parte 18c: as despesas (deslocamento, estadia...), como foram lançadas; o lápis delas fica na aba Itens */}
-      {despesas.length > 0 && (
-        <div className="border-t border-surface-border">
-          <TabelaGrupo titulo="Despesas" rotulo="despesas" fecho={ultimoGrupo === "despesas" && totalGeral} tipoCatalogo="despesa" itens={despesas} grupo={grupoDespesas} unico={qtdGrupos === 1} />
-        </div>
-      )}
-
-      {qtdGrupos === 0 && totalGeral}
-
-      {/* Condições: prazo, pagamento, garantias e validade (só os preenchidos) */}
-      {temCondicoes && (
-        <section className="py-5 print:py-3.5 border-t border-surface-border break-inside-avoid" data-condicoes-documento>
-          <Rotulo>Condições</Rotulo>
-          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm print:text-xs">
-            {/* DOC-51: a validade não se repete aqui; ela já está no cabeçalho ("Válido até") */}
-            {condicoes.filter((c) => c.chave !== "validade").map((c) => (
-              <div key={c.chave} {...{ [`data-${c.chave}`]: "" }}>
-                <dt className="text-ink-muted">{c.rotulo}</dt>
-                <dd className="font-medium text-ink">{c.valor}</dd>
-              </div>
-            ))}
-            {vencimentos.length > 0 && (
-              <div data-vencimentos-documento={vencimentos.length}>
-                <dt className="text-ink-muted">{vencimentos.length > 1 ? "Vencimentos" : "Vencimento"}</dt>
-                {vencimentos.map((p, i) => <dd key={i} className="font-medium text-ink tabular-nums">{comEntrada && (i === 0 ? "Entrada · " : `${i + 1}/${vencimentos.length} · `)}{formatarData(p.vencimento)} · {formatarMoeda(p.valor)}{comEntrada && p.forma ? ` · ${LABELS_FORMA_PAGAMENTO[p.forma]}` : ""}</dd>)}
-              </div>
-            )}
-          </dl>
-        </section>
-      )}
-
-      {orcamento.dataVenda && orcamento.observacaoPagamento?.trim() && (
-        <section className="py-5 print:py-3.5 border-t border-surface-border break-inside-avoid" data-observacao-pagamento-documento>
-          <Rotulo>Observações de pagamento</Rotulo>
-          <p className="text-sm print:text-xs text-ink whitespace-pre-line">{orcamento.observacaoPagamento}</p>
-        </section>
-      )}
-
-      {/* Não incluso (exclusões do escopo) */}
-      {naoIncluso.length > 0 && (
-        <section className="py-5 print:py-3.5 border-t border-surface-border break-inside-avoid" data-nao-incluso-documento>
-          <Rotulo>Não incluso</Rotulo>
-          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-sm print:text-xs text-ink list-disc pl-5">
-            {naoIncluso.map((l) => <li key={l}>{l}</li>)}
-          </ul>
-        </section>
-      )}
-
-      {/* Responsável técnico + ART e normas atendidas */}
-      {(rt || normas.length > 0) && (
-        <section className="py-5 print:py-3.5 border-t border-surface-border grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 break-inside-avoid">
-          {rt && (
-            <div data-rt-documento>
-              <Rotulo>Responsável técnico</Rotulo>
-              <p className="text-sm print:text-xs font-semibold text-ink">{rt.nome}</p>
-              {rt.formacao && <p className="text-sm print:text-xs text-ink-muted" data-rt-formacao>{rt.formacao}</p>}
-              {registroCompletoRt(rt) && <p className="text-sm print:text-xs text-ink-muted" data-rt-registro>{registroCompletoRt(rt)}</p>}
-              <p className="text-sm print:text-xs text-ink-muted" data-art>{textoArt(orcamento.artNumero)}</p>
-            </div>
-          )}
-          {normas.length > 0 && (
-            <div data-normas-documento className={cn(!rt && "sm:col-span-2")}>
-              <Rotulo>Normas atendidas</Rotulo>
-              <ul className="space-y-1.5 text-sm print:text-xs">
-                {normas.map((nm) => (
-                  <li key={nm.codigo} data-norma-documento={nm.codigo}>
-                    <span className="font-semibold text-ink">{nm.titulo}</span>
-                    <span className="text-ink-muted"> — {nm.descricao}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Dados bancários (do cadastro da empresa) */}
-      {banco && (
-        <section className="py-5 print:py-3.5 border-t border-surface-border break-inside-avoid break-before-avoid" data-dados-bancarios>
-          <Rotulo>Dados para pagamento</Rotulo>
-          {/* Duas colunas alinhadas: conta (banco, agência, conta) | favorecido (titular, CNPJ, PIX) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 rounded-md border border-surface-border px-4 py-3 text-sm print:text-xs">
-            {(["conta", "favorecido"] as const).map((col) => {
-              const linhas = banco.filter((l) => l.coluna === col);
-              return linhas.length ? (
-                <dl key={col} className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1" data-coluna-banco={col}>
-                  {linhas.map((l) => (
-                    <div key={l.rotulo} className="contents">
-                      <dt className="text-ink-muted">{l.rotulo}</dt>
-                      <dd className="font-medium text-ink tabular-nums [overflow-wrap:anywhere]">{l.valor}</dd>
-                    </div>
-                  ))}
-                </dl>
-              ) : null;
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* Registro fotográfico (fotos da OS / enviadas para a proposta) */}
-      {fotos.length > 0 && (
-        <section className="py-5 print:py-3.5 border-t border-surface-border" data-fotos-documento>
-          <Rotulo>Registro fotográfico</Rotulo>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {fotos.map((f) => (
-              <figure key={f.id} className="break-inside-avoid rounded-lg border border-surface-border overflow-hidden bg-white" data-foto-documento={f.id}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`${f.url}?inline=1`} alt={f.legenda ?? f.nome} className="w-full aspect-[4/3] object-cover bg-surface-alt" />
-                <figcaption className="px-2 py-1.5 text-[11px] leading-snug">
-                  <span className="block text-ink">{f.legenda ?? f.nome}</span>
-                  {f.origem && <span className="block text-ink-subtle">{f.origem}</span>}
-                </figcaption>
-              </figure>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Arquivos anexos (datasheet, catálogo) */}
-      {arquivos.length > 0 && (
-        <section className="py-5 print:py-3.5 border-t border-surface-border break-inside-avoid" data-arquivos-documento>
-          <Rotulo>Anexos</Rotulo>
-          <ul className="space-y-1 text-sm">
-            {arquivos.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-baseline gap-x-2">
-                <a href={a.url} className="font-medium text-primary-600 hover:underline [overflow-wrap:anywhere] print:text-ink print:no-underline" data-arquivo-documento={a.id}>{a.nome}</a>
-                <span className="text-xs text-ink-subtle">{tamanhoLegivel(a.tamanho)}{a.legenda ? ` · ${a.legenda}` : ""}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* Observações internas: só na tela do escritório (o campo do construtor é "Observações internas") */}
-      {orcamento.observacao && variante === "completa" && versao === "interna" && (
-        <section className="py-5 print:py-3.5 border-t border-surface-border" data-observacoes-internas>
-          <Rotulo>Observações internas</Rotulo>
-          <p className="text-sm text-ink whitespace-pre-wrap">{orcamento.observacao}</p>
-        </section>
-      )}
-
-      {/* Bloco de assinatura */}
-      {orcamento.status === "APROVADO" && orcamento.assinaturaUrl && (
-        <section className="py-5 print:py-3.5 border-t-2 border-success-500 break-inside-avoid">
-          <p className={cn(DOC.titulo, "text-success-700")}>Aprovação digital</p>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1 text-sm print:text-xs">
-              <div>
-                <span className="text-ink-muted">Aprovado por:</span>{" "}
-                <span className="font-semibold text-ink">{orcamento.assinadoPor}</span>
-              </div>
-              {orcamento.assinadoCpf && (
-                <div>
-                  <span className="text-ink-muted">CPF:</span>{" "}
-                  <span className="text-ink">{textoCpfDeQuemAssinou(orcamento.assinadoCpf)}</span>
-                </div>
-              )}
-              {orcamento.assinadoEm && (
-                <div>
-                  <span className="text-ink-muted">Data:</span>{" "}
-                  <span className="text-ink">{formatarData(orcamento.assinadoEm, "dd/MM/yyyy 'às' HH:mm")}</span>
-                </div>
-              )}
-            </div>
-            <div className="border-2 border-dashed border-success-500/50 rounded-lg p-2 bg-white">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={orcamento.assinaturaUrl} alt="Assinatura digital" className="w-full h-24 object-contain" />
-              <p className="text-center text-[10px] text-ink-subtle mt-1">Assinatura digital</p>
-            </div>
-          </div>
-        </section>
-      )}
-      {/* Aprovação registrada pela equipe ("Cliente aprovou" por telefone, WhatsApp...): sem assinatura nem CPF */}
-      {orcamento.status === "APROVADO" && !orcamento.assinaturaUrl && orcamento.assinadoPor && (
-        <section className="py-5 print:py-3.5 border-t-2 border-success-500 break-inside-avoid" data-aprovacao-equipe>
-          {/* DOC-52: "registrada pela equipe" é detalhe interno; ao cliente, só "Aprovação" com quem e quando */}
-          <p className={cn(DOC.titulo, "text-success-700")}>Aprovação</p>
-          <div className="space-y-1 text-sm">
-            <div>
-              <span className="text-ink-muted">Aprovado por:</span>{" "}
-              <span className="font-semibold text-ink">{orcamento.assinadoPor}</span>
-            </div>
-            {orcamento.assinadoEm && (
-              <div>
-                <span className="text-ink-muted">Data:</span>{" "}
-                <span className="text-ink">{formatarData(orcamento.assinadoEm, "dd/MM/yyyy 'às' HH:mm")}</span>
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* DOC-09: o rodapé único */}
-      <RodapeDocumento empresa={empresa} documento={nomeDocumento} folha={folha} />
-    </div>
-  );
+/** Uma linha por campo preenchido. Com entrada ou venda parcelada, as parcelas saem como a cobrança vai sair */
+function condicoesDoOrcamento(o: OrcamentoDocumentoProps["orcamento"], empresa: OrcamentoDocumentoProps["empresa"]): Condicao[] {
+  const linhas: Condicao[] = [];
+  const juntar = (rotulo: string, texto: string, valor?: React.ReactNode, atributos?: Record<string, string | boolean>) => { if (texto.trim()) linhas.push({ rotulo, texto, valor: valor ?? texto, atributos }); };
+  // Com entrada, o cliente lê as datas e os valores como a cobrança vai sair (a mesma conta do Faturar)
+  const comEntrada = planoQueOClienteLe(o);
+  const vencimentos = comEntrada ?? (o.dataVenda ? lerPlano(o.parcelasPlano) ?? [] : []);
+  // Com entrada, a tabela das parcelas já diz tudo
+  const forma = comEntrada ? "" : formaPagamentoDoDocumento(o.formaPagamento, o.parcelas) ?? "";
+  juntar("Pagamento", forma || (vencimentos.length ? "parcelas" : ""), <>
+    {forma && <p data-forma-pagamento>{forma}</p>}
+    {vencimentos.length > 0 && (
+      <table className="orc-parcelas" data-vencimentos-documento={vencimentos.length}>
+        <tbody>{vencimentos.map((p, i) => (
+          <tr key={i}><td>{nomeDaParcela(i, vencimentos.length, !!comEntrada)}</td><td>{formatarData(p.vencimento)}</td><td>{formatarMoeda(p.valor)}</td><td>{comEntrada && p.forma ? LABELS_FORMA_PAGAMENTO[p.forma] : ""}</td></tr>
+        ))}</tbody>
+      </table>
+    )}
+  </>);
+  const texto = (v: string) => <span className="whitespace-pre-line">{v}</span>;
+  juntar("Prazo", o.prazoExecucao ?? "", undefined, { "data-prazo-execucao": "" });
+  juntar("Garantia", textoDaGarantia(o.garantiaServico, o.garantiaPecas), undefined, { "data-garantia-documento": "" });
+  juntar("Não incluso", textoDoNaoIncluso(linhasNaoIncluso(o.naoIncluso)), undefined, { "data-nao-incluso-documento": "" });
+  const normas = normasDoDocumento(o.normas);
+  juntar("Normas", normas.map((nm) => `${nm.titulo}, ${nm.descricao}`).join("\n"), normas.map((nm) => <p key={nm.codigo} data-norma-documento={nm.codigo}>{emVirgulas(nm.titulo)}: {emVirgulas(nm.descricao)}</p>), { "data-normas-documento": "" });
+  const rt = o.responsavelTecnico;
+  if (rt) {
+    const registro = emVirgulas(registroCompletoRt(rt, { ufUmaVez: true }) ?? "");
+    juntar("Resp. técnico", rt.nome, <>
+      <p>{rt.nome}{rt.formacao && <>, <span data-rt-formacao>{rt.formacao}</span></>}{registro && <>, <span data-rt-registro>{registro}</span></>}</p>
+      <p data-art>{textoArt(o.artNumero)}</p>
+    </>, { "data-rt-documento": "" });
+  }
+  const banco = textosDoBanco(linhasDadosBancarios(empresa, formatarCpfCnpj));
+  juntar("Dados bancários", banco.join("\n"), banco.map((l) => <p key={l}>{l}</p>), { "data-dados-bancarios": "" });
+  if (o.dataVenda) juntar("Observações", o.observacaoPagamento ?? "", texto((o.observacaoPagamento ?? "").trim()), { "data-observacao-pagamento-documento": "" });
+  return linhas;
 }
 
 /**

@@ -14,6 +14,7 @@
  * lib/equipamento/alteracoes-campo): vão pela gravação `corrigirEquipamento` e seguem o modo da empresa — com
  * conferência valem na tela na hora; só sugere, a tela não muda e mostra a sugestão; desligado, a edição não aparece.
  */
+import { separarCapacidade, unidadeDaCapacidade, UNIDADES_CAPACIDADE } from "@/lib/equipamento/capacidade";
 import { z } from "zod";
 import { ehUnidadeExterna, type UnidadeExterna, type UnidadeExternaEntrada } from "@/lib/equipamento-externa";
 import { valorLimpo, type CampoCorrigivel, type CorrecaoEquipamento, type ModoCorrecao } from "@/lib/equipamento/alteracoes-campo";
@@ -123,7 +124,7 @@ export type CamposExterna = Partial<Record<"marca" | "modelo" | "numeroSerie" | 
 export function externaDaEtiqueta(campos: Record<string, unknown> | null | undefined): CamposExterna {
   const c = campos ?? {};
   const lido = (k: string) => (typeof c[k] === "string" ? (c[k] as string).replace(/\s+/g, " ").trim() : "");
-  const cap = lido("capacidade_valor") ? `${lido("capacidade_valor")} ${lido("capacidade_unidade") === "TR" ? "TR" : "BTU/h"}` : "";
+  const cap = lido("capacidade_valor") ? `${lido("capacidade_valor")} ${unidadeDaCapacidade(lido("capacidade_unidade"))}` : "";
   const saida: CamposExterna = { marca: lido("marca"), modelo: lido("modelo"), numeroSerie: lido("numero_serie"), capacidade: cap, fluido: lido("fluido"), tensao: lido("tensao") };
   return Object.fromEntries(Object.entries(saida).filter(([, v]) => !!v)) as CamposExterna;
 }
@@ -289,18 +290,12 @@ export const textoLigacao = (sala: string | null) => (sala ? `Ligada a ${sala}` 
 
 /* ═════════════════════ O formulário (o cadastro em campo e a tela da unidade externa: um só) ═════════════════════ */
 
-export const UNIDADES_CAP_EXTERNA = ["BTU/h", "TR"] as const;
+export const UNIDADES_CAP_EXTERNA = UNIDADES_CAPACIDADE;
 /** Os campos como a tela os edita: a capacidade em número + unidade (como no cadastro do equipamento) */
 export interface FormExterna { marca: string; modelo: string; numeroSerie: string; capacidade: string; unidadeCap: string; fluido: string; tensao: string; local: string }
 export const FORM_EXTERNA_VAZIO: FormExterna = { marca: "", modelo: "", numeroSerie: "", capacidade: "", unidadeCap: "BTU/h", fluido: "", tensao: "", local: "" };
 
-/** "12000 BTU/h" → 12000 + BTU/h; "5 TR" → 5 + TR; outro texto fica como veio (o técnico corrige) */
-export function separarCapacidade(cap: string | null | undefined): { valor: string; unidade: string } {
-  const t = (cap ?? "").trim();
-  const m = /^([\d.,]+)\s*(BTU\/h|BTU|TR)?$/i.exec(t);
-  if (!m) return { valor: t, unidade: "BTU/h" };
-  return { valor: m[1], unidade: (m[2] ?? "").toUpperCase() === "TR" ? "TR" : "BTU/h" };
-}
+export { separarCapacidade };
 
 export function formDaExterna(x: UnidadeExterna | null | undefined): FormExterna {
   const cap = separarCapacidade(x?.capacidade);

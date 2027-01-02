@@ -351,22 +351,18 @@ describe("documento do orçamento: cliente (ISS embutido) × interno (linha de I
     const d = await html("cliente");
     expect(texto(d)).not.toMatch(/ISS/);
     expect(d.querySelector("[data-impostos-inclusos]")?.textContent).toBe("Valores com impostos inclusos.");
-    const linhasServ = d.querySelectorAll("[data-grupo-documento='serviços'] tr[data-linha-item]");
+    const linhasServ = d.querySelectorAll("tr[data-linha-item='servico']");
     // 900 e 100 crescem 5% (ISS) → 945 e 105; subtotal 1050; desconto 105; total 945
     // Estilo planilha: colunas numéricas sem "R$" (o cabeçalho diz "(R$)"), 2 casas, alinhadas pela vírgula
     const cel = (tr: Element, k: string) => tr.querySelector(`[data-${k}]`)?.textContent;
     expect([cel(linhasServ[0], "qtd"), cel(linhasServ[0], "unitario"), cel(linhasServ[0], "total-item")]).toEqual(["2", "472,50", "945,00"]);
     expect(cel(linhasServ[1], "total-item")).toBe("105,00");
-    expect(texto(linhasServ[0].querySelector("[data-qtd-unitario-celular]")!)).toBe("2 × R$ 472,50");
-    expect([...d.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(["#", "Descrição", "Quantidade", "Valor unitário (R$)", "Valor total (R$)", "#", "Descrição", "Quantidade", "Valor unitário (R$)", "Valor total (R$)"].slice(0, d.querySelectorAll("thead th").length));
-    // Os subtotais no grupo da última linha, nunca num tfoot (num tfoot a impressão repetiria o "Subtotal" em toda página)
+    expect(texto(linhasServ[0].querySelector("[data-qtd-unitario-celular]")!)).toBe("2 un × R$ 472,50");
+    expect([...d.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(["Item", "Descrição", "Un.", "Qtd.", "Unitário (R$)", "Total (R$)"]);
+    // O subtotal na faixa do grupo e cada desconto numa linha, nunca num tfoot (a impressão repetiria em toda página)
     expect(d.querySelector("tfoot")).toBeNull();
-    const rodape = texto(d.querySelector("[data-subtotais-grupo='serviços']")!);
-    expect(rodape).toContain("Subtotal serviços");
-    expect(rodape).toContain("R$ 1.050,00");
-    expect(rodape).toContain("− R$ 105,00");
-    expect(rodape).toContain("Total serviços");
-    expect(rodape).toContain("R$ 945,00");
+    expect([...d.querySelectorAll("[data-subtotal-faixa]")].map((e) => e.textContent)).toEqual(["1.050,00", "200,00"]);
+    expect([...d.querySelectorAll("[data-desconto-documento]")].map(texto)).toEqual(["Desconto nos serviços−105,00", "Desconto nos produtos−20,00"]);
     expect(d.querySelector("[data-total-geral]")?.textContent?.replace(/\s/g, " ")).toBe("R$ 1.125,00");
     expect(texto(d)).toContain("Inclui deslocamento");
   });
@@ -375,12 +371,11 @@ describe("documento do orçamento: cliente (ISS embutido) × interno (linha de I
     const d = await html("interna");
     expect(d.querySelector("[data-impostos-inclusos]")).toBeNull();
     expect(texto(d.querySelector("[data-linha-iss-documento]")!)).toContain("ISS (5%)");
-    expect(texto(d.querySelector("[data-linha-iss-documento]")!)).toContain("+ R$ 45,00");
-    const linhasServ = d.querySelectorAll("[data-grupo-documento='serviços'] tr[data-linha-item]");
+    expect(texto(d.querySelector("[data-linha-iss-documento]")!)).toContain("45,00");
+    const linhasServ = d.querySelectorAll("tr[data-linha-item='servico']");
     const cel = (tr: Element, k: string) => tr.querySelector(`[data-${k}]`)?.textContent;
     expect(cel(linhasServ[0], "unitario")).toBe("450,00");
     expect([cel(linhasServ[1], "qtd"), cel(linhasServ[1], "unitario"), cel(linhasServ[1], "total-item")]).toEqual(["3", "33,33", "100,00"]);
-    expect(texto(d.querySelector("[data-subtotais-grupo='serviços']")!)).toContain("Total serviços (com ISS)");
     expect(d.querySelector("[data-total-geral]")?.textContent?.replace(/\s/g, " ")).toBe("R$ 1.125,00");
   });
 });

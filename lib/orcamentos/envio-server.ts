@@ -14,7 +14,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { nomeDaEmpresa } from "@/lib/empresa/nome";
 import { buildPublicUrl, buildMailtoLink } from "@/lib/orcamento-helpers";
-import { contatosDoAssunto } from "@/lib/cliente/contato-marcado";
+import { retornoAoEnviar, whatsappDoOrcamento } from "@/lib/orcamentos/retorno-server";
 import { whatsappLink } from "@/lib/utils";
 import { emailConfigAtiva, enviarOrcamento, orcamentoTemEmail } from "@/lib/email";
 import { numeroFormalOrcamento } from "@/lib/orcamentos/proposta";
@@ -61,13 +61,7 @@ export async function enviarOrcamentoAoCliente(o: PedidoDeEnvio): Promise<{ stat
   const contato = orcamento.contatoCliente?.ativo === false ? null : orcamento.contatoCliente;
   const emailDest = contato?.email || orcamento.cliente.email || "";
   const mailtoUrl = emailDest ? buildMailtoLink(emailDest, empresaNome, `Nº ${numero}`, publicUrl) : null;
-  let telefone = contato?.whatsapp || contato?.telefone || "", quemRecebe = contato?.nome ?? null;
-  if (!telefone) {
-    const { whatsapp, principal } = await contatosDoAssunto(orcamento.clienteId, "ORCAMENTOS", { unidadeId: orcamento.unidadeId });
-    const reserva = whatsapp?.numero ?? principal?.whatsapp ?? principal?.telefone;
-    if (reserva) { telefone = reserva; quemRecebe = (whatsapp ?? principal)!.nome; }
-    else telefone = orcamento.cliente.celular || orcamento.cliente.telefone || "";
-  }
+  const { telefone, quemRecebe } = await whatsappDoOrcamento(orcamento);
   const ola = saudacao(quemRecebe);
   const msgWhats =
     `${ola}\n\nSegue o ${venda ? "pedido de venda" : "orçamento"} Nº ${numero} de ${empresaNome}:\n${publicUrl}` +
@@ -93,6 +87,7 @@ export async function enviarOrcamentoAoCliente(o: PedidoDeEnvio): Promise<{ stat
       ...(!venda && { status: "ENVIADO" }),
       // O recusado que sai de novo é um ciclo novo; o reenvio do que ainda espera resposta guarda a 1ª data
       ...(orcamento.status === "REPROVADO" ? { ...CICLO_RECOMECA, enviadoEm: new Date() } : { enviadoEm: orcamento.enviadoEm ?? new Date() }),
+      ...(!venda && await retornoAoEnviar(orcamento)),
     },
   }).catch((e) => { if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") return null; throw e; });
   if (!atualizado) return resposta(409, { erro: "O orçamento mudou agora há pouco. Atualize a página." });
@@ -120,6 +115,7 @@ export async function enviarOrcamentoAoCliente(o: PedidoDeEnvio): Promise<{ stat
           data: {
             status: orcamento.status, enviadoEm: orcamento.enviadoEm, visualizadoEm: orcamento.visualizadoEm, visualizacoes: orcamento.visualizacoes,
             respostaVistaEm: orcamento.respostaVistaEm, totalLembretes: orcamento.totalLembretes, lembreteEnviadoEm: orcamento.lembreteEnviadoEm,
+            retornoEm: orcamento.retornoEm, retornoNota: orcamento.retornoNota,
           },
         });
         return resposta(200, { orcamento, publicUrl, mailtoUrl, whatsappUrl, emailEnviado, para: emailDest || null, erroEmail, confirmarEnvio: !!mailtoUrl });

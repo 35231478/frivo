@@ -25,12 +25,13 @@ import { comResumoDePush, enviarPush, quemSao, usuarioDeCadaTecnico, usuariosCom
 import { aDesfazerDaNota, quemLancouANota } from "@/lib/compras/nota-cancelada-server";
 import { pode } from "@/lib/permissoes";
 import {
-  aceiteMereceAviso, clienteNoAviso, msgAceite, msgComentario, msgConversaOs, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgNotaCancelada, msgImpedimento, msgNaoEntrou, msgVisitaAssumida, msgVisitaDoColega, quandoBR, msgOsCancelada, msgOsNova,
-  msgAlarmeWhatsapp, msgOsOutroLocal, msgOsReagendada, msgPedidoRecebido, msgPedidoRetirado, msgDespesaCorrigida, msgCancelamentoPortal, msgComentarioCorrigido, msgRespostaOrcamento, msgAjusteOrcamento, msgOrcamentoAberto, msgDescontoDecidido, msgDescontoPedido, msgRespostaPortal, msgSolicitacaoPortal, msgFaturaAprovada, msgRelatorioAprovado, msgRelatorioParaAssinar, urlAppAtividade, urlOs,
-  TIPOS_PUSH, type MensagemPush, type QuemRecebe, type SituacaoDespesa,
+  aceiteMereceAviso, clienteNoAviso, msgAceite, msgComentario, msgConversaOs, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgNotaCancelada, msgImpedimento, msgNaoEntrou, msgFeitoAntesDoCancelamento, msgVisitaAssumida, msgVisitaDoColega, quandoBR, msgOsCancelada, msgOsNova,
+  msgAlarmeWhatsapp, msgOsOutroLocal, msgOsReagendada, msgPedidoRecebido, msgPedidoRetirado, msgDespesaCorrigida, msgCancelamentoPortal, msgComentarioCorrigido, msgRespostaOrcamento, msgDiasDoCliente, msgAjusteOrcamento, msgOrcamentoAberto, msgDescontoDecidido, msgDescontoPedido, msgRespostaPortal, msgSolicitacaoPortal, msgFaturaAprovada, msgRelatorioAprovado, msgRelatorioParaAssinar, urlAppAtividade, urlOs,
+  msgVisitaJaFeita, TIPOS_PUSH, type MensagemPush, type QuemRecebe, type SituacaoDespesa,
 } from "@/lib/push/tipos";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
 import { pctBR } from "@/lib/orcamentos/aprovacao-desconto";
+import { textoDosDias } from "@/lib/orcamentos/dias-do-cliente";
 import { chaveDiaBR, ehDiaCivil, partesBR } from "@/lib/fuso";
 import { baixarAvisosResolvidos } from "@/lib/notificacoes/servidor";
 import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
@@ -662,12 +663,21 @@ export async function notificarOrcamentoAberto(empresaId: string, orcamentoId: s
 }
 
 export async function notificarRespostaOrcamento(empresaId: string, orcamentoId: string) {
-  const o = await prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, select: { id: true, codigo: true, status: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
+  const o = await prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, select: { id: true, codigo: true, status: true, diasIndicados: true, periodoIndicado: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
   if (!o || (o.status !== "APROVADO" && o.status !== "REPROVADO")) return null;
   // O evento da resposta entra na chave: o orçamento revisto, enviado e respondido outra vez avisa outra vez
   const resposta = await prisma.orcamentoEvento.findFirst({ where: { orcamentoId: o.id, empresaId, tipo: o.status === "APROVADO" ? "APROVADO" : "RECUSADO" }, orderBy: { criadoEm: "desc" }, select: { id: true } });
   return enviarPush({ empresaId, tipo: "ORCAMENTO_RESPOSTA", alcance: "escritorio", registro: { tipo: "orcamento", id: o.id }, usuarios: await usuariosDaEmpresa(empresaId), chave: `orcamento:${o.id}:${o.status}${resposta ? `:${resposta.id}` : ""}`,
-    mensagem: msgRespostaOrcamento({ id: o.id, codigo: o.codigo, cliente: nomeCliente(o.cliente), aprovado: o.status === "APROVADO" }) });
+    mensagem: msgRespostaOrcamento({ id: o.id, codigo: o.codigo, cliente: nomeCliente(o.cliente), aprovado: o.status === "APROVADO", dias: textoDosDias(o) }) });
+}
+/** O cliente indicou dias ao aprovar: quem edita OS e não vê Orçamentos recebe pela OS (os outros leem no aviso da resposta) */
+export async function notificarDiasDoCliente(empresaId: string, osId: string, dias: string) {
+  const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
+  if (!os) return null;
+  const quem = await quemSao(empresaId, await usuariosDaEmpresa(empresaId));
+  const agendam = [...quem].filter(([, q]) => pode(q.permissoes, "ordens", "editar", q.role ?? undefined) && !pode(q.permissoes, "orcamentos", "visualizar", q.role ?? undefined)).map(([id]) => id);
+  return enviarPush({ empresaId, tipo: "SOLICITACAO_PORTAL", alcance: "escritorio", registro: { tipo: "ordem", id: os.id }, usuarios: agendam, chave: `os-dias:${os.id}:${dias}`,
+    mensagem: msgDiasDoCliente({ osId: os.id, numero: os.numero, cliente: nomeCliente(os.cliente), dias }) });
 }
 
 const SELECT_AVISO_DESCONTO = {
@@ -757,6 +767,18 @@ export function notificarImpedimento(pausaId: string) {
   });
 }
 
+/** D-80: a OS cancelada já tinha serviço feito: avisa o escritório uma vez por visita (o detalhe fica no histórico da OS). */
+export async function notificarFeitoAntesDoCancelamento(p: { empresaId: string; atividadeId: string; usuarioId: string }) {
+  const [a, quem] = await Promise.all([
+    prisma.atividadeOs.findFirst({ where: { id: p.atividadeId, empresaId: p.empresaId, ordemServico: { status: "CANCELADA" } }, select: { iniciadaEm: true, ordemServicoId: true, ordemServico: { select: { numero: true } } } }),
+    prisma.usuario.findFirst({ where: { id: p.usuarioId, empresaId: p.empresaId }, select: { nome: true } }),
+  ]);
+  if (!a) return;
+  await enviarPush({ empresaId: p.empresaId, tipo: "NAO_ENTROU", alcance: "escritorio", registro: { tipo: "ordem", id: a.ordemServicoId }, usuarios: await usuariosDaEmpresa(p.empresaId),
+    chave: `antes-do-cancelamento:${p.atividadeId}:${p.usuarioId}:${a.iniciadaEm?.getTime() ?? 0}`,
+    mensagem: msgFeitoAntesDoCancelamento({ osNumero: a.ordemServico.numero, osId: a.ordemServicoId, quem: quem?.nome, desde: a.iniciadaEm ? quandoBR(a.iniciadaEm) : null }) });
+}
+
 /** O que o técnico fez sem sinal voltou recusado: avisa o escritório uma vez por visita (o detalhe fica no histórico da OS). */
 export async function notificarNaoEntrou(p: { empresaId: string; atividadeId: string; usuarioId: string; motivo: string }) {
   const [a, quem] = await Promise.all([
@@ -786,6 +808,23 @@ export async function notificarVisitaAssumida(p: { empresaId: string; atividadeI
     mensagem: (q) => (q.restrito ? doColega(q) : { ...doColega(q), url: "/atividades?hoje=1" }) });
   await enviarPush({ empresaId: p.empresaId, tipo: "VISITA_ASSUMIDA", alcance: "escritorio", registro: { tipo: "ordem", id: a.ordemServicoId }, usuarios: await usuariosDaEmpresa(p.empresaId), chave,
     mensagem: msgVisitaAssumida({ ...comum, osId: a.ordemServicoId, de: nome(p.sai), para: nome(p.entra) }) });
+}
+
+/** D-79: a visita voltou a quem já a tinha feito sem sinal: avisa quem tinha entrado no lugar */
+export async function notificarVisitaJaFeita(p: { empresaId: string; atividadeId: string; fez: string; sairam: string[] }, agora: Date = new Date()) {
+  const [a, fez] = await Promise.all([
+    prisma.atividadeOs.findFirst({ where: { id: p.atividadeId, empresaId: p.empresaId }, select: { dataAgendada: true, semHorario: true, ordemServico: { select: { numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } } } }),
+    prisma.tecnico.findFirst({ where: { id: p.fez, empresaId: p.empresaId }, select: { nome: true } }),
+  ]);
+  if (!a || !fez) return null;
+  const msg = (q: QuemRecebe) => msgVisitaJaFeita({
+    osNumero: a.ordemServico.numero, cliente: clienteNoAviso(q, nomeCliente(a.ordemServico.cliente)), quando: a.dataAgendada ? quandoBR(a.dataAgendada, !a.semHorario) : null,
+    fez: fez.nome, agora: agora.getTime(),
+  });
+  return enviarPush({
+    empresaId: p.empresaId, tipo: "OS_REAGENDADA", alcance: "pessoal", usuarios: await usuariosDosTecnicos(p.empresaId, p.sairam), chave: `ja-feita:${p.atividadeId}:${agora.getTime()}`,
+    mensagem: (q) => (q.restrito ? msg(q) : { ...msg(q), url: "/atividades?hoje=1" }),
+  });
 }
 
 /** O material lançado em campo deixou o produto negativo: um aviso por produto por dia. */

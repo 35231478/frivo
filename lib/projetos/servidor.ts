@@ -119,21 +119,60 @@ export async function validarOrcamentoDaObra(empresaId: string, d: Pick<ProjetoN
   return orc.codigo;
 }
 
-export async function criarProjeto(empresaId: string, d: ProjetoNovoInput, quem: QuemFez): Promise<{ id: string; numero: string }> {
+/** `aoCriar`: o que corre na mesma transação, depois da obra criada (a troca da cobrança do orçamento) */
+export async function criarProjeto(empresaId: string, d: ProjetoNovoInput, quem: QuemFez, aoCriar?: (tx: Prisma.TransactionClient, obra: { id: string; numero: string }) => Promise<void>): Promise<{ id: string; numero: string }> {
   await validarVinculosProjeto(empresaId, d);
   const codigoOrcamento = await validarOrcamentoDaObra(empresaId, d);
   return prisma.$transaction(async (tx) => {
     const numero = await proximoNumero(tx, empresaId, "projeto");
-    const p = await tx.projeto.create({
+    const p: { id: string; numero: string; os?: string } = await tx.projeto.create({
       data: {
-        empresaId, numero, criadoPorId: quem.usuarioId, situacao: "EM_ORCAMENTO", situacaoEm: new Date(), ...dadosDoProjeto(d),
+        empresaId, numero, criadoPorId: quem.usuarioId, situacaoEm: new Date(), ...dadosDoProjeto(d),
+        // O cliente já disse sim no orçamento: a obra dele nasce Aprovada (coordenação, 02/01/2027)
+        situacao: codigoOrcamento ? "APROVADO" : "EM_ORCAMENTO",
         orcamentoId: codigoOrcamento ? d.orcamentoId : null,
       },
       select: { id: true, numero: true },
     });
+    // O número da OS ligada vai na resposta (`os`), para o aviso da tela
+    const os = codigoOrcamento && (await ligarOsDoOrcamento(tx, empresaId, { ...p, titulo: d.titulo, clienteId: d.clienteId }, d.orcamentoId!, quem));
+    if (os) p.os = os;
     await registrar(tx, empresaId, p.id, quem, "CRIOU", `${numero} — ${d.titulo}${codigoOrcamento ? `, do orçamento ${codigoOrcamento}` : ""}`);
+    await aoCriar?.(tx, p);
     return p;
+  }, aoCriar && { timeout: 60_000, maxWait: 20_000 });
+}
+
+/**
+ * A OS que nasceu na aprovação do orçamento é da obra gerada dele: liga-se na criação (como "Adicionar OS existente", sem
+ * etapa). A cancelada e a que já está em outra obra ficam como estão. Devolve o número da OS ligada.
+ */
+async function ligarOsDoOrcamento(tx: Tx, empresaId: string, obra: { id: string; numero: string; titulo: string; clienteId: string }, orcamentoId: string, quem: QuemFez): Promise<string | null> {
+  const os = await tx.ordemServico.findFirst({
+    where: { empresaId, orcamentoOrigemId: orcamentoId, clienteId: obra.clienteId, status: { not: "CANCELADA" }, projetoVinculo: null }, select: { id: true, numero: true },
   });
+  if (!os) return null;
+  await ligarOsNaObra(tx, empresaId, obra, os, quem);
+  return os.numero;
+}
+
+/**
+ * O caminho inverso: a OS gerada do orçamento quando a obra dele já existe. Vale a mesma regra: obra ativa, do mesmo cliente,
+ * e a OS que já está em outra obra fica nela. Devolve o número da obra.
+ */
+export async function ligarObraDoOrcamento(tx: Tx, empresaId: string, os: { id: string; numero: string }, orcamentoId: string, usuarioId: string): Promise<string | null> {
+  const dona = await tx.ordemServico.findFirst({ where: { id: os.id, empresaId, projetoVinculo: null }, select: { clienteId: true } });
+  const obra = dona && (await tx.projeto.findFirst({ where: { empresaId, orcamentoId, ativo: true, clienteId: dona.clienteId }, select: { id: true, numero: true, titulo: true } }));
+  if (!obra) return null;
+  const quem = await tx.usuario.findUnique({ where: { id: usuarioId }, select: { nome: true } });
+  await ligarOsNaObra(tx, empresaId, obra, os, { usuarioId, usuarioNome: quem?.nome ?? "Usuário" });
+  return obra.numero;
+}
+
+async function ligarOsNaObra(tx: Tx, empresaId: string, obra: { id: string; numero: string; titulo: string }, os: { id: string; numero: string }, quem: QuemFez) {
+  await tx.projetoOs.create({ data: { empresaId, projetoId: obra.id, ordemServicoId: os.id, origem: "VINCULADA", criadoPorId: quem.usuarioId } });
+  await tx.osHistorico.create({ data: { ordemServicoId: os.id, usuarioId: quem.usuarioId, acao: "OS ligada à obra", detalhes: `${obra.numero} ${obra.titulo}.` } });
+  await registrar(tx, empresaId, obra.id, quem, "OS_VINCULADA", `${os.numero} (do orçamento)`);
 }
 
 /** O projeto como o formulário o conhece (para a trilha do que mudou) */

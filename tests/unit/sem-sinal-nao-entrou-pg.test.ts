@@ -18,13 +18,13 @@ describe.skipIf(!URL_PG)("sem sinal: o escritório sabe o que não entrou e por 
   const linhas = async (n: number) => (await d.noBanco(n)).historico.filter((x: any) => x.acao === ACAO).map((x: any) => [x.usuario.nome, x.detalhes]);
   const avisos = async (osId: string) => d.prisma.pushEnvio.findMany({ where: { usuarioId: "uE", tipo: "NAO_ENTROU", url: { contains: osId } }, select: { titulo: true, corpo: true } });
 
-  it("OS cancelada com a visita feita: o histórico e o sino dizem; repetir o envio não repete a linha nem o aviso", async () => {
+  it("OS cancelada antes da visita, sem o técnico saber: o histórico e o sino dizem; repetir o envio não repete a linha nem o aviso", async () => {
     const c = await d.celular("t1");
     c.rede = "sem-sinal";
+    d.hora(7, 30);
+    await d.escritorio("PUT", "ordens/[id]", { id: "os4" }, { status: "CANCELADA" });
     d.hora(8);
     await d.visita(c, 4);
-    d.hora(11);
-    await d.escritorio("PUT", "ordens/[id]", { id: "os4" }, { status: "CANCELADA" });
     d.hora(18, 30);
     c.rede = "boa";
     c.roteiro = ["resposta-perdida", "resposta-perdida"];
@@ -52,6 +52,10 @@ describe.skipIf(!URL_PG)("sem sinal: o escritório sabe o que não entrou e por 
     c.rede = "sem-sinal";
     await d.visita(c, 1);
     await d.escritorio("PUT", "ordens/[id]/atividades/[atividadeId]", { id: "os1", atividadeId: "a1" }, { tecnicoIds: ["t2"], responsavelId: "t2", equipeId: null, equipeIds: [] });
+    // O outro já chegou: a visita é dele
+    const outro = await d.celular("t2");
+    await outro.gravar({ atividadeId: "a1", tipo: "avisoCliente", dados: { evento: "CHEGOU" } });
+    await outro.subir(1);
     d.hora(18, 30);
     c.rede = "boa";
     await c.subir();

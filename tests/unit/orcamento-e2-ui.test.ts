@@ -252,7 +252,7 @@ describe("Documento (link e PDF do cliente) nos dois modos", () => {
   it("Cobrado à parte: os materiais são linhas com valor em Produtos e a lista dentro do serviço some", async () => {
     const d = await html({ cobrancaMateriais: "A_PARTE", produtos: [LINHA("Tubo de cobre", 60, "m0"), LINHA("Capacitor 35uF", 80, "m1")], totalServicos: 800, totalProdutos: 140, totalGeral: 940 });
     expect(d.querySelector("[data-materiais-servico]")).toBeNull();
-    const produtos = [...d.querySelectorAll("[data-grupo-documento='produtos'] [data-linha-item]")].map((l) => txt(l));
+    const produtos = [...d.querySelectorAll("[data-linha-item='produto']")].map((l) => txt(l));
     expect(produtos[0]).toMatch(/Tubo de cobre.*60,00/);
     expect(txt(d)).toMatch(/940,00/);
   });

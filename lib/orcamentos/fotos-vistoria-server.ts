@@ -19,7 +19,7 @@ export async function gravarFotosNaProposta(empresaId: string, orcamentoId: stri
   return criarComArquivo(guardadas.map((g) => (g.ok ? g : null)), () => prisma.$transaction(copias.map((c, i) => prisma.orcamentoAnexo.create({
     data: {
       empresaId, orcamentoId, tipo: "FOTO", nome: `Foto ${ordem + i + 1}`, mime: c.mime, tamanho: c.tamanho,
-      legenda: c.legenda, origem: c.origem, ordem: ordem + i, criadoPorId: usuarioId, ...camposDoArquivo(guardadas[i], c.conteudo),
+      legenda: c.legenda, origem: c.origem, equipamentoId: c.equipamentoId, ordem: ordem + i, criadoPorId: usuarioId, ...camposDoArquivo(guardadas[i], c.conteudo),
     },
     select: SELECT_ANEXO_ORCAMENTO,
   }))));

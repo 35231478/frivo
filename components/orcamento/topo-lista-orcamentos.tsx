@@ -3,7 +3,7 @@
 import { ErroDosClientes, useOpcoesDeClientes } from "@/components/clientes/filtro-cliente";
 import { useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { BarChart3, Check, FilePlus2, FileSpreadsheet, Printer, Search, Wrench } from "lucide-react";
+import { BarChart3, Check, FilePlus2, FileSpreadsheet, FileStack, Printer, Search, Wrench } from "lucide-react";
 import { BuscaUrl, FiltroCheckUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { useEscolhasNaHora } from "@/components/listagem/use-endereco-na-hora";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
@@ -13,11 +13,13 @@ import { MaisFiltros } from "@/components/listagem/mais-filtros";
 import { LinhaPesquisa } from "@/components/listagem/linha-pesquisa";
 import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
+import { JanelaModelos } from "@/components/orcamento/modelos-de-orcamento";
 import { SeletorNegociacao } from "@/components/orcamento/seletor-negociacao";
 import { ROTULO_CARD_ORCAMENTOS } from "@/components/orcamento/orcamentos-periodo";
 import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
 import { URL_SITUACAO_ORCAMENTOS } from "@/lib/financeiro/situacao-orcamentos";
 import { lerLista, type ParamChip } from "@/lib/orcamentos/filtros-chips";
+import { FILTRO_RETORNO, ROTULO_RETORNOS } from "@/lib/orcamentos/retorno";
 import { FILTRO_A_FATURAR, FILTRO_VENCENDO, lerSemResposta } from "@/lib/orcamentos/ciclo";
 import { cn, LABELS_TIPO_ORCAMENTO } from "@/lib/utils";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
@@ -29,7 +31,7 @@ type Opcao = { value: string; label: string };
 export interface ChipDef { param: ParamChip; rotulo: string; opcoes: Opcao[]; busca?: boolean; /** O filtro Cliente: a lista inteira vem quando o painel abre; aqui, só os escolhidos */ clientes?: boolean; /** O que dizer quando ainda não há opção */ vazio?: string }
 
 /** Os parâmetros que não são do painel: o cartão de funil, o atalho Aguardando pedido e os links do sino e das pendências */
-const PARAMS_ATALHOS = ["card", "pedido", "resposta", "validade", "semResposta", "faturar"];
+const PARAMS_ATALHOS = ["card", "pedido", "resposta", "validade", "semResposta", "retorno", "faturar"];
 
 /** Quantas opções a lista desenha de uma vez */
 const TETO_LISTA = 60;
@@ -113,6 +115,7 @@ export function TopoListaOrcamentos({ total, podeCriar, podeVender = podeCriar, 
   /** A lista: fica no mesmo painel dos filtros, como no Conta Azul */
   children?: ReactNode;
 }) {
+  const [vendoModelos, setVendoModelos] = useState(false);
   const sp = useSearchParams();
   const { navegar, pendente } = useListaUrl();
   const exportar = `/api/orcamentos/exportar${sp.toString() ? `?${sp.toString()}` : ""}`;
@@ -142,6 +145,7 @@ export function TopoListaOrcamentos({ total, podeCriar, podeVender = podeCriar, 
     ...(sp.get("resposta") === "nova" ? [{ id: "resposta", texto: "Respostas novas do cliente", remover: () => navegar({ resposta: null }) }] : []),
     ...(sp.get("validade") === FILTRO_VENCENDO ? [{ id: "vencendo", texto: diasVencendo != null ? `Vencem em até ${diasVencendo} dias` : "Vencendo", remover: () => navegar({ validade: null }) }] : []),
     ...(lerSemResposta(sp.get("semResposta")) ? [{ id: "sem-resposta", texto: `Sem resposta há ${sp.get("semResposta")} dias`, remover: () => navegar({ semResposta: null }) }] : []),
+    ...(sp.get("retorno") === FILTRO_RETORNO ? [{ id: "retorno", texto: ROTULO_RETORNOS, remover: () => navegar({ retorno: null }) }] : []),
     ...(sp.get("faturar") === FILTRO_A_FATURAR ? [{ id: "faturar", texto: "A faturar", remover: () => navegar({ faturar: null }) }] : []),
   ];
   // "Limpar filtros" tira os filtros e os atalhos; a busca e o período ficam
@@ -150,6 +154,7 @@ export function TopoListaOrcamentos({ total, podeCriar, podeVender = podeCriar, 
   const imprimir: AcaoLista = { id: "imprimir", rotulo: "Imprimir", icone: Printer, onClick: () => window.setTimeout(() => window.print(), 0) };
   // O vendedor não vê o menu Financeiro: o relatório das vendas dele abre daqui
   const situacao: AcaoLista = { id: "situacao", rotulo: "Situação e motivos dos perdidos", icone: BarChart3, href: URL_SITUACAO_ORCAMENTOS, separar: true, dados: { "data-situacao-orcamentos": "" } };
+  const modelos: AcaoLista = { id: "modelos", rotulo: "Modelos de orçamento", icone: FileStack, onClick: () => setVendoModelos(true), dados: { "data-modelos-orcamento": "" } };
   const novoOrcamento: AcaoLista = { id: "novo-orcamento", rotulo: "Novo orçamento", icone: FilePlus2, href: "/orcamentos/novo", dados: { "data-novo-orcamento": "" } };
 
   return (
@@ -157,7 +162,7 @@ export function TopoListaOrcamentos({ total, podeCriar, podeVender = podeCriar, 
       <CabecalhoLista
         titulo="Orçamentos" ajuda={ajuda} total={total} carregando={pendente}
         filtros={<BotoesTopo botoes={[imprimir]} />}
-        maisAcoes={<MaisAcoes acoes={vistorias ? [] : [{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: exportar, download: true, dados: { "data-exportar-orcamentos": "" } }, situacao]} soCelular={[...(podeCriar && podeVender ? [VENDA_DE_SERVICO, novoOrcamento] : []), imprimir]} />}
+        maisAcoes={<MaisAcoes acoes={vistorias ? [] : [{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: exportar, download: true, dados: { "data-exportar-orcamentos": "" } }, ...(podeCriar ? [modelos] : []), situacao]} soCelular={[...(podeCriar && podeVender ? [VENDA_DE_SERVICO, novoOrcamento] : []), imprimir]} />}
         novo={podeCriar ? (podeVender ? (
           <>
             <BotaoNovo rotulo="Nova venda de produto" href="/orcamentos/novo?venda=avulsa&item=produto" dados={{ "data-nova-venda": "" }} />
@@ -165,6 +170,7 @@ export function TopoListaOrcamentos({ total, podeCriar, podeVender = podeCriar, 
           </>
         ) : <BotaoNovo rotulo="Novo orçamento" href="/orcamentos/novo" dados={{ "data-novo-orcamento": "" }} />) : null}
       />
+      {vendoModelos && <JanelaModelos onFechar={() => setVendoModelos(false)} />}
       <PainelDaLista>
       <div className="p-3 space-y-2 print:hidden">
       {/* No celular, o rótulo fica para o leitor de tela: o mês, a pesquisa e os três botões já dizem o que são */}

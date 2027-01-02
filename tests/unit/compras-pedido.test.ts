@@ -146,6 +146,7 @@ describe("última compra (dica do estimado)", () => {
   const fmt = { moeda: (n: number) => `R$ ${n.toFixed(2).replace(".", ",")}`, data: () => "15/10/2026" };
   it("texto com valor, fornecedor e data (sem fornecedor, só o que há)", () => {
     expect(textoUltimaCompra({ valorUnitario: 18.45, fornecedor: "Frigelar", data: "2026-10-15" }, fmt)).toBe("Última compra: R$ 18,45 — Frigelar — 15/10/2026");
+    expect(textoUltimaCompra({ valorUnitario: 9, fornecedor: null, data: null, doCadastro: true }, fmt)).toMatch(/^Custo informado no cadastro: R\$.9,00$/);
     expect(textoUltimaCompra({ valorUnitario: 18.5, fornecedor: null, data: "2026-10-15" }, fmt)).toBe("Última compra: R$ 18,50 — 15/10/2026");
   });
   it("valor sugerido em centavos com vírgula; sem histórico, vazio", () => {

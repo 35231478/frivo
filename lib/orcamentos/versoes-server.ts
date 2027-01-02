@@ -13,6 +13,8 @@ import { ErroIA } from "@/lib/ia/assistente";
 import { ErroAjuste, MSG_VERSAO_NAO_ENCONTRADA, criarVersao, lerOrcamento, retratoDe, valoresDe, type VersaoNaTela } from "@/lib/ia/orcamento/ajuste-server";
 import type { RetratoOrcamento } from "@/lib/ia/orcamento/ajuste";
 import { compararVersoes, type Comparacao, type LadoDaVersao, type LinhaDaVersao } from "@/lib/orcamentos/comparar-versoes";
+import { equipamentosDasLinhas, listaDeNomes } from "@/lib/orcamentos/equipamentos-do-item";
+import { nomesDosEquipamentos } from "@/lib/orcamentos/equipamentos-do-item-server";
 import { lerDescontosPorPavimento, repartirPorPavimento } from "@/lib/orcamentos/desconto-pavimento";
 import { formatarData } from "@/lib/utils";
 
@@ -60,12 +62,13 @@ type Lido = NonNullable<Awaited<ReturnType<typeof lerOrcamento>>>;
 const n = (v: unknown) => Number(v ?? 0) || 0;
 
 /** O que a tela mostra de um retrato, com a conta do salvar. Só preço de venda: o custo dos materiais não sai daqui */
-export function ladoDaVersao(r: RetratoOrcamento, o: Lido): LadoDaVersao {
+export function ladoDaVersao(r: RetratoOrcamento, o: Lido, equipamentos: ReadonlyMap<string, string> = new Map()): LadoDaVersao {
   const v = valoresDe(r, o), t = v.totais;
-  type Gravada = { descricao: string; quantidade: unknown; valorUnitario: unknown; valorTotal: unknown; observacao?: string | null; servicoId?: string | null; produtoId?: string | null; pavimento?: string | null; ambiente?: string | null };
+  type Gravada = { descricao: string; quantidade: unknown; valorUnitario: unknown; valorTotal: unknown; observacao?: string | null; servicoId?: string | null; produtoId?: string | null; pavimento?: string | null; ambiente?: string | null; equipamentoIds?: string[] };
   const linha = (tipo: LinhaDaVersao["tipo"]) => (l: Gravada): LinhaDaVersao => ({
     tipo, catalogoId: l.servicoId ?? l.produtoId ?? null, descricao: l.descricao, quantidade: n(l.quantidade), valorUnitario: n(l.valorUnitario), valorTotal: n(l.valorTotal),
     observacao: l.observacao ?? null, grupo: [l.pavimento, l.ambiente].filter(Boolean).join(" · ") || null,
+    equipamentos: listaDeNomes((l.equipamentoIds ?? []).map((id) => equipamentos.get(id) ?? "Equipamento excluído"), Infinity) || null,
   });
   // O desconto de cada pavimento numa linha própria: passar o desconto de um pavimento para outro é diferença, com a mesma soma
   const porPavimento = lerDescontosPorPavimento(r.descontosPavimento);
@@ -86,10 +89,11 @@ export async function compararDoOrcamento(empresaId: string, orcamentoId: string
   const o = await lerOrcamento(empresaId, orcamentoId);
   if (!o) throw new ErroAjuste("Orçamento não encontrado. Atualize a página.", 404);
   const lado = async (qual: string) => {
-    if (qual === "atual") return ladoDaVersao(retratoDe(o), o);
+    const comNomes = async (r: RetratoOrcamento) => ladoDaVersao(r, o, await nomesDosEquipamentos(prisma, empresaId, equipamentosDasLinhas([...r.servicos, ...r.produtos])));
+    if (qual === "atual") return comNomes(retratoDe(o));
     const v = await prisma.orcamentoVersao.findFirst({ where: { id: qual, empresaId, orcamentoId }, select: { dados: true } });
     if (!v) throw new ErroAjuste(MSG_VERSAO_NAO_ENCONTRADA, 404);
-    return ladoDaVersao(v.dados as unknown as RetratoOrcamento, o);
+    return comNomes(v.dados as unknown as RetratoOrcamento);
   };
   const [a, b] = await Promise.all([lado(de), lado(para)]);
   return compararVersoes(a, b);
@@ -107,7 +111,10 @@ export async function guardarAntesDeReabrir(tx: Prisma.TransactionClient, p: { e
   const retrato = retratoDe(o);
   const ultima = await tx.orcamentoVersao.findFirst({ where: { orcamentoId: o.id, empresaId: p.empresaId }, orderBy: { numero: "desc" }, select: { dados: true } });
   if (ultima) {
-    const c = compararVersoes(ladoDaVersao(ultima.dados as unknown as RetratoOrcamento, o), ladoDaVersao(retrato, o));
+    const guardado = ultima.dados as unknown as RetratoOrcamento;
+    // Aqui basta saber se mudou: o próprio id faz as vezes do nome
+    const ids = new Map(equipamentosDasLinhas([guardado, retrato].flatMap((r) => [...r.servicos, ...r.produtos])).map((id) => [id, id]));
+    const c = compararVersoes(ladoDaVersao(guardado, o, ids), ladoDaVersao(retrato, o, ids));
     if (!c.diferencas && c.totalDe === c.totalPara) return null;
   }
   return criarVersao(tx, o, retrato, o.enviadoEm ? `Enviada em ${formatarData(o.enviadoEm)}` : "Antes de reabrir", "REABRIR", p.usuarioId);

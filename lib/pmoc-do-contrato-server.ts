@@ -13,7 +13,8 @@ import { prisma } from "@/lib/prisma";
 import { contarCobertos, dataISO, hojeISO, dataBR, DESCRICAO_PADRAO_PMOC, pendenciasPublicacao } from "@/lib/pmoc";
 import { assinaturasDosPlanos, paraATela } from "@/lib/pmoc-assinatura-server";
 import { executorDoItem } from "@/lib/pmoc-executor";
-import { FIM_SEMANA_PADRAO } from "@/lib/pmoc-cronograma";
+import { entregaDosEquipamentos, FIM_SEMANA_PADRAO, primeiraPreventiva } from "@/lib/pmoc-cronograma";
+import { entregaDoEquipamento, SELECT_ENTREGA } from "@/lib/pmoc-cronograma-server";
 import { paraData } from "@/lib/pmoc-server";
 import { configPmoc, registrarHistorico } from "@/lib/pmoc-documento-server";
 import {
@@ -110,7 +111,7 @@ export async function criarRascunhosDoContrato(
     prisma.tipoOs.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true } }),
     prisma.equipamento.findMany({
       where: { empresaId, ativo: true, unidadeId: { in: unidades.map((u) => u.id) }, unidade: { clienteId: c.clienteId } },
-      orderBy: { criadoEm: "asc" }, select: { id: true, unidadeId: true },
+      orderBy: { criadoEm: "asc" }, select: { id: true, unidadeId: true, ...SELECT_ENTREGA },
     }),
   ]);
   const ocupados = await emOutroPlanoVigente(empresaId, equipamentos.map((e) => e.id), vigencia);
@@ -138,6 +139,13 @@ export async function criarRascunhosDoContrato(
       const tipoOsId = tipoOsDoRascunho(tipos, antiga?.tipoOsId);
       const intervalo = separadas ?? (antiga?.frequencia ? intervaloDaPeriodicidade(antiga.frequencia) : passoCobranca(c));
       const dia = diaDoRascunho(c.origemOrcamento?.diaExecucao ?? (antiga?.dataPrimeiraOs ? Number(dataISO(antiga.dataPrimeiraOs)!.slice(8, 10)) : null), vig.dataInicio);
+      // Equipamentos de uma obra entregue: a primeira preventiva sai um período depois da entrega (editável no rascunho). O dia
+      // de execução já escolhido na proposta ou no contrato fica, no mês sugerido
+      const noPlano = new Set(ids);
+      const sugerida = primeiraPreventiva(entregaDosEquipamentos(doLocal.filter((e) => noPlano.has(e.id)).map((e) => ({ entrega: entregaDoEquipamento(e.projeto) }))), intervalo, hoje);
+      const diaEscolhido = !!(c.origemOrcamento?.diaExecucao || antiga?.dataPrimeiraOs);
+      const primeira = sugerida && (diaEscolhido ? `${sugerida.dataInicio.slice(0, 8)}${String(dia).padStart(2, "0")}` : sugerida.dataInicio);
+      const daEntrega = primeira && primeira > vig.dataInicio && primeira <= vig.dataExpiracao ? primeira : null;
       const nome = nomeDoRascunho(u.nome, vig.dataInicio);
       const plano = await tx.pmoc.create({
         data: {
@@ -148,7 +156,7 @@ export async function criarRascunhosDoContrato(
           equipamentos: { create: ids.map((equipamentoId) => ({ equipamentoId })) },
           ...(tipoOsId ? {
             cronograma: { create: [{
-              tipoOsId, dataInicio: vigencia.dataInicio, intervaloMeses: intervalo, diaExecucao: dia,
+              tipoOsId, dataInicio: daEntrega ? paraData(daEntrega) : vigencia.dataInicio, intervaloMeses: intervalo, diaExecucao: daEntrega && !diaEscolhido ? sugerida!.diaExecucao : dia,
               fimSemana: antiga?.fimSemana ?? FIM_SEMANA_PADRAO, criadoEm: new Date(agora.getTime() + n),
             }] },
           } : {}),

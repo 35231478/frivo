@@ -260,6 +260,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Orçamento · versões | `components/orcamento/versoes-do-orcamento.tsx` | sim: “Nenhuma versão guardada.” | sem pesquisa | sim | sim |
 | Orçamento | `app/(dashboard)/orcamentos/[id]/page.tsx` | sim | sem pesquisa | página | página |
 | Orçamento e Orçamentos · Ciclo | `components/orcamento/ciclo-orcamento.tsx` | sim: “Nenhum envio registrado.” | sem pesquisa | página | página |
+| Orçamentos · Modelos de orçamento | `components/orcamento/modelos-de-orcamento.tsx` | sim: “Nenhum modelo cadastrado.” | sim | sim | sim |
 | Orçamentos · Topo da lista | `components/orcamento/topo-lista-orcamentos.tsx` | sim: “Nada para escolher.” | sim | página | página |
 | Orçamentos · vistorias sem orcamento | `components/orcamento/vistorias-sem-orcamento.tsx` | sim: “Nenhuma vistoria sem orçamento.” | sim | página | página |
 | Orçamentos | `app/(dashboard)/orcamentos/page.tsx` | sim: “Nenhum orçamento cadastrado.” | sim | página | página |
@@ -276,6 +277,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Várias telas · Documento da medição | `components/medicao/medicao-documento.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
 | Várias telas · Documento da proposta | `components/orcamento/proposta-documento.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
 | Várias telas · Documentos do contrato | `components/forms/contrato-documentos.tsx` | sim: “Nenhum documento anexado.” | sem pesquisa | página | página |
+| Várias telas · Folha do orçamento | `components/orcamento/folha-orcamento.tsx` | não se aplica: documento para imprimir | sem pesquisa | página | página |
 | Várias telas · Histórico do contrato | `components/contratos/historico-contrato.tsx` | sim: “Nenhuma mudança de situação registrada.” | sem pesquisa | página | página |
 | Várias telas · Itens | `components/orcamento/itens-tabela.tsx` | sim: “Nenhum item adicionado.” | sem pesquisa | página | página |
 | Várias telas · Pedido | `components/pedido-cliente/gaveta-conferir.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |

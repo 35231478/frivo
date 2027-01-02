@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { projetoNovoSchema } from "@/lib/projetos/regras";
-import { criarProjeto } from "@/lib/projetos/servidor";
+import { criarProjeto, ErroProjeto } from "@/lib/projetos/servidor";
+import { MSG_SEM_PERMISSAO_TROCA, podeTrocarCobranca, trocarCobrancaPeloPlano } from "@/lib/projetos/troca-da-cobranca-server";
+import { recusaComo } from "@/lib/financeiro/mes-fechado-server";
 import { quemDa, SEM_CACHE, tratar } from "@/lib/projetos/rotas";
 import { obrasParaLigar } from "@/lib/projetos/materiais-server";
 import { prisma } from "@/lib/prisma";
@@ -27,7 +29,7 @@ export async function GET(req: NextRequest) {
 
 /**
  * POST — cria o projeto (nasce Em orçamento, com o número OBR-N). Pede Projetos › Criar. Com `orcamentoId`, a obra
- * nasce do orçamento aprovado (PRJ-09, lib/projetos/servidor › validarOrcamentoDaObra).
+ * nasce Aprovada do orçamento aprovado (PRJ-09, lib/projetos/servidor › validarOrcamentoDaObra).
  */
 export async function POST(req: NextRequest) {
   const guard = await exigirPermissao("projetos", "criar");
@@ -39,5 +41,9 @@ export async function POST(req: NextRequest) {
     const foraDoEscopo = await escopoBarra("orcamento", parsed.data.orcamentoId);
     if (foraDoEscopo) return foraDoEscopo;
   }
-  return tratar(async () => NextResponse.json(await criarProjeto(guard.session.user!.empresaId, parsed.data, quemDa(guard.session)), { status: 201 }));
+  const empresaId = guard.session.user!.empresaId, quem = quemDa(guard.session);
+  const { orcamentoId, trocarFaturaId } = parsed.data;
+  if (trocarFaturaId && !(orcamentoId && podeTrocarCobranca(guard.session.user!))) return NextResponse.json({ erro: MSG_SEM_PERMISSAO_TROCA }, { status: 403 });
+  return tratar(() => recusaComo((m) => new ErroProjeto(null, m, 409), async () => NextResponse.json(await criarProjeto(empresaId, parsed.data, quem, trocarFaturaId && orcamentoId
+    ? (tx, obra) => trocarCobrancaPeloPlano(tx, { empresaId, orcamentoId, medicaoId: trocarFaturaId, obra }, quem) : undefined), { status: 201 })));
 }

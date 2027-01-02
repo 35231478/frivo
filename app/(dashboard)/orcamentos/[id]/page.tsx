@@ -3,7 +3,6 @@ import { rotuloDaNegociacao, valorDaNegociacao } from "@/lib/orcamentos/valor-da
 import { statusReabreAoSalvar } from "@/lib/orcamentos/reabrir";
 import { temModulo } from "@/lib/modulos/servidor";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
-import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
 import { noEscopo } from "@/lib/escopo/proprios-server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -13,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { lerPorPartes } from "@/lib/ler-por-partes";
 import { ItensOrcamento } from "@/components/orcamento/itens-orcamento";
-import { INCLUDE_DOCUMENTO_ORCAMENTO, SELECT_RELATORIO_CLIENTE_OS } from "@/lib/orcamentos/documento-server";
+import { equipamentosDoDocumento, INCLUDE_DOCUMENTO_ORCAMENTO, SELECT_RELATORIO_CLIENTE_OS } from "@/lib/orcamentos/documento-server";
 import { PropostaDocumento } from "@/components/orcamento/proposta-documento";
 import { AcoesEnvio } from "@/components/orcamento/acoes-envio";
 import { AvisoDepoisDeSalvar } from "@/components/orcamento/aviso-depois-de-salvar";
@@ -50,6 +49,7 @@ import { ContratanteOrcamento, MarcadoresOrcamento } from "@/components/orcament
 import { PainelOrcamento } from "@/components/orcamento/painel-orcamento";
 import { rotuloCondicaoPagamento, rotuloTipoDeVenda } from "@/lib/orcamentos/condicao-pagamento";
 import { PilulaEtapa } from "@/components/orcamento/ciclo-orcamento";
+import { CartaoRetorno } from "@/components/orcamento/retorno-orcamento";
 import { AvisoAjustePedido } from "@/components/orcamento/aviso-ajuste-pedido";
 import { AvisoRecusado } from "@/components/orcamento/aviso-recusado";
 import { ajusteEmAberto } from "@/lib/orcamentos/ajuste";
@@ -182,12 +182,7 @@ export default async function OrcamentoDetalhePage({
     cobrancaDaqui ? obrasQueCobram(empresaId, [orcamento.id]).then((m) => m.get(orcamento.id) ?? null) : null,
     // A proposta convertida oferece os planos de manutenção do contrato (em rascunho, já preenchidos): quem vê PMOC, com o módulo
     vePlanos && orcamento.contratoGerado ? locaisDoContrato(empresaId, orcamento.contratoGerado.id) : null,
-    ehProposta && orcamento.equipamentosCobertos.length
-      ? prisma.equipamento.findMany({
-          where: { id: { in: orcamento.equipamentosCobertos }, empresaId },
-          select: { id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, numeroSerie: true, tipoEquipamento: { select: { nome: true } }, unidade: { select: { nome: true } } },
-        }).then((l) => l.map((e) => ({ id: e.id, rotulo: rotuloEquipamentoCoberto(e) })))
-      : [],
+    ehProposta ? equipamentosDoDocumento(orcamento) : [],
     podeEditarMarcas ? prisma.osMarcador.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true, cor: true } }) : [],
     podeTrocarVendedor ? prisma.usuario.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }) : [],
     DadosDaVendaAberta({ orcamento }),
@@ -239,6 +234,10 @@ export default async function OrcamentoDetalhePage({
             {...(situacaoDesconto === "AGUARDANDO"
               ? { por: orcamento.descontoPedidoPor?.nome ?? null, em: orcamento.descontoPedidoEm, observacao: orcamento.descontoPedidoPorId === u.id && podeAprovarDesconto(u) ? naoDecide : null }
               : { por: orcamento.descontoDecididoPor?.nome ?? null, em: orcamento.descontoDecididoEm })} />
+        )}
+        {orcamento.status === "ENVIADO" && (
+          <CartaoRetorno orcamentoId={orcamento.id} codigo={orcamento.codigo} podeEditar={pode(u.permissoes, "orcamentos", "editar", u.role)}
+            retorno={{ em: orcamento.retornoEm?.toISOString() ?? null, nota: orcamento.retornoNota }} />
         )}
         {ajuste && <AvisoAjustePedido ajuste={ajuste} />}
         {etapa === "RECUSADO" && orcamento.recusaMotivo && <AvisoRecusado quem={orcamento.recusadoPor} motivo={orcamento.recusaMotivo} em={orcamento.recusadoEm} />}
@@ -316,7 +315,7 @@ export default async function OrcamentoDetalhePage({
         {obraDoOrcamento.mostrar && (
           <div className="card-padded" data-secao-gerar-obra>
             <GerarObra
-              obra={obraDoOrcamento.obra} usuarios={obraDoOrcamento.usuarios}
+              obra={obraDoOrcamento.obra} usuarios={obraDoOrcamento.usuarios} cobranca={obraDoOrcamento.cobranca}
               podeCriar={obraDoOrcamento.podeCriar} podeVer={pode(u.permissoes, "projetos", "visualizar", u.role)}
               inicial={{
                 titulo: orcamento.nome ?? "", descricao: null, clienteId: orcamento.clienteId,
@@ -494,7 +493,7 @@ export default async function OrcamentoDetalhePage({
         aba={aba}
         abas={[{ id: "geral" }, { id: "itens", total: totalComDespesas }, { id: "anexos", total: orcamento.anexos.length }, { id: "historico" }, { id: "os", total: orcamento.ordensServico.length }, { id: "cobranca", total: veFinanceiro || podeFaturar ? Math.max(contasReceber.length, faturamento?.faturas.length ?? 0) : undefined }]}
         topo={{
-          id: orcamento.id, codigo: orcamento.codigo, nome: orcamento.nome, etapa, tokenPublico: orcamento.tokenPublico, podeEditar: podeEditar || podeEditarVenda || podeEditarReabrindo, venda: !!orcamento.dataVenda,
+          id: orcamento.id, codigo: orcamento.codigo, nome: orcamento.nome, etapa, proposta: orcamento.tipo === "PROPOSTA_CONTRATO", tokenPublico: orcamento.tokenPublico, podeEditar: podeEditar || podeEditarVenda || podeEditarReabrindo, venda: !!orcamento.dataVenda,
           contatos: quemAprova, agendarOs, desconto: situacaoDesconto && { situacao: situacaoDesconto, naoDecide }, total: formatarMoeda(valorDaNegociacao(orcamento)),
           atualizadoEm: formatarData(orcamento.atualizadoEm, "dd/MM/yyyy HH:mm"),
         }}

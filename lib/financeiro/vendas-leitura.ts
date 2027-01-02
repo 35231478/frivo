@@ -12,7 +12,7 @@ import type { Db } from "@/lib/financeiro/movimentos-server";
 export interface ContaSituacao {
   id: string; valor: number; valorRecebido: number; valorPerda: number | null; status: string; dataVencimento: Date | null; renegociadaEmId: string | null; lancamentoId: string | null;
   /** A fatura da conta, ou a do lançamento que ela parcela (contaDeFatura) */
-  medicaoId: string | null; lancamento: { medicaoId: string | null } | null;
+  medicaoId: string | null; projetoId: string | null; lancamento: { medicaoId: string | null; projetoId: string | null } | null;
   recebimentos: { valor: number; jurosMulta: number; desconto: number; tarifa: number }[];
 }
 type Pessoa = { id: string; nome: string } | null;
@@ -28,9 +28,10 @@ const DA_SITUACAO = {
   id: "c.id", valor: reais("c.valor"), valorRecebido: reais("c.valor_recebido"), valorPerda: reais("c.valor_perda"), status: "c.status::text",
   dataVencimento: "c.data_vencimento", renegociadaEmId: "c.renegociada_em_id", lancamentoId: "c.lancamento_id",
   medicaoId: "c.medicao_id", lancamentoMedicaoId: "(SELECT l.medicao_id FROM contas_receber l WHERE l.id = c.lancamento_id)",
+  projetoId: "c.projeto_id", lancamentoProjetoId: "(SELECT l.projeto_id FROM contas_receber l WHERE l.id = c.lancamento_id)",
   baixaValor: "b.valor", baixaJuros: "b.juros", baixaDesconto: "b.desconto", baixaTarifa: "b.tarifa",
 };
-type ColunasSituacao = Omit<ContaSituacao, "recebimentos" | "lancamento"> & { lancamentoMedicaoId: string | null; baixaValor: number | null; baixaJuros: number; baixaDesconto: number; baixaTarifa: number };
+type ColunasSituacao = Omit<ContaSituacao, "recebimentos" | "lancamento"> & { lancamentoMedicaoId: string | null; lancamentoProjetoId: string | null; baixaValor: number | null; baixaJuros: number; baixaDesconto: number; baixaTarifa: number };
 
 const baixas = (empresaId: string, ids: readonly string[]) => Prisma.sql`
   LEFT JOIN (
@@ -38,8 +39,8 @@ const baixas = (empresaId: string, ids: readonly string[]) => Prisma.sql`
       FROM conta_receber_recebimentos WHERE empresa_id = ${empresaId} AND estornado_em IS NULL AND ${dosIds(Prisma.sql`conta_receber_id`, ids)} GROUP BY conta_receber_id
   ) b ON b.conta_receber_id = c.id`;
 
-const comBaixas = <T extends ColunasSituacao>({ baixaValor, baixaJuros, baixaDesconto, baixaTarifa, lancamentoMedicaoId, ...c }: T) => ({
-  ...c, lancamento: c.lancamentoId === null ? null : { medicaoId: lancamentoMedicaoId },
+const comBaixas = <T extends ColunasSituacao>({ baixaValor, baixaJuros, baixaDesconto, baixaTarifa, lancamentoMedicaoId, lancamentoProjetoId, ...c }: T) => ({
+  ...c, lancamento: c.lancamentoId === null ? null : { medicaoId: lancamentoMedicaoId, projetoId: lancamentoProjetoId },
   recebimentos: baixaValor === null ? [] : [{ valor: baixaValor, jurosMulta: baixaJuros, desconto: baixaDesconto, tarifa: baixaTarifa }],
 });
 

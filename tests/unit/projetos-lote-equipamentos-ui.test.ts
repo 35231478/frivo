@@ -85,7 +85,7 @@ const ENTREGA = (extra: Partial<EntregaTela> = {}): EntregaTela => ({
   ],
   termo: null,
   tiposEquipamento: [{ id: "t1", nome: "Split (fictício)" }, { id: "t2", nome: "Cassete (fictício)" }],
-  ...extra,
+  osAbertas: { total: 0, lista: [] }, ...extra,
 });
 const URL_E = "/api/projetos/p1/entrega";
 

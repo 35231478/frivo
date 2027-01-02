@@ -18,11 +18,12 @@ import { quantidadeDaLinha, totalDoUnitario } from "@/lib/orcamentos/calculo";
 import { materiaisDaLinha } from "@/lib/orcamentos/metros-linha";
 import { valorDaLinha, type CobrancaMateriais, type MaterialOrcamento } from "@/lib/orcamentos/materiais";
 import { linhasComFaixas } from "@/lib/orcamentos/grupos";
+import { listaDeNomes } from "@/lib/orcamentos/equipamentos-do-item";
 import { textoQtdMateriais, unitarioParaEdicao } from "@/lib/os/materiais";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { itensComPrecoDeTabelaAlterado } from "@/lib/precos/trava-tabela";
-import { Plus, X, Check, CheckCircle, Lock, Trash2, Package, Wrench } from "lucide-react";
+import { AirVent, Plus, X, Check, CheckCircle, Lock, Trash2, Package, Wrench } from "lucide-react";
 import { MaterialCampoConferir } from "@/components/os/material-campo-conferir";
 import { MateriaisDoContrato } from "@/components/os/materiais-do-contrato";
 import { UsadoEmCampo, useUsadoEmCampo } from "@/components/os/usado-em-campo";
@@ -47,6 +48,8 @@ interface ItemOs {
   materialCampoId?: string | null; conferirCampo?: boolean | null;
   /** Grupo opcional, copiado do orçamento (lib/orcamentos/grupos) */
   pavimento?: string | null; ambiente?: string | null; ordem?: number | null;
+  /** Equipamentos da linha, copiados do orçamento */
+  equipamentoIds?: string[] | null;
 }
 /** O item em edição (novo ou existente): o unitário é o BASE quando há materiais */
 interface Edicao {
@@ -74,7 +77,7 @@ const ALVO_LINHA = "este item da OS";
  * preço aplicado NESTA OS; o catálogo nunca muda). Registro fechado (OS assinada pelo cliente, faturada ou com
  * nota) trava as linhas: cadeado com o motivo no ⓘ, e nada entra nem sai. O servidor confere de novo.
  */
-export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoId = null, situacao = null, verCusto = false, regraMateriais = null, modoMateriaisCampo = null, podeFaturarMateriais = false, materiaisAFaturar = 0, soTipo = null, onIrMovimentacoes, onMudou }: {
+export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoId = null, situacao = null, verCusto = false, regraMateriais = null, modoMateriaisCampo = null, podeFaturarMateriais = false, materiaisAFaturar = 0, soTipo = null, onIrMovimentacoes, onMudou, nomesEquipamentos = {} }: {
   /**
    * OS igual ao Field (parte 4): a aba Serviços e a aba Produtos mostram só o seu tipo, com o cabeçalho do Field
    * ("Serviços (n)" e o botão de adicionar), a lista vazia com o zero e o total no rodapé. Sem ele, a lista de antes.
@@ -84,6 +87,8 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
   contratoId?: string | null;
   /** Leva à aba Movimentações, onde fica o material lançado em campo */
   onIrMovimentacoes?: () => void;
+  /** Id → nome dos equipamentos das linhas (o excluído não vem) */
+  nomesEquipamentos?: Record<string, string>;
   /** Gravou algo: a tela recarrega os dados (a outra aba abre com os itens novos, como a peça que veio do serviço) */
   onMudou?: () => void;
   /** "Cobrança à parte": materiais conferidos ainda não faturados */
@@ -343,7 +348,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
                   {(i.tipo ?? "SERVICO") === "PRODUTO" ? <Package className="w-3.5 h-3.5 text-ink-subtle shrink-0" aria-hidden /> : <Wrench className="w-3.5 h-3.5 text-ink-subtle shrink-0" aria-hidden />}
                   {/* Anotações 03/12: o nome do item; a descrição útil fica no título, sem o "Cód. Field: … · categoria" da
                       importação que vinha junto do orçamento (lib/orcamentos/proposta › partesItemDocumento) */}
-                  <TextoDoItemOs item={i} />
+                  <TextoDoItemOs item={i} equipamentos={listaDeNomes((i.equipamentoIds ?? []).flatMap((id) => nomesEquipamentos[id] ?? []))} />
                   {derivada && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-acento-claro text-acento" data-peca-de={nomeDoServico.get(i.material?.osItemId ?? "") ?? ""}>Peça · {nomeDoServico.get(i.material?.osItemId ?? "") ?? "serviço"}</span>}
                   {doOrcamento && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted">Do orçamento</span>}
                   {i.materialCampoId && <span className={cn("text-[10px] font-semibold px-1.5 py-0.5 rounded", i.conferirCampo ? "bg-atencao-claro text-atencao-texto" : "bg-surface-alt text-ink-muted")} data-item-campo={i.conferirCampo ? "conferir" : "conferido"}>{ETIQUETA_CAMPO}{i.conferirCampo ? " · a conferir" : ""}</span>}
@@ -494,12 +499,13 @@ function FormItem({ edicao: e, setEdicao, total, salvar, cancelar, salvando, cli
 }
 
 /** O texto da linha do item da OS: o nome e, em uma linha menor, a descrição sem a marca da importação (o ambiente do orçamento) */
-function TextoDoItemOs({ item }: { item: { descricao: string; servicoId?: string | null; produtoId?: string | null } }) {
+function TextoDoItemOs({ item, equipamentos }: { item: { descricao: string; servicoId?: string | null; produtoId?: string | null }; equipamentos: string }) {
   const { nome, detalhe } = partesItemDocumento(item.descricao, { vinculado: !!(item.servicoId || item.produtoId) });
   return (
     <span className="min-w-0 max-w-full" title={detalhe ? `${nome} — ${detalhe}` : undefined}>
       <span className="block truncate text-ink" data-nome-item-os>{nome}</span>
       {detalhe && <span className="block truncate text-xs text-ink-muted" data-detalhe-item-os>{detalhe}</span>}
+      {equipamentos && <span className="flex items-center gap-1 text-xs text-ink-muted" data-equipamentos-item-os><AirVent className="h-3 w-3 shrink-0" aria-hidden /><span className="min-w-0 [overflow-wrap:anywhere]">{equipamentos}</span></span>}
     </span>
   );
 }

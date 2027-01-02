@@ -212,11 +212,13 @@ export function mudancasPedido(antes: PedidoComparavel, depois: PedidoComparavel
 
 // ───────────────────────── Última compra (dica do valor estimado) ─────────────────────────
 
-export interface UltimaCompra { valorUnitario: number; fornecedor: string | null; data: string | Date }
+/** `doCadastro`: o produto nunca comprado, com o custo informado no cadastro dele */
+export interface UltimaCompra { valorUnitario: number; fornecedor: string | null; data: string | Date | null; doCadastro?: boolean }
 
 /** "Última compra: R$ 18,45 — Frigelar — 15/10/2026" */
 export function textoUltimaCompra(u: UltimaCompra, fmt: { moeda: (n: number) => string; data: (d: string | Date) => string }): string {
-  return ["Última compra: " + fmt.moeda(u.valorUnitario), u.fornecedor, fmt.data(u.data)].filter(Boolean).join(" — ");
+  if (u.doCadastro) return `Custo informado no cadastro: ${fmt.moeda(u.valorUnitario)}`;
+  return ["Última compra: " + fmt.moeda(u.valorUnitario), u.fornecedor, u.data && fmt.data(u.data)].filter(Boolean).join(" — ");
 }
 
 /** Valor sugerido para o estimado: o da última compra arredondado a centavos, "18,45" (vazio sem histórico) */

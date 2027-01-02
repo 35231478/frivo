@@ -315,7 +315,7 @@ Substitui o que acima diz o contrário.
 
 - O **Corrigir** do rodapé da ficha abre a folha "Corrigir o cadastro" (com a OS aberta para gravar). Campos, um
   embaixo do outro, já preenchidos com o cadastro: Tipo (a lista pelo uso da empresa), Sala e Setor (lado a lado,
-  sugerindo o que a unidade já tem), Marca e Modelo (lado a lado), Capacidade (número + BTU/h ou TR, gravada em texto
+  sugerindo o que a unidade já tem), Marca e Modelo (lado a lado), Capacidade (número + BTU/h, TR, HP ou kW, gravada em texto
   como o cadastro: "12000 BTU/h") e Nº de série. Unidade, PMOC, contrato, QR e fotos não aparecem (a foto do cadastro
   vazio continua no "Adicionar foto" da ficha).
 - Embaixo: "Outro dado: escrever ao escritório" (link, leva à conversa da OS com a mensagem já começada) e o botão

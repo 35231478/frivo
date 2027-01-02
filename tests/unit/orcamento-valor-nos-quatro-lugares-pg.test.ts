@@ -71,8 +71,8 @@ describe.skipIf(!URL_PG)("o valor do orçamento no PDF, no link, no e-mail e no 
   function doDocumento(html: string) {
     const m = /<span[^>]*>([^<]+)<\/span><span[^>]*data-(?:total-geral|valor-mensal)[^>]*>([^<]+)<\/span>/.exec(html);
     expect(m, "o documento mostra o valor").toBeTruthy();
-    const v = /data-vencimentos-documento[^>]*>([\s\S]*?)<\/div>/.exec(html);
-    return { nome: m![1], valor: m![2], vencimentos: v ? [...textoDe(v[1]).matchAll(/(\d\d\/\d\d\/\d{4}) · (R\$ [\d.,]+)/g)].map((x) => `${x[1]} ${x[2]}`) : [] };
+    const v = /data-vencimentos-documento[^>]*>([\s\S]*?)<\/table>/.exec(html);
+    return { nome: m![1], valor: m![2], vencimentos: v ? [...textoDe(v[1]).matchAll(/(\d\d\/\d\d\/\d{4})\|(R\$ [\d.,]+)/g)].map((x) => `${x[1]} ${x[2]}`) : [] };
   }
   async function pdf(token: string) {
     const { default: Pagina } = await import("@/app/(publico)/orcamento/[token]/imprimir/page");
@@ -106,13 +106,13 @@ describe.skipIf(!URL_PG)("o valor do orçamento no PDF, no link, no e-mail e no 
   }
 
   const casos = [
-    { caso: "desconto em serviços (7,5%) e em produtos (R$ 10,37)", nome: "Total geral", campo: "Total", valor: "R$ 1.214,82", frase: "R$ 1.214,82",
+    { caso: "desconto em serviços (7,5%) e em produtos (R$ 10,37)", nome: "Valor total", campo: "Total", valor: "R$ 1.214,82", frase: "R$ 1.214,82",
       // 999,99 − 75,00 + 300,20 − 10,37
       antes: () => corpo({}), depois: () => corpo({ servicos: [servico(3, 333.33)], produtos: [{ catalogoId: "p1", descricao: "Filtro", quantidade: 2, valorUnitario: 150.1, valorTotal: 300.2 }],
         descontoServicos: 7.5, tipoDescontoServicos: "PERCENTUAL", descontoProdutos: 10.37 }) },
-    { caso: "entrada de 30% e três parcelas", nome: "Total geral", campo: "Total", valor: "R$ 1.000,01", frase: "R$ 1.000,01", parcelas: ["R$ 300,00", "R$ 233,35", "R$ 233,33", "R$ 233,33"],
+    { caso: "entrada de 30% e três parcelas", nome: "Valor total", campo: "Total", valor: "R$ 1.000,01", frase: "R$ 1.000,01", parcelas: ["R$ 300,00", "R$ 233,35", "R$ 233,33", "R$ 233,33"],
       antes: () => corpo({}), depois: () => corpo({ servicos: [servico(1, 1000.01)], parcelasPlano: plano([300, 233.35, 233.33, 233.33], 30), parcelas: 3 }) },
-    { caso: "desconto e entrada juntos", nome: "Total geral", campo: "Total", valor: "R$ 924,99", frase: "R$ 924,99", parcelas: ["R$ 462,50", "R$ 462,49"],
+    { caso: "desconto e entrada juntos", nome: "Valor total", campo: "Total", valor: "R$ 924,99", frase: "R$ 924,99", parcelas: ["R$ 462,50", "R$ 462,49"],
       antes: () => corpo({}), depois: () => corpo({ servicos: [servico(3, 333.33)], descontoServicos: 7.5, tipoDescontoServicos: "PERCENTUAL", parcelasPlano: plano([462.5, 462.49], 50), parcelas: 1 }) },
     { caso: "valor mensal combinado, diferente da soma dos itens", nome: "Valor mensal", campo: "Valor mensal", valor: "R$ 650,35", frase: "R$ 650,35 por mês",
       antes: () => proposta(700, "MENSAL"), depois: () => proposta(650.35, "MENSAL") },
@@ -156,7 +156,7 @@ describe.skipIf(!URL_PG)("o valor do orçamento no PDF, no link, no e-mail e no 
     const { editarLinhaDoOrcamento } = await import("@/lib/orcamentos/editar-linha-server");
     expect(await editarLinhaDoOrcamento("e1", id, o.servicos[0].id, { quantidade: 2 }, sessao.atual.user)).toMatchObject({ ok: true });
     const doLink = await link(o.tokenPublico);
-    expect(doLink).toEqual({ nome: "Total geral", valor: "R$ 2.000,00", vencimentos: [`${formatarData(chaveHojeBR())} R$ 600,00`, `${formatarData(chaveHojeBR(30))} R$ 1.400,00`] });
+    expect(doLink).toEqual({ nome: "Valor total", valor: "R$ 2.000,00", vencimentos: [`${formatarData(chaveHojeBR())} R$ 600,00`, `${formatarData(chaveHojeBR(30))} R$ 1.400,00`] });
     const h = await historico(id);
     expect(h.find((m: any) => m.campo === "Total")).toMatchObject({ antes: "R$ 1.000,00", depois: "R$ 2.000,00" });
     expect(h.find((m: any) => m.campo === "Vencimentos")?.depois).toBe(doLink.vencimentos.join("; "));

@@ -37,10 +37,12 @@ import { SeloDesconto } from "@/components/orcamento/decidir-desconto";
 import { chaveCatalogo, MOEDAS, OPCOES_DESCONTO, OPCOES_SITUACOES } from "@/lib/orcamentos/filtros-chips";
 import type { Prisma } from "@prisma/client";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, TAMANHO_OPERACIONAL } from "@/lib/listagem";
-import { ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS } from "@/lib/listas/ordenacao";
+import { ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS, ORDEM_RETORNOS } from "@/lib/listas/ordenacao";
 import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { pedidoDosOrcamentos, resumoOrcamentosAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
+import { DataDoRetorno } from "@/components/orcamento/retorno-orcamento";
+import { FILTRO_RETORNO, whereRetornos } from "@/lib/orcamentos/retorno";
 import { AcoesDaNegociacao } from "@/components/orcamento/linha-da-lista";
 import { AcaoMassaPedido } from "@/components/pedido-cliente/acao-massa-pedido";
 import { AcaoMassaImprimir } from "@/components/orcamento/acao-massa-imprimir";
@@ -88,7 +90,9 @@ export default async function OrcamentosPage({
   // A venda já nasce aprovada: Nova venda pede também Orçamentos › Aprovar (a mesma regra do formulário e do menu Novo)
   const podeVender = podeCriar && pode(session.user.permissoes, "orcamentos", "aprovar", session.user.role);
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
-  const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_ORCAMENTOS), ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS) as Prisma.OrcamentoOrderByWithRelationInput[];
+  // Retornos de hoje e atrasados: o mais atrasado primeiro, com a data, a anotação e o WhatsApp na linha
+  const vendoRetornos = sp.retorno === FILTRO_RETORNO;
+  const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_ORCAMENTOS), ORDEM_ORCAMENTOS, vendoRetornos ? ORDEM_RETORNOS : ORDEM_PADRAO_ORCAMENTOS) as Prisma.OrcamentoOrderByWithRelationInput[];
 
   const agora = new Date();
   // Período (padrão da casa) pela DATA do orçamento ou da venda: mês com ‹ ›, intervalo ou todo o período — na URL.
@@ -139,7 +143,7 @@ export default async function OrcamentosPage({
   }
   // Pedido do cliente (lib/pedido-cliente): a empresa usa? e o filtro rápido "Aguardando pedido" (uma leitura só)
   const usaPedidoP = usaPedidoCliente(empresaId);
-  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, vendedores, marcadores, contratantes, tipos, servicosUsados, produtosUsados, descontos, comLimite, semResposta7, semResposta15] = await Promise.all([
+  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, vendedores, marcadores, contratantes, tipos, servicosUsados, produtosUsados, descontos, comLimite, retornos, semResposta7, semResposta15] = await Promise.all([
     prisma.orcamento.count({ where }),
     opcoesDosClientesEscolhidos(empresaId, sp.clienteId),
     Promise.all(CARDS_PERIODO_ORCAMENTOS.map(soma)),
@@ -163,6 +167,7 @@ export default async function OrcamentosPage({
     // Desconto acima do limite à espera de aprovação, de qualquer período
     prisma.orcamento.count({ where: { AND: [{ empresaId, status: { not: "CANCELADO" }, descontoAprovacao: "AGUARDANDO" }, escopo] } }),
     prisma.perfilAcesso.count({ where: { empresaId, limiteDesconto: { not: null } } }),
+    prisma.orcamento.count({ where: { empresaId, AND: [whereRetornos(agora), escopo] } }),
     // Sem resposta há 7 e 15 dias: de qualquer período, no escopo de quem vê
     ...PRAZOS_SEM_RESPOSTA.map((dias) => prisma.orcamento.count({ where: { empresaId, AND: [whereSemResposta(dias, agora), escopo] } })),
   ]);
@@ -208,13 +213,14 @@ export default async function OrcamentosPage({
   };
   const linhaDaAcao = (o: (typeof orcamentos)[number]) => ({
     id: o.id, codigo: o.codigo, tokenPublico: o.tokenPublico, status: o.status, etapa: etapaCiclo(o, agora), venda: !!o.dataVenda, proposta: o.tipo !== "COMUM", desconto: descontoDe(o),
+    retorno: o.status === "ENVIADO" ? { em: o.retornoEm?.toISOString() ?? null, nota: o.retornoNota } : null,
   });
 
   const novoNoVazio = sp.negociacao === "VENDA" && podeVender
     ? <AcaoVazio rotulo="Nova venda" href="/orcamentos/novo?venda=avulsa" />
     : <AcaoVazio rotulo="Novo orçamento" href="/orcamentos/novo" />;
 
-  const atalhos = { resumoPedido, vistorias, descontos: descontos || sp.desconto === "AGUARDANDO" ? descontos : null, semResposta: { 7: semResposta7, 15: semResposta15 } };
+  const atalhos = { resumoPedido, vistorias, retornos, descontos: descontos || sp.desconto === "AGUARDANDO" ? descontos : null, semResposta: { 7: semResposta7, 15: semResposta15 } };
 
   return (
     <SelecaoMassaProvider entidade="orcamentos" idsPagina={orcamentos.map((o) => o.id)} total={total}>
@@ -256,13 +262,16 @@ export default async function OrcamentosPage({
                 <p className="text-sm truncate" title={nomeExibido(o.cliente)}><span className="font-mono font-semibold text-primary-600">{o.codigo}</span> <span className="text-ink font-medium" data-cliente-orcamento>{nomeExibido(o.cliente)}</span></p>
                 <p className="text-sm text-ink truncate" title={o.nome} data-nome-orcamento>{o.nome}</p>
                 <p className="text-xs text-ink-muted truncate">{o.dataVenda && "Venda · "}{formatarData(o.dataOrcamento ?? o.criadoEm)}{o.validadeEm && ` · válido até ${formatarData(o.validadeEm)}`}</p>
+                {vendoRetornos && o.retornoEm && (
+                  <p className="text-xs text-ink-muted [overflow-wrap:anywhere]" data-retorno-do-cartao>Retorno: <DataDoRetorno em={o.retornoEm} />{o.retornoNota && `. ${o.retornoNota}`}</p>
+                )}
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   {situacaoDaLinha(o, false)}
                   <EtiquetaPedido situacao={pedidos.get(o.id)} alvo={{ orcamentoIds: [o.id] }} />
                   <span className="text-sm font-semibold text-ink ml-auto tabular-nums">{formatarMoeda(valorDaNegociacao(o))}</span>
                 </div>
               </Link>
-              <AcoesDaNegociacao linha={linhaDaAcao(o)} cartao />
+              <AcoesDaNegociacao linha={linhaDaAcao(o)} cartao retornos={vendoRetornos} />
             </li>
           ))}
         </ul>
@@ -288,8 +297,9 @@ export default async function OrcamentosPage({
               { id: "status", titulo: "Situação", largura: pedidos.size ? 196 : algumPreso ? 164 : 124, ordenar: "status" },
               ...(notas ? [{ id: "nota", titulo: "Nota fiscal", largura: 100, classe: "truncate" }] : []),
               { id: "validade", titulo: "Validade", largura: 90, saiSemEspaco: 1 },
+              ...(vendoRetornos ? [{ id: "retorno", titulo: "Retorno", largura: 220, classe: "truncate" }] : []),
               { id: "criado", titulo: "Criado em", largura: 90, ordenar: "criado", oculta: true },
-              { id: "acoes", titulo: "Ações", fixa: true, largura: 124, alinhar: "direita", classe: "py-0.5" },
+              { id: "acoes", titulo: "Ações", fixa: true, largura: vendoRetornos ? 156 : 124, alinhar: "direita", classe: "py-0.5" },
             ]}
             linhas={orcamentos.map((o) => {
               const cliente = nomeExibido(o.cliente);
@@ -299,7 +309,7 @@ export default async function OrcamentosPage({
               return {
                 id: o.id,
                 atributos: { "data-linha-orcamento": o.id }, href: `/orcamentos/${o.id}`,
-                titulos: { nome: o.nome, cliente, contratante, marcadores: o.marcadores.map((m) => m.marcador.nome).join(", "), os: ordens.map((os) => os.numero).join(", ") },
+                titulos: { nome: o.nome, cliente, contratante, marcadores: o.marcadores.map((m) => m.marcador.nome).join(", "), os: ordens.map((os) => os.numero).join(", "), ...(o.retornoNota && { retorno: o.retornoNota }) },
                 celulas: {
                   sel: massa ? <CheckboxLinha id={o.id} rotulo={o.codigo} /> : null,
                   data: <span className={cn(PLANILHA.data, "text-ink")} data-data-orcamento>{formatarData(o.dataOrcamento ?? o.criadoEm)}</span>,
@@ -331,6 +341,7 @@ export default async function OrcamentosPage({
                   valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{valorSemMoeda(valorDaNegociacao(o))}</span>,
                   nota: <NotaDaLinhaOrcamento orcamentoId={o.id} notas={notas?.get(o.id) ?? []} podeEmitir={podeNfe && o._count.produtos > 0 && (o.status === "APROVADO" || o.status === "CONVERTIDA")} />,
                   validade: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-validade>{o.validadeEm ? formatarData(o.validadeEm) : "—"}</span>,
+                  ...(vendoRetornos && { retorno: o.retornoEm ? <span data-retorno-da-tabela><DataDoRetorno em={o.retornoEm} />{o.retornoNota && <span className="text-ink-muted">. {o.retornoNota}</span>}</span> : null }),
                   os: ordens.length ? (
                     <span data-os-da-linha>
                       <Link prefetch={false} href={`/ordens/${ordens[0].id}`} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{ordens[0].numero}</Link>
@@ -339,7 +350,7 @@ export default async function OrcamentosPage({
                   ) : <span className="text-ink-muted">—</span>,
                   criado: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(o.criadoEm)}</span>,
                   // Como no Conta Azul: o aviãozinho e o botão Ações
-                  acoes: <AcoesDaNegociacao linha={linhaDaAcao(o)} />,
+                  acoes: <AcoesDaNegociacao linha={linhaDaAcao(o)} retornos={vendoRetornos} />,
                 },
               };
             })}

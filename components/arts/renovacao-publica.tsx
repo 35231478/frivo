@@ -4,6 +4,7 @@ import { prepararArquivoArt } from "@/lib/arts/arquivo-cliente";
 import { numeroArt } from "@/lib/arts/rotulo";
 import { useState } from "react";
 import { CheckCircle2 } from "lucide-react";
+import { EscolherArquivo } from "@/components/ui/escolher-arquivo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
@@ -56,9 +57,9 @@ export function RenovacaoArtPublica({ token, validade }: { token: string; valida
           <InputData value={termino} onChange={setTermino} aria-label="Término da ART nova" />{erroDe("termino")}
         </label>
       </div>
-      <label className="flex flex-col gap-1 text-sm font-medium">PDF da ART nova
-        <input type="file" accept="application/pdf,image/jpeg,image/png" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} className="text-sm" data-campo-arquivo />{erroDe("arquivo")}
-      </label>
+      <div className="flex flex-col gap-1 text-sm font-medium"><span>PDF da ART nova</span>
+        <EscolherArquivo arquivo={arquivo} onChange={setArquivo} data-arquivo="renovacao" />{erroDe("arquivo")}
+      </div>
       {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-renovacao>{erro}</p>}
       <p className="text-xs text-ink-muted">O link vale até {validade} e serve uma vez.</p>
       <Button type="submit" loading={ocupado} className="w-full" data-enviar-renovacao>Enviar a ART nova</Button>

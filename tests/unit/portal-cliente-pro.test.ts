@@ -57,10 +57,12 @@ describe("rótulo do equipamento: o NOME, nunca marca + modelo repetido", () => 
   });
 
   it("as telas do item (4) usam o rótulo único (portal, orçamento público, termo de obra, chamados)", () => {
-    for (const f of [
-      "app/(publico)/orcamento/[token]/page.tsx", "app/(publico)/orcamento/[token]/imprimir/page.tsx", "app/(dashboard)/orcamentos/[id]/page.tsx",
-      "components/forms/orcamento-form.tsx",
-    ]) expect(ler(f), f).toContain("rotuloEquipamentoCoberto(");
+    expect(ler("components/forms/orcamento-form.tsx")).toContain("rotuloEquipamentoCoberto(");
+    // Documento do orçamento e da proposta (02/01/2027): agrupados por tipo e capacidade, com o ambiente, sem marca nem modelo
+    expect(ler("components/orcamento/proposta-documento.tsx")).toContain("agruparEquipamentos(equipamentos)");
+    for (const f of ["app/(publico)/orcamento/[token]/page.tsx", "app/(publico)/orcamento/[token]/imprimir/page.tsx", "app/(dashboard)/orcamentos/[id]/page.tsx"])
+      expect(ler(f), f).toContain("equipamentosDoDocumento(");
+    expect(ler("lib/orcamentos/equipamentos-do-documento.ts")).not.toMatch(/\bmarca\b|\bmodelo\b/);
     expect(ler("lib/projetos/entrega-server.ts")).toContain("nome: nomeDoEquipamento(e), fabricante: fabricanteDistinto(e)");
     expect(ler("lib/solicitacoes-server.ts")).toContain("nomeDoEquipamento(s.equipamento)");
     // Rodada 3 (PR 1): a lista de chamados lê as OS por lib/portal/inicio-server.ts (o mesmo do Início)

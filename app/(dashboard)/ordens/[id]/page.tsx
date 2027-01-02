@@ -13,6 +13,8 @@ import { notFound } from "next/navigation";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import { fotosDosUsuarios } from "@/lib/usuario/foto-server";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
+import { equipamentosDasLinhas } from "@/lib/orcamentos/equipamentos-do-item";
+import { nomesDosEquipamentos } from "@/lib/orcamentos/equipamentos-do-item-server";
 import { prisma } from "@/lib/prisma";
 import { retomadaDaReabertura } from "@/lib/pausas/regras";
 import type { Prisma } from "@prisma/client";
@@ -83,7 +85,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
       contrato: { select: { id: true, numero: true, materiaisCampo: true } },
       // Orçamento aprovado que gerou a OS ("Gerar OS"): vira um atalho no cabeçalho
       // Previsto x executado (Resumo): o que o orçamento previa (quantidade dos serviços e equipamentos cobertos)
-      orcamentoOrigem: { select: { id: true, codigo: true, servicos: { select: { quantidade: true } }, equipamentosCobertos: true,
+      orcamentoOrigem: { select: { id: true, codigo: true, status: true, diasIndicados: true, periodoIndicado: true, servicos: { select: { quantidade: true } }, equipamentosCobertos: true,
         // As linhas do orçamento na ficha (components/os/ficha/dados-ficha): com quem falar, o prazo e as observações internas
         prazoExecucao: true, observacao: true, vendedorId: true, contatoCliente: { select: { nome: true, cargo: true, telefone: true } } } },
       // O equipamento principal da OS: entra no previsto mesmo sem vínculo em visita
@@ -192,7 +194,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
   const [
     [galeria, pedidos], contasReceber, despesasQtd, formulariosQtd, cobranca, cfg, comissaoExecutor, conferencia, pmoc,
     foraDoPlano, obra, vinculosQtd, mesesFechadosDoAtraso, materiaisAFaturar, conversasWhatsapp, avisosChegada, podeFaturarMateriais, garantia,
-    fotosTecnicos, fotosUsuarios, desinstalados, registroDepois,
+    fotosTecnicos, fotosUsuarios, desinstalados, registroDepois, nomesEquipamentos,
   ] = await Promise.all([
     // Fotos & anexos do serviço (só metadados; as imagens são servidas à parte)
     Promise.all([carregarGaleria(empresaId, os.id), pedidoDasOs(empresaId, [os.id])]),
@@ -274,6 +276,8 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
     pode(u.permissoes, "equipamentos", "excluir", u.role) ? equipamentosDesinstalados(empresaId, os.id).catch(() => []) : [],
     // OS do que já foi feito: quem registrou depois do serviço, e quando
     marcaDaOs(empresaId, os.id),
+    // Os nomes dos equipamentos de cada linha do orçamento
+    nomesDosEquipamentos(prisma, empresaId, equipamentosDasLinhas(os.itensOrcamento)).then((m) => Object.fromEntries(m)),
   ]);
   const { fatura, notaEmitida, faturamento, nadaACobrar } = cobranca;
   for (const a of os.atividades) for (const t of [a.tecnico, ...a.tecnicosEquipe.map((x) => x.tecnico)]) if (t) Object.assign(t, { avatar: fotosTecnicos.get(t.id) ?? null });
@@ -288,7 +292,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
   const itensOrcamento = verCusto ? os.itensOrcamento : semCustoNosItensOs(os.itensOrcamento);
   // Decimal não atravessa para a tela (lib/decimal): o item de orçamento e os materiais, o valor do serviço adicional,
   // o total do orçamento ligado e o da medição/conta vão como número. O corte do custo (verCusto) já foi feito acima
-  return <OsDetalhe versao={versao} verCusto={verCusto} os={semDecimal({ ...os, medicaoItens: undefined, orcamentos: orcamentosVisiveis(os.orcamentos, u), conversasWhatsapp, registroDepois, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento: veCobranca ? faturamento : null, nadaACobrar, precosAprovados: cobranca.precosAprovados, garantia, conferencia, notaEmitida, pmoc, desinstalados,
+  return <OsDetalhe versao={versao} verCusto={verCusto} os={semDecimal({ ...os, medicaoItens: undefined, orcamentos: orcamentosVisiveis(os.orcamentos, u), conversasWhatsapp, registroDepois, avisosChegada, nomesEquipamentos, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento: veCobranca ? faturamento : null, nadaACobrar, precosAprovados: cobranca.precosAprovados, garantia, conferencia, notaEmitida, pmoc, desinstalados,
     // O equipamento retirado não se oferece para o plano
     foraDoPlano: foraDoPlano.filter((f) => !desinstalados.some((d) => d.equipamentoId === f.equipamentoId)), obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
     // A26: a conversa da OS entre as equipes (Equipes › App do colaborador; padrão ligada)

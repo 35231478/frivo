@@ -148,8 +148,8 @@ describe("a capacidade do local e o PMOC obrigatório por lei", () => {
   });
   it("os textos do cartão", () => {
     expect(textoTotalLocal(72_000)).toBe("Total no local: 72.000 BTU/h");
-    expect(textoSemCapacidade(1)).toBe("1 equipamento sem capacidade cadastrada");
-    expect(textoSemCapacidade(3)).toBe("3 equipamentos sem capacidade cadastrada");
+    expect(textoSemCapacidade(1)).toBe("1 equipamento sem capacidade em BTU/h ou TR");
+    expect(textoSemCapacidade(3)).toBe("3 equipamentos sem capacidade em BTU/h ou TR");
   });
   it("o local do PMOC: o da obra (ou o de mais equipamentos sem cobertura); outro local só se ele atinge o limite e esse não", () => {
     const sem = [{ unidadeId: "u1" }, { unidadeId: "u2" }, { unidadeId: "u2" }, { unidadeId: "u3" }];

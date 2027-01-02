@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Download, Eye, EyeOff, History, RefreshCw, Trash2, Upload } from "lucide-react";
+import { EscolherArquivo } from "@/components/ui/escolher-arquivo";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
@@ -173,8 +174,7 @@ function EnviarDocumento({ base, onFechar }: { base: string; onFechar: () => voi
             <Input value={descricao} onChange={(e) => setDescricao(e.target.value)} maxLength={200} placeholder="Ex.: Projeto executivo revisão 2" />
           </FormField>
           <FormField label="Arquivo" required name="arquivo" valor={arquivo?.name ?? ""} hint={`PDF, DOC, XLS ou imagem, até ${Math.round(TAMANHO_MAX_DOCUMENTO / 1024 / 1024)} MB`}>
-            <input type="file" accept={ACCEPT_ANEXO} onChange={(e) => setArquivo(e.target.files?.[0] ?? null)}
-              className="block w-full text-sm text-ink file:mr-3 file:rounded-lg file:border-0 file:bg-surface-alt file:px-3 file:py-2 file:text-sm file:font-medium file:text-ink" data-campo-arquivo />
+            <EscolherArquivo arquivo={arquivo} onChange={setArquivo} aceita={ACCEPT_ANEXO} data-arquivo="documento-obra" />
           </FormField>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onFechar}>Cancelar</Button>

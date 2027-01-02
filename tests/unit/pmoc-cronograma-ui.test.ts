@@ -217,6 +217,23 @@ describe("aba Cronograma: o item", () => {
     expect(toast).toHaveBeenCalledWith("Item criado. 2 OS criadas.");
   });
 
+  it("equipamentos de uma obra entregue: a primeira preventiva vem um período depois da entrega, acompanha o intervalo e é editável", async () => {
+    respostas[`GET ${URL_CRON}`].corpo = tela({ entrega: { dia: "2026-11-10", obra: "OBR-7" } });
+    await abrirAba();
+    await clicar(botao("Novo item"));
+    const inicio = () => ($("input[aria-label='Data de início']") as HTMLInputElement).value, dia = () => ($("input[aria-label='Dia de execução']") as HTMLInputElement).value;
+    expect([inicio(), dia()]).toEqual(["10/12/2026", "10"]);
+    expect(texto($("[data-form-item]"))).toContain("Sugestão: 1 mês após a entrega da OBR-7.");
+    await digitar("input[aria-label='A cada quantos meses']", "3");
+    expect(inicio()).toBe("10/02/2027");
+    expect(texto($("[data-form-item]"))).toContain("Sugestão: 3 meses após");
+    // Quem escolhe o dia manda: a sugestão sai e não volta a mexer
+    await digitar("input[aria-label='Dia de execução']", "5");
+    await digitar("input[aria-label='A cada quantos meses']", "6");
+    expect([inicio(), dia()]).toEqual(["10/02/2027", "5"]);
+    expect(texto($("[data-form-item]"))).not.toContain("Sugestão:");
+  });
+
   it("'outro intervalo': a frequência aceita qualquer número de meses, e o seletor acompanha o número", async () => {
     await abrirAba();
     await clicar($("[data-novo-item]"));

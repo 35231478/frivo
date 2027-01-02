@@ -223,6 +223,43 @@ describe("a gaveta do projeto", () => {
     expect(texto($("[data-gaveta-projeto]"))).toContain("Escolha o cliente.");
     expect(pedidos.some((p) => p.metodo === "POST")).toBe(false);
   });
+  describe("gerar obra de orçamento já cobrado", () => {
+    const INICIAL = { titulo: "Sede (fictícia)", descricao: null, clienteId: "c1", unidadeId: null, responsavelId: null, dataInicio: null, dataFim: null, valorFechado: 10000, orcamentoId: "o1" };
+    const COBRANCA = { medicaoId: "m1", numeros: "Fatura 2027-0001", valor: 10000, parcelas: 3, motivo: null };
+    const abrirCom = async (cobranca: unknown) => {
+      const { ProjetoGaveta } = await import("@/components/projetos/projeto-gaveta");
+      const { Avisos } = await import("@/components/ui/avisos");
+      respostas["GET /api/clientes"] = { status: 200, corpo: [{ id: "c1", nome: "Condomínio Aurora (fictício)" }] };
+      respostas["POST /api/projetos"] = { status: 201, corpo: { id: "p9", numero: "OBR-9" } };
+      await montar(createElement("div", null, createElement(ProjetoGaveta, { aberto: true, onFechar: () => {}, usuarios: OPCOES.usuarios, inicial: INICIAL as any, cobranca: cobranca as any }), createElement(Avisos)));
+    };
+    const criadas = () => pedidos.filter((p) => p.metodo === "POST").map((p) => p.corpo.trocarFaturaId);
+    const botao = (t: string) => $$("button").find((b) => texto(b) === t);
+
+    it("intacta: oferece a troca, desmarcada; marcada, pede confirmação antes de criar", async () => {
+      await abrirCom(COBRANCA);
+      expect(texto($("[data-cobranca-do-orcamento]"))).toContain("Orçamento já cobrado: Fatura 2027-0001, R$ 10.000,00 em 3 parcelas.");
+      const caixaTroca = $<HTMLInputElement>("[data-trocar-cobranca]")!;
+      expect(caixaTroca.checked).toBe(false);
+      await clicar(caixaTroca);
+      await clicar($("[data-salvar-projeto]"));
+      expect(criadas()).toEqual([]);
+      expect(texto(document.body)).toContain("A fatura 2027-0001 (R$ 10.000,00) será cancelada.");
+      await clicar(botao("Trocar e criar obra"));
+      expect(criadas()).toEqual(["m1"]);
+      expect(texto(document.body)).toContain("Cobrança passada para o plano da obra.");
+    });
+    it("sem marcar: cria a obra e não pede troca", async () => {
+      await abrirCom(COBRANCA);
+      await clicar($("[data-salvar-projeto]"));
+      expect(criadas()).toEqual([undefined]);
+    });
+    it("que já andou: diz por quê e não oferece", async () => {
+      await abrirCom({ ...COBRANCA, medicaoId: null, motivo: "A fatura já tem boleto." });
+      expect($("[data-trocar-cobranca]")).toBeNull();
+      expect(texto($("[data-cobranca-mantida]"))).toBe("A fatura já tem boleto. A cobrança continua como está.");
+    });
+  });
   it("a Nova obra é o mínimo: título, cliente, local, responsável, período e valor (sem recebimento, sábado, domingo nem descrição)", async () => {
     const { ProjetoGaveta } = await import("@/components/projetos/projeto-gaveta");
     await montar(createElement(ProjetoGaveta, { aberto: true, onFechar: () => {}, usuarios: OPCOES.usuarios }));

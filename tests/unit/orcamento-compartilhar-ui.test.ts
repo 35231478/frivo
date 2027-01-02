@@ -101,7 +101,7 @@ describe("CO-07: um Editar, um PDF e o Compartilhar só compartilha", () => {
     await montar("VISUALIZADO");
     await clicar($("[data-mais-acoes]"));
     expect($$("[role=menuitem]").map((i) => (i.textContent ?? "").trim())).toEqual([
-      "Gerar PDF ou imprimir", "Abrir o link do cliente", "Clonar orçamento", "Assinar agora", "Cliente aprovou", "Cliente recusou", "Cancelar orçamento", "Excluir",
+      "Gerar PDF ou imprimir", "Abrir o link do cliente", "Clonar orçamento", "Salvar como modelo", "Assinar agora", "Cliente aprovou", "Cliente recusou", "Cancelar orçamento", "Excluir",
     ]);
     await clicar($("[role=menuitem][data-marcar-recusado]"));
     await clicar($("[data-confirmar-recusa-equipe]"));

@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ResultadoDaResposta } from "@/components/public/atualizar-pagina";
 import { prisma } from "@/lib/prisma";
 import { OrcamentoDocumento } from "@/components/orcamento/orcamento-documento";
-import { anexosDoDocumento, INCLUDE_DOCUMENTO_ORCAMENTO, metadataDocumentoOrcamento } from "@/lib/orcamentos/documento-server";
+import { anexosDoDocumento, equipamentosDoDocumento, INCLUDE_DOCUMENTO_ORCAMENTO, metadataDocumentoOrcamento } from "@/lib/orcamentos/documento-server";
 import { metadataDoOrcamento } from "@/lib/publico/previa-server";
 import { comCpfMascarado } from "@/lib/publico/cpf-de-quem-assinou";
 import { PropostaDocumento } from "@/components/orcamento/proposta-documento";
@@ -31,6 +30,7 @@ import { enviosDoOrcamento, linkVencidoParaQuemAbre } from "@/lib/publico/valida
 import { empresaDoLink } from "@/lib/publico/empresa-do-link";
 import { PagamentoOrcamento } from "@/components/orcamento/pagamento-orcamento";
 import { pagamentoParaQuemAbre } from "@/lib/orcamentos/pagamento-publico-server";
+import { textoDosDias } from "@/lib/orcamentos/dias-do-cliente";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { paginaDoLink, tituloDoLimite } from "@/lib/publico/limite-do-link-server";
 
@@ -84,12 +84,7 @@ async function OrcamentoPublicoPage({
   if (await linkVencidoParaQuemAbre(orcamento, enviosDoOrcamento(orcamento))) return <LinkVencido empresa={await empresaDoLink(orcamento.empresaId)} />;
 
   const proposta = orcamento.tipo === "PROPOSTA_CONTRATO";
-  const equipamentos = proposta && orcamento.equipamentosCobertos.length
-    ? (await prisma.equipamento.findMany({
-        where: { id: { in: orcamento.equipamentosCobertos }, empresaId: orcamento.empresaId },
-        select: { id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, numeroSerie: true, tipoEquipamento: { select: { nome: true } }, unidade: { select: { nome: true } } },
-      })).map((e) => ({ id: e.id, rotulo: rotuloEquipamentoCoberto(e) }))
-    : [];
+  const equipamentos = await equipamentosDoDocumento(orcamento);
 
   // O cliente abriu o link: "Visualizado" (não contam: a própria empresa logada, robô de prévia, prefetch e o service worker)
   const sessao = await auth().catch(() => null);
@@ -103,6 +98,7 @@ async function OrcamentoPublicoPage({
   const cancelado = etapa === "CANCELADO";
   const aprovado = etapa === "APROVADO" || etapa === "CONVERTIDO";
   const recusado = etapa === "RECUSADO";
+  const diasIndicados = aprovado ? textoDosDias(orcamento) : null;
   const podeAprovar = etapa === "ENVIADO" || etapa === "VISUALIZADO";
   const marca = await getPortalBranding(orcamento.empresaId);
   // Quem está logado no portal DESTE cliente já vem com o nome e ganha o caminho de volta (como no aceite do serviço)
@@ -152,7 +148,10 @@ async function OrcamentoPublicoPage({
             <ResultadoDaResposta className="bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-5 py-4 flex items-center gap-3">
               <CheckCircle2 className="w-6 h-6 shrink-0" />
               {/* DOC-52: banner curto; quem aprovou e quando já estão no bloco de aprovação do documento */}
-              <p className="font-bold" data-aviso-aprovado>Orçamento aprovado.</p>
+              <div>
+                <p className="font-bold" data-aviso-aprovado>Orçamento aprovado.</p>
+                {diasIndicados && <p className="text-sm" data-dias-indicados>Dias indicados: {diasIndicados}. A empresa confirma a data.</p>}
+              </div>
             </ResultadoDaResposta>
           )}
           {aprovado && <PagamentoOrcamento pagamento={await pagamentoParaQuemAbre(orcamento, noPortal ? contato : null)} />}
@@ -211,6 +210,7 @@ async function OrcamentoPublicoPage({
                 cliente={orcamento.cliente}
                 responsavelTecnico={orcamento.responsavelTecnico}
                 equipamentos={equipamentos}
+                respondeNaTela={podeAprovar}
               />
             ) : (
               <OrcamentoDocumento
@@ -218,12 +218,14 @@ async function OrcamentoPublicoPage({
                 empresa={orcamento.empresa}
                 cliente={orcamento.cliente}
                 anexos={anexosDoDocumento(orcamento.anexos, `/api/publico/orcamentos/${token}/anexos`)}
+                equipamentos={equipamentos}
+                respondeNaTela={podeAprovar}
               />
             )}
           </div>}
 
           {/* Aprovação */}
-          {podeAprovar && <div id="responder" className="scroll-mt-4 print:hidden"><RespostaPublica token={token} versao={versaoDoOrcamento(orcamento)} nomeSugerido={noPortal ? contato.name : null} /></div>}
+          {podeAprovar && <div id="responder" className="scroll-mt-4 print:hidden"><RespostaPublica token={token} versao={versaoDoOrcamento(orcamento)} nomeSugerido={noPortal ? contato.name : null} comDias={!proposta && orcamento.servicos.length > 0} /></div>}
         </div>
       </main>
 

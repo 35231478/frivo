@@ -105,6 +105,17 @@ describe.skipIf(!URL_PG)("Projetos O-5, PR C — a entrega da obra (PostgreSQL r
   const equipamentosDoCliente = () => prisma.equipamento.findMany({ where: { unidade: { clienteId: "c1" } }, orderBy: { criadoEm: "asc" }, select: { id: true, projetoId: true, unidadeId: true, tipo: true, tipoEquipamentoId: true, marca: true, modelo: true, numeroSerie: true, garantiaInicio: true, garantiaAte: true } });
   const trilha = async (acao: string) => (await prisma.projetoHistorico.findMany({ where: { projetoId: obra, acao }, orderBy: { criadoEm: "asc" }, select: { detalhes: true, usuarioNome: true } })).map((h: any) => h.detalhes);
 
+  it("as OS abertas da obra: todas contam, a lista respeita Ver só os próprios, a concluída fica fora; entregar segue liberado", async () => {
+    const os2 = await prisma.ordemServico.create({ data: { empresaId: "e1", numero: "OS-502", clienteId: "c1", criadoPorId: "uA", descricao: "x", status: "CONCLUIDA" } });
+    await prisma.projetoOs.create({ data: { empresaId: "e1", projetoId: obra, ordemServicoId: os2.id, origem: "VINCULADA" } });
+    await prisma.ordemServico.create({ data: { empresaId: "e1", numero: "OS-503", clienteId: "c1", criadoPorId: "uA", descricao: "fora da obra", status: "ABERTA" } });
+    const ler = async () => (await chamar(ENTREGA, "GET", { id: obra })).json.osAbertas;
+    expect(await ler()).toEqual({ total: 1, lista: [{ id: osCampo, numero: "OS-501", status: "EM_ANDAMENTO", dia: "2027-02-10" }] });
+    const { carregarEntrega } = await import("@/lib/projetos/entrega-server");
+    expect((await carregarEntrega("e1", obra, new Date(), { criadoPorId: "ninguem" })).osAbertas).toEqual({ total: 1, lista: [] });
+    expect((await chamar(ENTREGAR, "POST", { id: obra }, { garantiaMeses: 12 })).status).toBe(200);
+  });
+
   describe("os equipamentos da obra na ficha do cliente", () => {
     it("o do campo é ligado (nunca duplicado), os novos nascem no local da obra com a obra; a trilha; o QR com o módulo", async () => {
       const cap = await prisma.projetoCapitulo.create({ data: { empresaId: "e1", projetoId: obra, planilha: "CONTRATO", ordem: 1, nome: "Equipamentos" } });

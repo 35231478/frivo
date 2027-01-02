@@ -5,6 +5,7 @@
  *
  *   node tests/pdfs/gerar.mjs --saida <pasta> [--so orcamento,medicao] [--imagens]
  *   node tests/pdfs/gerar.mjs --saida <pasta> --itens 1-45   (um documento por quantidade de itens)
+ *   node tests/pdfs/gerar.mjs --saida <pasta> --so orcamento-sorteado --sorteio 1-60   (orçamentos sorteados)
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -21,7 +22,7 @@ const npx = (a, env = {}) => execFileSync("npx", a, { cwd: RAIZ, stdio: ["ignore
 // As saídas da rodada anterior dos mesmos documentos saem antes (uma folha a menos deixava a imagem velha na pasta)
 for (const f of fs.readdirSync(SAIDA)) if (/^[a-z0-9-]+__.+\.(html|pdf|png)$/.test(f) && (!SO || SO.split(",").includes(f.split("__")[0]))) fs.rmSync(path.join(SAIDA, f));
 
-try { npx(["vitest", "run", "--config", "tests/pdfs/vitest.config.ts"], { PDFS_SAIDA: SAIDA, PDFS_SO: SO, PDFS_ITENS: arg("itens") ?? "" }); }
+try { npx(["vitest", "run", "--config", "tests/pdfs/vitest.config.ts"], { PDFS_SAIDA: SAIDA, PDFS_SO: SO, PDFS_ITENS: arg("itens") ?? "", PDFS_SORTEIO: arg("sorteio") ?? "" }); }
 catch (e) { console.log(String(e.stdout).slice(-6000)); process.exit(1); }
 
 const daVez = (ext) => fs.readdirSync(SAIDA).filter((f) => f.endsWith(ext) && (!SO || SO.split(",").includes(f.split("__")[0]))).sort();
@@ -31,7 +32,9 @@ if (htmls.length) {
   npx(["tailwindcss", "-i", "app/globals.css", "-o", css]);
   const fonte = (f) => `data:font/woff2;base64,${fs.readFileSync(path.join(RAIZ, "app/fonts", f)).toString("base64")}`;
   const rubrica = fs.readFileSync(path.join(RAIZ, "lib/pdf/fontes/allura-latim.ttf")).toString("base64");
+  const folha = fs.readFileSync(path.join(RAIZ, "components/orcamento/folha-orcamento.css"), "utf8").replace(/url\("[^"]+\/([\w-]+\.woff2)"\)/g, (_, f) => `url(${fonte(f)})`);
   const estilo = `${fs.readFileSync(css, "utf8")}
+${folha}
 @font-face{font-family:Inter;src:url(${fonte("inter-latim.woff2")});font-weight:100 900} @font-face{font-family:Archivo;src:url(${fonte("archivo-latim.woff2")});font-weight:600 700}
 @font-face{font-family:Allura;src:url(data:font/ttf;base64,${rubrica})} .fonte-local-allura-latim{font-family:Allura}
 :root{--font-inter:Inter;--font-archivo:Archivo}`;
@@ -70,22 +73,27 @@ const folhas = (pdf) => execFileSync("pdftotext", ["-bbox-layout", pdf, "-"], { 
   return { w, h, linhas };
 });
 /** Os títulos de seção e o cabeçalho das tabelas: nunca a última coisa da folha */
-const TITULO = /^(Serviços|Produtos|Despesas|Itens|Itens para cotação|Condições.*|Não incluso|Dados para pagamento|Observaç.*|Serviços incluídos|Equipamentos cobertos.*|Termo de referência|Prazo de atendimento|Aprovação|Cliente|Contratante|Fornecedor|CAPÍTULO \d+|Composição do BDI|Recebimentos|Objeto|Órgão|# Descrição.*|Descrição.*)$/;
-const TOTAL = /^(Subtotal |Total geral|Valor bruto|Valor líquido|Valor a pagar|Valor global|Total recebido|Total do período|Totais do período|Resultado do período|Total$)/, LINHA = /^\d+$|^\d+ \S|^(# |Item )?descrição|^Lote \d+ · |^Medição \d+$|^Sala \d+|^\d{2}\/\d{2}\/\d{4}$/i;
+const TITULO = /^(Item Descrição.*|Registro fotográfico|Serviços|Produtos|Despesas|Itens|Itens para cotação|Condições.*|Não incluso|Dados para pagamento|Observaç.*|Serviços incluídos|Equipamentos cobertos.*|Termo de referência|Prazo de atendimento|Aprovação|Cliente|Contratante|Fornecedor|CAPÍTULO \d+|Composição do BDI|Recebimentos|Objeto|Órgão|# Descrição.*|Descrição.*)$/;
+const TOTAL = /^(Subtotal |Total geral|Valor total|Valor bruto|Valor líquido|Valor a pagar|Valor global|Total recebido|Total do período|Totais do período|Resultado do período|Total$)/, LINHA = /^\d+$|^\d+ \S|^(# |Item )?descrição|^Lote \d+ · |^Medição \d+$|^Sala \d+|^\d{2}\/\d{2}\/\d{4}$/i;
 let achados = 0;
 for (const f of daVez(".pdf")) {
   const pgs = folhas(path.join(SAIDA, f)), avisos = [];
+  // As fotos do orçamento têm folha própria: a regra da última folha é da folha da assinatura, antes delas
+  const fotos = pgs.findIndex((p) => p.linhas.some((l) => l.texto === "Registro fotográfico")), sorteado = f.startsWith("orcamento-sorteado");
   pgs.forEach((p, i) => {
     const corpo = p.linhas.filter((l) => l.y0 < p.h - 50 && !/Página \d+ de \d+/.test(l.texto));
     const fim = Math.max(0, ...corpo.map((l) => l.y1));
     if (corpo.length <= 1) avisos.push(`folha ${i + 1} vazia ou só com uma linha`);
-    else if (i === pgs.length - 1 && pgs.length > 1 && fim < p.h * 0.16) avisos.push(`folha ${i + 1} quase vazia (${corpo.length} linhas)`);
+    else if (i === pgs.length - 1 && pgs.length > 1 && fotos < 0 && fim < p.h * 0.16) avisos.push(`folha ${i + 1} quase vazia (${corpo.length} linhas)`);
     // A regra do último terço: a folha final com menos de um terço da área útil (margens de 1,5 cm)
-    else if (i === pgs.length - 1 && i > 0 && fim - 42 < (p.h - 84) * 0.325) avisos.push(`última folha com ${Math.round(((fim - 42) / (p.h - 84)) * 100)}%`);
-    else if (i < pgs.length - 1 && fim < p.h * 0.45) avisos.push(`folha ${i + 1} para em ${Math.round((fim / p.h) * 100)}%`);
+    else if (i === (fotos < 0 ? pgs.length : fotos) - 1 && i > 0 && fim - 42 < (p.h - 84) * 0.325) avisos.push(`última folha com ${Math.round(((fim - 42) / (p.h - 84)) * 100)}%`);
+    else if (i < (fotos < 0 ? pgs.length : fotos) - 1 && fim < p.h * 0.45) avisos.push(`folha ${i + 1} para em ${Math.round((fim / p.h) * 100)}%`);
     const ordem = [...corpo].sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0), ultima = ordem.at(-1);
     if (ultima && i < pgs.length - 1) { const mesma = ordem.filter((l) => Math.abs(l.y0 - ultima.y0) < 3); if (TITULO.test(mesma[0].texto)) avisos.push(`folha ${i + 1} termina no título "${mesma[0].texto}"`); }
     if (i > 0 && i === pgs.length - 1 && /^[^\d]+\/[A-Z]{2}, \d+ de |^Para clareza/.test(ordem[0]?.texto ?? "")) avisos.push(`folha ${i + 1} só com a assinatura`);
+    // A assinatura do orçamento sai na folha das últimas condições: acima dela há mais do que o cabeçalho curto
+    const aceite = ordem.findIndex((l) => /^(De acordo, |Aprovado pelo cliente$)/.test(l.texto));
+    if (i > 0 && aceite >= 0 && ordem.slice(0, aceite).filter((l) => l.y0 > 60 && l.y0 < ordem[aceite].y0 - 20).length < 2) avisos.push(`folha ${i + 1} só com a assinatura`);
     const total = ordem.findIndex((l) => TOTAL.test(l.texto) && !(p.w > p.h && l.texto === "Total"));
     // Na folha deitada (relatório em tabela), a linha é a que tem um valor
     const ehLinha = (l) => (p.w > p.h ? /^-?[\d.]+,\d{2}$/.test(l.texto) && l.y0 < ordem[total].y0 - 3 : LINHA.test(l.texto) && l.x0 < 90);
@@ -93,6 +101,10 @@ for (const f of daVez(".pdf")) {
     if (!p.linhas.some((l) => new RegExp(`Página ${i + 1} de ${pgs.length}`).test(l.texto))) avisos.push(`folha ${i + 1} sem "Página ${i + 1} de ${pgs.length}"`);
     if (p.linhas.some((l) => l.x0 < 0 || l.x1 > p.w + 0.5 || l.y1 > p.h)) avisos.push(`folha ${i + 1} com texto fora`);
   });
+  if (sorteado) for (const [t, r] of [["a assinatura", /^(De acordo, |Aprovado pelo cliente$)/], ["o total", /^Valor total|^Valor (mensal|d)/]]) {
+    const vezes = pgs.flatMap((p) => p.linhas).filter((l) => r.test(l.texto)).length;
+    if (!vezes) avisos.push(`sem ${t}`);
+  }
   achados += avisos.length;
   console.log(`${f.replace(".pdf", "").padEnd(38)} ${String(pgs.length).padStart(2)} fl.  ${avisos.join("; ")}`);
 }

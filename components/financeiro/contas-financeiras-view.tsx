@@ -9,6 +9,7 @@ import { cn, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import { tipoNaLista } from "@/lib/financeiro/contas-financeiras";
 import { nomeCurtoBanco } from "@/lib/financeiro/bancos-marcas";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { CaixaPesquisa } from "@/components/listagem/linha-pesquisa";
@@ -221,9 +222,10 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
       <MaisAcoes c={c} />
     </div>
   );
-  const Nome = ({ c }: { c: ContaDaLista }) => (
-    <span className="inline-flex items-center gap-2 min-w-0">
-      <span className={cn("truncate font-medium", c.ativo ? "text-ink" : "text-ink-muted")}>{c.nome}</span>
+  /** No cartão do celular o nome aparece inteiro, em mais de uma linha se preciso */
+  const Nome = ({ c, inteiro }: { c: ContaDaLista; inteiro?: boolean }) => (
+    <span className={cn("inline-flex items-center gap-x-2 min-w-0", inteiro && "flex-wrap gap-y-0.5")}>
+      <span className={cn("font-medium", inteiro ? "min-w-0 break-words" : "truncate", c.ativo ? "text-ink" : "text-ink-muted")}>{c.nome}</span>
       {c.padrao && <StatusPill tom="acento" tamanho="sm" data-padrao>Padrão</StatusPill>}
       {/* A Situação fica escondida: o boleto com problema aparece aqui */}
       {c.boleto && c.boleto.codigo !== "LIGADA" && (
@@ -234,7 +236,7 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
     </span>
   );
   const Banco = ({ c }: { c: ContaDaLista }) => (
-    <span className="inline-flex items-center gap-2 min-w-0" data-banco>
+    <span className="flex items-center gap-2 min-w-0" data-banco>
       <LogoBanco codigoBanco={c.codigoBanco} banco={c.bancoNome} semBanco={c.tipo === "CAIXINHA" ? "Caixinha, sem banco" : "Sem banco"} />
       <span className={cn("truncate", !nomeBanco(c) && PLANILHA.apagado)}>{nomeBanco(c) || "Sem banco"}</span>
     </span>
@@ -279,8 +281,10 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
 
   return (
     <div className="space-y-4" data-contas-financeiras>
+      {/* No celular, o título menor deixa a ⓘ e os botões na mesma altura, até em 360 px */}
+      <div className="max-sm:[&_h1]:text-xl max-sm:[&>div]:gap-x-2">
       <PageHeader
-        title="Contas financeiras" backHref="/financeiro"
+        title="Contas financeiras" backHref="/financeiro" acaoCurta
         dica="Onde o dinheiro da empresa fica: contas em banco, caixinhas e cartões. O saldo de cada uma sai dos lançamentos."
         actions={(podeEditar || (preferencias && podeVerDetalhe)) && (
           <>
@@ -303,17 +307,21 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
           </>
         )}
       />
+      </div>
       {preferencias && <ConfigurarConciliacao aberto={configurando} onFechar={() => setConfigurando(false)} preferencias={preferencias} />}
 
       <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-3">
-          <AbasSituacao abas={ABAS} valor={aba} onChange={setAba} rotulo="Situação das contas"
+        <div className="flex flex-wrap items-end gap-3">
+          <AbasSituacao abas={ABAS} valor={aba} onChange={setAba} rotulo="Situação das contas" className="max-sm:basis-full"
             contagem={{ ativas: ativas.length, inativas: inativas.length }} />
-          <div className="contents" data-busca-contas>
+          {/* No celular, o campo já diz "Nome da conta": o rótulo em cima fica só para leitor de tela */}
+          <div className="contents max-sm:[&_label>span]:sr-only" data-busca-contas>
           <CaixaPesquisa rotulo="Pesquise pelo nome da conta" className="sm:w-80">
             <CampoBusca valor={busca} onChange={setBusca} placeholder="Nome da conta" rotulo="Pesquisar contas financeiras" />
           </CaixaPesquisa>
           </div>
+          {/* No celular, o Ordenar fica ao lado da pesquisa, sem faixa própria */}
+          {linhas.length > 0 && <LugarBarraCartoes tela="contas-financeiras" className="md:hidden min-h-11 min-w-[6.5rem] [&>div]:min-h-0 [&>div]:border-0 [&>div]:px-0" />}
         </div>
 
         {linhas.length === 0 ? (
@@ -323,9 +331,37 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
               : <PrimeiraVez frase={aba === "ativas" ? fraseVazia("conta", { feminino: true, inativos: inativas.length }) : "Nenhuma conta inativa."}
                   acao={podeEditar && aba === "ativas" && <AcaoVazio rotulo="Nova conta financeira" onClick={() => setEditando("nova")} />} />}
           </div>
-        ) : (
+        ) : (<>
+          <ul className="md:hidden print:hidden border border-surface-border rounded-lg divide-y divide-surface-border" data-cartoes-contas>
+            {linhas.map((c) => {
+              // Link nenhum dentro do link do cartão (o HTML não aceita <a> dentro de <a>: o navegador desmonta e a
+              // hidratação falha); as pendências e o Importar ficam na linha de baixo, fora do bloco que abre a conta
+              const corpo = (
+                <>
+                  <span className="flex items-center gap-2 pr-9 text-xs text-ink-muted"><Banco c={c} /><span className="shrink-0">{tipoNaLista(c.tipo) || "—"}</span></span>
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="min-w-0 flex"><Nome c={c} inteiro /></span>
+                    <span className={cn("tabular-nums font-semibold shrink-0", saldoCls(c.saldo))}>{formatarMoeda(c.saldo)}</span>
+                  </span>
+                </>
+              );
+              const href = hrefDetalhe(c);
+              return (
+                <li key={c.id} data-cartao-conta={c.id} className="relative px-3 py-2.5 space-y-2">
+                  {href ? <Link prefetch={false} href={href} className="block space-y-1">{corpo}</Link> : <div className="space-y-1">{corpo}</div>}
+                  {/* A linha de baixo só existe na conta com extrato */}
+                  {(c.conciliacao || podeImportar(c)) && (
+                    <div className="flex items-center gap-3" data-extrato-da-conta>{c.conciliacao && <Conciliacoes c={c} />}<Importar c={c} /></div>
+                  )}
+                  <div className="absolute right-1 top-0 !mt-0"><Acoes c={c} /></div>
+                </li>
+              );
+            })}
+          </ul>
           <TabelaPro
-            tela="contas-financeiras" colunasNoCabecalho className="border border-surface-border rounded-lg overflow-hidden"
+            // No celular a tabela não aparece: sem a borda e a margem, não sobra uma linha solta embaixo dos cartões
+            tela="contas-financeiras" colunasNoCabecalho
+            className={cn("border border-surface-border rounded-lg overflow-hidden", "max-md:border-0 max-md:!mt-0 max-md:print:border max-md:print:!mt-4")}
             atributos={{ "data-tabela-contas": true }}
             ordenacao={{
               ativa: ordem?.col ?? null, dir: ordem?.dir ?? "asc",
@@ -344,33 +380,6 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
               { id: "saldo", titulo: "Saldo atual", alinhar: "direita", largura: 150, dica: "O saldo de hoje: o saldo inicial mais o que entrou, menos o que saiu." },
               { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, grudada: true, largura: 224, alinhar: "direita", classe: "py-0.5" },
             ]}
-            cartoes={(
-              <ul className="divide-y divide-surface-border" data-cartoes-contas>
-                {linhas.map((c) => {
-                  // Link nenhum dentro do link do cartão (o HTML não aceita <a> dentro de <a>: o navegador desmonta e a
-                  // hidratação falha); as pendências e o Importar ficam na linha de baixo, fora do bloco que abre a conta
-                  const corpo = (
-                    <>
-                      <span className="flex items-center gap-2 text-xs text-ink-muted"><Banco c={c} /><span>{tipoNaLista(c.tipo) || "—"}</span></span>
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="min-w-0 flex"><Nome c={c} /></span>
-                        <span className={cn("tabular-nums font-semibold shrink-0", saldoCls(c.saldo))}>{formatarMoeda(c.saldo)}</span>
-                      </span>
-                    </>
-                  );
-                  const href = hrefDetalhe(c);
-                  return (
-                    <li key={c.id} data-cartao-conta={c.id} className="px-4 py-3 space-y-2">
-                      {href ? <Link prefetch={false} href={href} className="block space-y-1">{corpo}</Link> : <div className="space-y-1">{corpo}</div>}
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="flex items-center gap-3">{c.conciliacao && <Conciliacoes c={c} />}<Importar c={c} /></span>
-                        <Acoes c={c} />
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
             linhas={linhas.map((c) => ({
               id: c.id,
               href: hrefDetalhe(c),
@@ -388,24 +397,24 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
               },
             }))}
           />
-        )}
+        </>)}
 
         {aba === "ativas" && !busca.trim() && (
           <dl className="border border-surface-border rounded-lg text-sm [&_dd]:whitespace-nowrap" data-rodape-contas>
             {([["bancos", "Em bancos"], ["caixinha", "Em caixinha"], ["cartoes", "Cartões de crédito"]] as const).filter(([g]) => grupos[g].quantas > 0).map(([g, rotulo]) => (
-              <div key={g} className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-surface-border" data-saldo-grupo={g}>
+              <div key={g} className="flex items-center justify-between gap-3 px-4 py-1.5 border-b border-surface-border" data-saldo-grupo={g}>
                 <dt className="text-ink-muted">{rotulo} <span className="text-xs text-ink-subtle">({grupos[g].quantas})</span></dt>
                 <dd className={cn("tabular-nums whitespace-nowrap", saldoCls(grupos[g].saldo))}>{formatarMoeda(grupos[g].saldo)}</dd>
               </div>
             ))}
             {/* Movimentos sem conta (o "(Em branco)" do Conta Azul): aparecem enquanto houver (pergunta 2) */}
             {emBranco !== 0 && (
-              <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-surface-border" data-saldo-em-branco>
+              <div className="flex items-center justify-between gap-3 px-4 py-1.5 border-b border-surface-border" data-saldo-em-branco>
                 <dt className="inline-flex items-center gap-1 text-ink-muted">{ROTULO_SEM_CONTA}<Dica texto={DICA_SEM_CONTA} rotulo={ROTULO_SEM_CONTA} /></dt>
                 <dd className={cn("tabular-nums whitespace-nowrap", saldoCls(emBranco))}>{formatarMoeda(emBranco)}</dd>
               </div>
             )}
-            <div className="flex items-center justify-between gap-3 px-4 py-3" data-saldo-total>
+            <div className="flex items-center justify-between gap-3 px-4 py-2" data-saldo-total>
               <dt className="font-semibold text-ink">Saldo de todas as contas</dt>
               <dd className={cn("tabular-nums whitespace-nowrap font-semibold", saldoCls(total))}>{formatarMoeda(total)}</dd>
             </div>

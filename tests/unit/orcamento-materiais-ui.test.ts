@@ -278,8 +278,8 @@ describe("materiais e peças no construtor", () => {
     expect(texto).toMatch(/920,00/);
     // "Orçamento E": a lista dos materiais aparece por padrão DENTRO do serviço, sem valor; a peça só como produto;
     // custo e ajuste em lugar nenhum
-    const bloco = html.match(/data-materiais-servico[^>]*>([\s\S]*?)<\/ul>/)?.[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() ?? "";
-    expect(bloco).toMatch(/^Materiais inclusos Tubo de cobre 1\/4 · 5 m Filtro secador · 1 un Suporte · 1 un$/);
+    const bloco = html.match(/data-materiais-servico[^>]*>([\s\S]*?)<\/div>/)?.[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() ?? "";
+    expect(bloco).toMatch(/^Materiais inclusos: Tubo de cobre 1\/4 \(5 m\) , Filtro secador \(1 un\) , Suporte \(1 un\) \.$/);
     expect(bloco).not.toMatch(/R\$|Capacitor/);
     expect(texto).not.toMatch(/custo|ajuste/i);
     // desligado no orçamento: só a linha do serviço

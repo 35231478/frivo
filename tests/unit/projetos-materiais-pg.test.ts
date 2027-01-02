@@ -148,7 +148,7 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR A — os materiais da obra (PostgreSQ
     expect(m.estoque && m.compras).toBe(true);
   });
 
-  it("Solicitar compra dos faltantes: o pedido da obra (Solicitado, sem valor); dois cliques juntos não duplicam; depois acrescenta só a diferença", async () => {
+  it("Solicitar compra dos faltantes: o pedido da obra (Solicitado, com o valor da última compra do tubo; o gás nunca foi comprado); dois cliques juntos não duplicam; depois acrescenta só a diferença", async () => {
     // Dois cliques ao mesmo tempo (próximas 2 semanas): um cria, o outro vê que já está tudo pedido
     const [a, b] = await Promise.all([comprar(2), comprar(2)]);
     expect([a.status, b.status].sort()).toEqual([200, 201]);
@@ -156,7 +156,7 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR A — os materiais da obra (PostgreSQ
     expect(pedidos).toHaveLength(1);
     const pc = pedidos[0];
     expect([pc.status, pc.ordemServicoId, pc.orcamentoId, pc.observacao]).toEqual(["SOLICITADO", null, null, `Gerado da obra ${(await prisma.projeto.findUnique({ where: { id: obra } })).numero}: materiais que faltam para as próximas 2 semanas.`]);
-    expect(pc.itens.map((i: any) => [i.produtoId, Number(i.quantidade), i.unidade, i.valorEstimado])).toEqual([["gas", 12, "kg", null], ["tubo", 70, "m", null]]);
+    expect(pc.itens.map((i: any) => [i.produtoId, Number(i.quantidade), i.unidade, i.valorEstimado && Number(i.valorEstimado)])).toEqual([["gas", 12, "kg", null], ["tubo", 70, "m", 12]]);
     expect([a.json, b.json].find((x: any) => x.acao === "nada")?.pedido?.numero).toBe(pc.numero);
     expect(await trilha("COMPRA_SOLICITADA")).toEqual([`${pc.numero}: Tubo de cobre 1/4 (fictício) 70 m; Gás R-410A (fictício) 12 kg`]);
 

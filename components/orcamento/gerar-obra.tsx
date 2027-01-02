@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Building2, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
+import type { CobrancaDoOrcamento } from "@/lib/projetos/troca-da-cobranca";
 import { ProjetoGaveta, type ProjetoFormDados } from "@/components/projetos/projeto-gaveta";
 
 const AJUDA = "Abre o cadastro da obra com o cliente, o local, o título e o valor deste orçamento, para conferir e salvar.";
@@ -13,13 +14,15 @@ const AJUDA = "Abre o cadastro da obra com o cliente, o local, o título e o val
  * PRJ-09: o orçamento aprovado vira obra, já preenchida. Com a obra criada, mostra o vínculo e nunca oferece outra.
  * Aparece só com o módulo Projetos ligado; o botão, só com Projetos › Criar (a mesma exigência do POST /api/projetos).
  */
-export function GerarObra({ obra, inicial, usuarios, podeCriar, podeVer }: {
+export function GerarObra({ obra, inicial, usuarios, podeCriar, podeVer, cobranca }: {
   obra: { id: string; numero: string } | null;
   /** O cadastro da obra preenchido com o orçamento (título, cliente, local, valor e o orçamento de origem) */
   inicial: ProjetoFormDados;
   usuarios: { id: string; nome: string }[];
   podeCriar: boolean;
   podeVer: boolean;
+  /** A cobrança que o orçamento já tem; a janela oferece trocar pelo plano da obra, ou diz por que ela fica */
+  cobranca?: CobrancaDoOrcamento | null;
 }) {
   const [aberto, setAberto] = useState(false);
 
@@ -49,7 +52,7 @@ export function GerarObra({ obra, inicial, usuarios, podeCriar, podeVer }: {
           <Building2 className="w-4 h-4" aria-hidden /> Gerar obra
         </Button>
       </div>
-      <ProjetoGaveta aberto={aberto} onFechar={() => setAberto(false)} inicial={inicial} usuarios={usuarios} />
+      <ProjetoGaveta aberto={aberto} onFechar={() => setAberto(false)} inicial={inicial} usuarios={usuarios} cobranca={cobranca} />
     </>
   );
 }

@@ -78,6 +78,18 @@ describe("Solicitações no padrão do Field", () => {
     expect($("[data-aceite]")).toBeNull();
     expect(txt("[data-recusa]")).toContain("Recusada por Ana");
   });
+  it("o rodapé cabe na coluna da lista: o texto Itens por página fica para o leitor de tela, e a escolha e a faixa continuam", async () => {
+    await montar("", { total: 60 });
+    const campo = $("[data-paginacao] [data-por-pagina]")!;
+    expect(campo.getAttribute("title")).toBe("Itens por página");
+    expect(campo.closest("label")!.querySelector("span")!.className).toContain("sr-only");
+    expect(txt("[data-paginacao] [data-faixa]")).toBe("1 - 25 de 60");
+    expect(document.querySelectorAll("[data-pagina-ir]")).toHaveLength(4);
+  });
+  it("as três ações da aberta continuam, com o nome escrito", async () => {
+    await montar("id=s1");
+    expect([...$("[data-acoes-solicitacao]")!.children].map((e) => (e.textContent ?? "").trim())).toEqual(["Escolher horário", "Recusar", "Abrir a OS"]);
+  });
   it("a recusada mostra quem, quando e por quê, sem os botões de decidir", async () => {
     await montar("id=s2&situacao=RECUSADA");
     expect(txt("[data-recusa]")).toBe("Recusada por Ana em 23/12/2026 às 10:00. Motivo: Fora da área");

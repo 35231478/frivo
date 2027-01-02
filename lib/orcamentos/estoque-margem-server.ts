@@ -10,7 +10,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { temModulo } from "@/lib/modulos/servidor";
-import { custosMedios } from "@/lib/estoque/custo";
+import { custosDeReferencia, fontesDeCusto } from "@/lib/estoque/custo-referencia";
 import { arred } from "@/lib/estoque/regras";
 import { custoConfiavel, type SituacaoProduto } from "@/lib/orcamentos/estoque-margem";
 
@@ -44,20 +44,24 @@ export async function situacaoDosProdutos(empresaId: string, ids: readonly strin
     where: { id: { in: unicos }, empresaId },
     select: { id: true, unidade: true, saldo: true, controlaEstoque: true },
   });
-  const custos = opcoes.verCusto ? await custosMedios(empresaId, linhas.map((l) => l.id)) : null;
+  const custos = opcoes.verCusto ? await fontesDeCusto(empresaId, linhas.map((l) => l.id)) : null;
   const produtos: Record<string, SituacaoProduto> = {};
   for (const l of linhas) {
     const s: SituacaoProduto = { unidade: l.unidade };
     if (estoque) s.disponivel = l.controlaEstoque ? arred(Number(l.saldo)) : null;
-    if (custos) s.custo = custos.get(l.id) ?? null;
+    if (custos) {
+      const comprado = custos.medios.get(l.id) || custos.notas.get(l.id), informado = custos.informados.get(l.id);
+      s.custo = comprado ?? informado ?? null;
+      if (!comprado && informado) s.custoDoCadastro = true;
+    }
     produtos[l.id] = s;
   }
   return { estoque, produtos };
 }
 
 /**
- * Ao salvar: troca o custo de cada material pelo custo CONFIÁVEL (o gravado neste orçamento, ou o custo médio para
- * material novo). Assim o custo nunca precisa ir ao navegador de quem não tem a permissão — e
+ * Ao salvar: troca o custo de cada material pelo custo CONFIÁVEL (o gravado neste orçamento, ou o custo de
+ * referência para material novo: o médio, o da última nota ou o informado no cadastro). Assim o custo nunca precisa ir ao navegador de quem não tem a permissão — e
  * ninguém consegue gravar um custo inventado.
  */
 export async function fixarCustosDosMateriais(
@@ -76,6 +80,6 @@ export async function fixarCustosDosMateriais(
     for (const l of linhas) gravados.set(l.id, { produtoId: l.produtoId, custoUnit: l.custoUnit == null ? null : Number(l.custoUnit) });
   }
   const novos = todos.filter((m) => m.produtoId && !(m.id && gravados.get(m.id)?.produtoId === m.produtoId)).map((m) => m.produtoId!);
-  const medios = novos.length ? await custosMedios(empresaId, novos, db) : new Map<string, number>();
+  const medios = novos.length ? await custosDeReferencia(empresaId, novos, db) : new Map<string, number>();
   for (const m of todos) m.custoUnit = custoConfiavel(m, gravados, medios);
 }

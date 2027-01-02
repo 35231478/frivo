@@ -37,10 +37,11 @@ describe("A23 — o que a etiqueta preenche (só o vazio)", () => {
   });
 
   it("capacidade sem unidade válida: o número entra e a unidade fica a de sempre (BTU/h)", () => {
-    const p = preenchimentoDaEtiqueta({ capacidade_valor: "5", capacidade_unidade: "kW" }, null, "equipamento", false, VAZIO);
+    const p = preenchimentoDaEtiqueta({ capacidade_valor: "5", capacidade_unidade: "kcal/h" }, null, "equipamento", false, VAZIO);
     expect(p.capacidade).toEqual({ valor: "5", unidade: null });
     expect(capacidadeGravada(p.capacidade!)).toBe("5 BTU/h");
     expect(capacidadeGravada({ valor: "5", unidade: "TR" })).toBe("5 TR");
+    expect(preenchimentoDaEtiqueta({ capacidade_valor: "28", capacidade_unidade: "kW" }, null, "equipamento", false, VAZIO).capacidade).toEqual({ valor: "28", unidade: "kW" });
   });
 
   it("etiqueta da EXTERNA: vai para a seção da externa (só o vazio); sem a seção (ligado a uma condensadora), nada", () => {

@@ -15,17 +15,24 @@ import {
   ACAO_HISTORICO_FOTOS, detalheHistoricoFotos, msgSemPermissaoFotos, regraDeFotos, salasSemFotos, semReavaliar, textoFaltaFotos,
   type FaltaFotos, type FotosMinimas,
 } from "@/lib/tecnico/fotos-minimas";
+import { fotosDoQueViu } from "@/lib/tecnico/exigencias-vistas";
 
 export interface FotosNaConclusao { regra: FotosMinimas; salas: { equipamentoId: string; sala: string; falta: FaltaFotos }[] }
 
-/** As salas atendidas abaixo do mínimo, como estão gravadas agora; null = sem regra (ou nada faltando) */
-export async function fotosFaltandoNaConclusao(ctx: ContextoExecucao): Promise<FotosNaConclusao | null> {
-  if (semReavaliar(ctx.atividade.status)) return null;
+/**
+ * As salas atendidas abaixo do mínimo, como estão gravadas agora; null = sem regra (ou nada faltando). `vistas` (D-81): o
+ * mínimo que o aparelho cobrou; o que o escritório aumentou depois não conta, e vem em `novas` para o histórico.
+ */
+export async function fotosFaltandoNaConclusao(ctx: ContextoExecucao, vistas?: FotosMinimas | null): Promise<{ fotos: FotosNaConclusao | null; novas: string[] }> {
+  if (semReavaliar(ctx.atividade.status)) return { fotos: null, novas: [] };
   const exec = await carregarExecucao(ctx.empresaId, ctx.atividade.ordemServico.id, ctx.atividade.id);
-  const regra = regraDeFotos(exec?.atividade.tipoOs);
-  if (!exec || !regra) return null;
-  const salas = salasSemFotos(exec.equipamentos, regra).map(({ equipamentoId, sala, falta }) => ({ equipamentoId, sala, falta }));
-  return salas.length ? { regra, salas } : null;
+  const hoje = regraDeFotos(exec?.atividade.tipoOs);
+  if (!exec || !hoje) return { fotos: null, novas: [] };
+  const faltam = (r: FotosMinimas | null) => salasSemFotos(exec.equipamentos, r).map(({ equipamentoId, sala, falta }) => ({ equipamentoId, sala, falta }));
+  const regra = vistas === undefined ? hoje : fotosDoQueViu(hoje, vistas);
+  const salas = faltam(regra);
+  const novas = regra === hoje ? [] : faltam(hoje).filter((x) => !salas.some((s) => s.equipamentoId === x.equipamentoId)).map((x) => x.sala);
+  return { fotos: regra && salas.length ? { regra, salas } : null, novas };
 }
 
 /** Sem a permissão: a recusa (a fila não conclui); com ela, null */

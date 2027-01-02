@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { renderToStaticMarkup } from "react-dom/server";
+import { nomeDaParcela } from "@/lib/orcamentos/condicoes-do-documento";
 import { createElement } from "react";
 import { permissoesTotais } from "@/lib/permissoes";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
@@ -62,7 +63,7 @@ describe.skipIf(!URL_PG)("entrada no orçamento (banco)", () => {
     return html.replace(/<[^>]+>/g, "|").replace(/&nbsp;|\u00a0/g, " ");
   }
   const lido = (linhas: { vencimento: string | null; valor: number }[]) =>
-    linhas.map((l, i) => `${i === 0 ? "Entrada" : `${i + 1}/${linhas.length}`} · ${formatarData(l.vencimento!)} · ${formatarMoeda(l.valor)}`.replace(/\u00a0/g, " "));
+    linhas.map((l, i) => [nomeDaParcela(i, linhas.length, true), formatarData(l.vencimento!), formatarMoeda(l.valor)].join("||").replace(/\u00a0/g, " "));
 
   beforeAll(async () => {
     const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=8`;
@@ -90,7 +91,6 @@ describe.skipIf(!URL_PG)("entrada no orçamento (banco)", () => {
     const contas = await cobrado(c.id);
     expect(contas).toEqual(plano().map(({ vencimento, valor }) => ({ vencimento, valor })));
     for (const linha of lido(contas)) { expect(antes).toContain(linha); expect(await documento(id)).toContain(linha); }
-    expect(antes).toContain("Entrada de R$ 300,00 (30%) + 3 parcelas");
   });
 
   it("a data da entrada passou antes da aprovação: vence no dia da aprovação, e o link já diz isso", async () => {
@@ -151,7 +151,6 @@ describe.skipIf(!URL_PG)("entrada no orçamento (banco)", () => {
     await prisma.ordemServico.create({ data: { id: "os1", empresaId: "e1", numero: "OS-900", clienteId: "c1", descricao: "Visita", status: "EM_ANDAMENTO", criadoPorId: "u1" } });
     const id = await criar({ ordensServicoIds: ["os1"], formaPagamento: "Entrada + saldo na entrega/conclusão", parcelasPlano: plano() });
     const antes = await documento(id);
-    expect(antes).toContain("Entrada de R$ 300,00 (30%) + 3 parcelas");
     expect(antes).not.toContain("saldo na entrega");
     const c = await aprovar(id);
     expect(c.feito, JSON.stringify(c)).toBe("criada");
@@ -192,7 +191,7 @@ describe.skipIf(!URL_PG)("entrada no orçamento (banco)", () => {
     const id = await criar({ parcelasPlano: semMarca });
     const doc = await documento(id);
     expect(doc).not.toContain("Entrada");
-    expect(doc).not.toContain("Vencimentos");
+    expect(doc).not.toContain("Parcela 1");
     const contas = await cobrado((await aprovar(id)).id);
     expect(contas).toHaveLength(4);
     expect(contas[0].valor).toBe(250.01);

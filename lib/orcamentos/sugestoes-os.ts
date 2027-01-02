@@ -39,6 +39,8 @@ export interface ItemSugeridoDaOs {
   /** Vistoria: o ambiente medido, que vai na observação da linha, e os metros de linha (lib/orcamentos/vistoria) */
   observacao?: string | null;
   metros?: number | null;
+  /** Os equipamentos da OS em que o item foi visto: a linha já nasce com eles */
+  equipamentoIds?: string[];
 }
 
 export const MAX_SUGESTOES_OS = 8;
@@ -253,7 +255,7 @@ export function sugerirItensDaOs(e: {
     // o pedido do técnico primeiro; depois o peso; serviços antes de peças
     .sort((a, b) => Number(b.pedido) - Number(a.pedido) || (a.s.tipo === b.s.tipo ? 0 : a.s.tipo === "SERVICO" ? -1 : 1) || b.peso - a.peso)
     .slice(0, MAX_SUGESTOES_OS)
-    .map((x) => x.s);
+    .map((x) => (x.equips.size ? { ...x.s, equipamentoIds: [...x.equips] } : x.s));
   return { itens, equipamentosCitados: e.equipamentos.filter((q) => citados.has(q.id)).map((q) => q.id) };
 }
 

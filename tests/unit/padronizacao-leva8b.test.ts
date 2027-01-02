@@ -125,7 +125,7 @@ describe("toda ação confirma por toast", () => {
 
 describe("medição é faturamento: não há porta de saída", () => {
   it("a rota de ação não apaga medição nem conta", () => {
-    const src = ler(ROTA_ACAO);
+    const src = ler(ROTA_ACAO) + ler("lib/faturamento/cancelar-fatura-server.ts"); // o cancelar mora ali, usado também pela obra
     expect(src).not.toMatch(/export async function DELETE/);
     expect(src).not.toMatch(/medicao\.delete|contaReceber\.delete/);
     // cancelar é status + desfazer o vínculo das contas
@@ -134,7 +134,7 @@ describe("medição é faturamento: não há porta de saída", () => {
   });
 
   it("o cancelamento é recusado quando o dinheiro já se mexeu", () => {
-    const src = ler(ROTA_ACAO);
+    const src = ler(ROTA_ACAO) + ler("lib/faturamento/cancelar-fatura-server.ts"); // o cancelar mora ali, usado também pela obra
     expect(src).toContain("cobrancasQueTravamMedicao");
     expect(src).toMatch(/Resolva no Contas a Receber antes de cancelar/);
     expect(src).toMatch(/status: 409/);

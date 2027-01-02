@@ -1,5 +1,6 @@
 "use client";
 
+import { EscolherArquivo } from "@/components/ui/escolher-arquivo";
 import { aVista } from "@/components/ui/a-vista";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -24,12 +25,12 @@ export const licitacaoVazia = (etapa = "TRIAGEM"): ValoresLicitacao => ({
 /** 1234.5 → "1.234,50" (para o campo) */
 export const valorParaCampo = (n: number | null | undefined) => (n == null ? "" : n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
-export const Campo = ({ rotulo, erro, children, className = "" }: { rotulo: string; erro?: string; children: React.ReactNode; className?: string }) => (
-  <label className={`flex flex-col gap-1 text-sm font-medium text-ink ${className}`}>
+export const Campo = ({ rotulo, erro, bloco: Caixa = "label", children, className = "" }: { rotulo: string; erro?: string; /** "div" quando o campo já traz o próprio rótulo (EscolherArquivo) */ bloco?: "label" | "div"; children: React.ReactNode; className?: string }) => (
+  <Caixa className={`flex flex-col gap-1 text-sm font-medium text-ink ${className}`}>
     {rotulo}
     {children}
     {erro && <span role="alert" className="text-xs font-normal text-atrasado-texto">{erro}</span>}
-  </label>
+  </Caixa>
 );
 
 /** O cartão da licitação (cadastrar e alterar). Grava por multipart (os campos e, opcional, o PDF do edital). */
@@ -120,9 +121,8 @@ export function FormLicitacao({ inicial, pessoas, onSalvo, onCancelar }: {
         <Campo rotulo="Link do edital" erro={erros.linkEdital} className={v.id ? "" : "sm:col-span-2"}>
           <Input value={v.linkEdital} onChange={(e) => mudar("linkEdital", e.target.value)} maxLength={500} inputMode="url" placeholder="https://" data-campo-link />
         </Campo>
-        <Campo rotulo={v.arquivoNome && !removerArquivo ? `Edital em PDF (atual: ${v.arquivoNome})` : "Edital em PDF"} erro={erros.arquivo} className="sm:col-span-2">
-          <input type="file" accept="application/pdf" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)}
-            className="text-sm file:mr-2 file:rounded file:border-0 file:bg-surface-alt file:px-2 file:py-1" data-campo-arquivo />
+        <Campo bloco="div" rotulo="Edital em PDF" erro={erros.arquivo} className="sm:col-span-2">
+          <EscolherArquivo arquivo={arquivo} onChange={setArquivo} atual={removerArquivo ? null : v.arquivoNome} aceita="application/pdf" data-arquivo="edital" />
         </Campo>
         {v.arquivoNome && !arquivo && (
           <label className="flex items-center gap-1.5 text-sm text-ink sm:col-span-2">

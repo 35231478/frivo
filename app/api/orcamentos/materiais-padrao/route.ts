@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import { materialAvulso } from "@/lib/orcamentos/materiais";
-import { materiaisPadraoDoServico, metrosPadraoDoServico, produtoComoMaterial } from "@/lib/orcamentos/materiais-server";
+import { materiaisPadraoDoServico, metrosPadraoDoServico, precosDeVendaParaCliente, produtoComoMaterial } from "@/lib/orcamentos/materiais-server";
 import { podeVerCusto } from "@/lib/orcamentos/estoque-margem-server";
 import { semCustoNosMateriais } from "@/lib/orcamentos/estoque-margem";
 import { comportamentoDoProduto } from "@/lib/estoque/categoria";
@@ -14,6 +14,7 @@ import { respostaRefEmpresa } from "@/lib/ref-empresa";
  *                                   padrão, valor de venda (tabela do cliente ou padrão) e custo interno;
  *   GET ?produtoId=…&clienteId=…  → { material: {...} }   um produto do catálogo como material AVULSO (só Material:
  *                                   a Peça responde 400 — entra como produto, na lista de Produtos).
+ *   GET ?precos=id,id&clienteId=… → { precos: {id: valor} }  só os preços de venda, quando o cliente muda depois.
  * Tudo da empresa da sessão; quem monta orçamento (criar/editar) pode chamar.
  */
 export async function GET(req: NextRequest) {
@@ -24,6 +25,8 @@ export async function GET(req: NextRequest) {
   const verCusto = podeVerCusto(guard.session.user);
   const sp = req.nextUrl.searchParams;
   const clienteId = sp.get("clienteId") || null;
+  const precos = sp.get("precos");
+  if (precos) return NextResponse.json({ precos: Object.fromEntries(await precosDeVendaParaCliente(empresaId, clienteId, precos.split(",").slice(0, 300))) });
   const servicoId = sp.get("servicoId");
   const produtoId = sp.get("produtoId");
   if (servicoId) {

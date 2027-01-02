@@ -16,13 +16,13 @@ vi.mock("next/navigation", () => ({
 }));
 
 let root: Root | null = null;
-let gravou: string[] = [];
+let gravou: string[] = []; let corpo: any = null;
 let resposta: { status: number; corpo: unknown } = { status: 200, corpo: { id: "e1" } };
 beforeEach(() => {
   gravou = []; resposta = { status: 200, corpo: { id: "e1" } };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const grava = (init?.method ?? "GET") !== "GET";
-    if (grava) gravou.push(`${init!.method} ${url}`);
+    if (grava) { gravou.push(`${init!.method} ${url}`); corpo = JSON.parse(String(init!.body)); }
     return new Response(JSON.stringify(grava ? resposta.corpo : []), { status: grava ? resposta.status : 200, headers: { "Content-Type": "application/json" } });
   }));
 });
@@ -80,6 +80,12 @@ describe("equipamento: erro no campo", () => {
     await salvar("Salvar");
     expect(comErro()).toEqual(["garantiaAte"]);
     expect(gravou).toEqual([]);
+  });
+
+  it.each(["10 HP", "28 kW", "7.000 kcal/h", "12000 btu"])("capacidade gravada %s: salvar sem mexer nela não a muda", async (capacidade) => {
+    await montar({ initialData: { ...GRAVADO, capacidade } });
+    await salvar("Salvar");
+    expect(corpo.capacidade).toBe(capacidade);
   });
 
   it("recusa do servidor continua na faixa do topo", async () => {

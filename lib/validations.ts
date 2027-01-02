@@ -34,6 +34,7 @@ import { cnpjValido, cpfValido, formatarDocumento } from "@/lib/documento";
 import { registroUfSchema, rnpSchema } from "@/lib/rt/registro";
 import { quantidadeDaLinha } from "@/lib/orcamentos/calculo";
 import { MAX_NOME_GRUPO } from "@/lib/orcamentos/grupos";
+import { MAX_EQUIPAMENTOS_DA_LINHA } from "@/lib/orcamentos/equipamentos-do-item";
 import { PASSO_COBRANCA_MAX } from "@/lib/financeiro/contrato-previsao";
 
 const valorOpcional = z.preprocess(
@@ -800,6 +801,8 @@ export const orcamentoItemSchema = z.object({
   pavimento: z.string().trim().max(MAX_NOME_GRUPO, `Pavimento com até ${MAX_NOME_GRUPO} caracteres.`).optional().nullable(),
   ambiente: z.string().trim().max(MAX_NOME_GRUPO, `Ambiente com até ${MAX_NOME_GRUPO} caracteres.`).optional().nullable(),
   ordem: z.number().int().min(0).max(100_000).optional().nullable(),
+  /** Equipamentos da linha (lib/orcamentos/equipamentos-do-item); o servidor tira o que não é do cliente */
+  equipamentoIds: z.array(z.string().max(40)).max(MAX_EQUIPAMENTOS_DA_LINHA, `Até ${MAX_EQUIPAMENTOS_DA_LINHA} equipamentos por linha.`).optional().nullable(),
 });
 
 const descontoGrupo = z.preprocess(

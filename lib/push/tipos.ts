@@ -334,12 +334,17 @@ export function msgAlarmeWhatsapp(a: { conversaId: string; tipo: "SEM_RESPOSTA" 
   };
 }
 
-export function msgRespostaOrcamento(a: { id: string; codigo: string; cliente?: string | null; aprovado: boolean }): MensagemPush {
+export function msgRespostaOrcamento(a: { id: string; codigo: string; cliente?: string | null; aprovado: boolean; dias?: string | null }): MensagemPush {
   return {
     titulo: `Orçamento ${a.aprovado ? "aprovado" : "recusado"}: ${a.codigo}`,
-    corpo: juntar(a.cliente, a.aprovado ? "O cliente aprovou pelo link." : "O cliente recusou pelo link."),
+    corpo: juntar(a.cliente, a.aprovado ? "O cliente aprovou pelo link." : "O cliente recusou pelo link.", a.aprovado && a.dias ? `Dias indicados: ${a.dias}.` : null),
     url: `/orcamentos/${encodeURIComponent(a.id)}`, tag: `orcamento-${a.id}`, acao: "Abrir",
   };
+}
+
+/** A OS do orçamento aprovado, com os dias que o cliente indicou: para quem agenda e não vê Orçamentos */
+export function msgDiasDoCliente(a: { osId: string; numero: string; cliente?: string | null; dias: string }): MensagemPush {
+  return { titulo: `OS a agendar: ${a.numero}`, corpo: juntar(a.cliente, `Dias indicados: ${a.dias}.`), url: `/ordens/${encodeURIComponent(a.osId)}`, tag: `os-${a.osId}`, acao: "Agendar" };
 }
 
 /** O cliente abriu a proposta pela primeira vez depois do envio: a hora de ligar */
@@ -381,6 +386,13 @@ export function msgImpedimento(a: { osNumero: string; tecnico?: string | null; m
 }
 
 /** O serviço feito sem sinal que voltou recusado: o escritório decide o que fazer com ele */
+/** D-80: a OS foi cancelada, e o técnico já tinha feito a visita, ou parte dela, sem sinal */
+export function msgFeitoAntesDoCancelamento(a: { osNumero: string; osId: string; quem?: string | null; desde?: string | null }): MensagemPush {
+  return {
+    titulo: `${rotuloDaOs(a.osNumero)} cancelada já tinha serviço feito`, corpo: juntar(curto(a.quem, 40), a.desde ? `iniciado ${a.desde}` : null, "reabrir ou manter cancelada"),
+    url: urlOs(a.osId), tag: `antes-do-cancelamento-${a.osId}`, acao: "Ver a OS",
+  };
+}
 export function msgNaoEntrou(a: { osNumero: string; osId: string; quem?: string | null; motivo: string }): MensagemPush {
   return { titulo: `Registro do app não entrou: ${rotuloDaOs(a.osNumero)}`, corpo: juntar(curto(a.quem, 40), curto(a.motivo, 120)), url: urlOs(a.osId), tag: `nao-entrou-${a.osId}`, acao: "Ver a OS" };
 }
@@ -394,6 +406,14 @@ export function msgVisitaDoColega(a: { osNumero: string; cliente?: string | null
     titulo: a.devolvida ? `Visita de volta: ${rotuloDaOs(a.osNumero)}` : `${curto(a.colega, 40)} assumiu a ${rotuloDaOs(a.osNumero)}`,
     corpo: juntar(curto(a.cliente, 60), a.quando, a.devolvida ? `${curto(a.colega, 40)} devolveu a visita.` : "Não precisa mais ir."),
     url: `/tecnico?ver=dia&aviso=${a.agora}`, tag: `assumida-${a.osNumero}`, acao: "Ver o dia",
+  };
+}
+
+/** D-79: a visita passou para ele, mas quem estava antes já a tinha feito sem sinal */
+export function msgVisitaJaFeita(a: { osNumero: string; cliente?: string | null; quando?: string | null; fez: string; agora: number }): MensagemPush {
+  return {
+    titulo: `${rotuloDaOs(a.osNumero)} já foi feita`, corpo: juntar(curto(a.cliente, 60), a.quando, `Feita por ${curto(a.fez, 40)}. Não precisa mais ir.`),
+    url: `/tecnico?ver=dia&aviso=${a.agora}`, tag: `ja-feita-${a.osNumero}`, acao: "Ver o dia",
   };
 }
 

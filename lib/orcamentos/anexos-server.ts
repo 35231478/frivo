@@ -16,7 +16,7 @@ export const MSG_SO_RASCUNHO = "Os anexos só mudam com o orçamento em rascunho
 export type OrigemFotoOs = "EXECUCAO" | "ADICIONAL" | "ANEXO";
 
 export const SELECT_ANEXO_ORCAMENTO = {
-  id: true, tipo: true, nome: true, mime: true, tamanho: true, legenda: true, origem: true, ordem: true, criadoEm: true,
+  id: true, tipo: true, nome: true, mime: true, tamanho: true, legenda: true, origem: true, equipamentoId: true, ordem: true, criadoEm: true,
 } as const;
 
 /** O que servir o arquivo do anexo precisa (fotos fora do banco, parte b: banco ou armazenamento) */
@@ -27,7 +27,7 @@ export const linhaDoAnexo = (a: { nome: string; mime: string; tamanho: number; c
   ({ nome: a.nome, conteudo: a.conteudo, chaveArquivo: a.chaveArquivo, tipo: a.mime, tamanho: a.tamanho });
 
 export type AnexoOrcamentoMeta = {
-  id: string; tipo: string; nome: string; mime: string; tamanho: number; legenda: string | null; origem: string | null; ordem: number; criadoEm: Date;
+  id: string; tipo: string; nome: string; mime: string; tamanho: number; legenda: string | null; origem: string | null; equipamentoId?: string | null; ordem: number; criadoEm: Date;
 };
 
 /** Fotos primeiro (na ordem em que entraram), depois os arquivos. */
@@ -62,37 +62,37 @@ export async function proximaOrdem(orcamentoId: string) {
  */
 export async function fotoDaOsParaCopiar(
   empresaId: string, osIds: readonly string[], origem: OrigemFotoOs, fotoId: string,
-): Promise<{ conteudo: string; mime: string; tamanho: number; legenda: string; origem: string } | null> {
+): Promise<{ conteudo: string; mime: string; tamanho: number; legenda: string; origem: string; equipamentoId: string | null } | null> {
   if (!osIds.length) return null;
   const os = { id: { in: [...osIds] }, empresaId };
-  let bruto: { conteudo: string; legenda: string; numero: string } | null = null;
+  let bruto: { conteudo: string; legenda: string; numero: string; equipamentoId?: string | null } | null = null;
   if (origem === "EXECUCAO") {
     const f = await prisma.fotoAtendimento.findFirst({
       where: { id: fotoId, empresaId, atividade: { ordemServico: os } },
-      select: { ...SELECT_LEITURA_FOTO_ATENDIMENTO, momento: true, legenda: true, item: { select: { texto: true } }, atividade: { select: { ordemServico: { select: { numero: true } } } } },
+      select: { ...SELECT_LEITURA_FOTO_ATENDIMENTO, momento: true, legenda: true, equipamentoId: true, item: { select: { texto: true } }, atividade: { select: { ordemServico: { select: { numero: true } } } } },
     });
     // R1: no banco ou no armazenamento (a cópia da proposta segue no banco); indisponível agora: não copia
     const conteudo = f ? await conteudoFotoAtendimento(empresaId, f) : null;
-    if (f && conteudo) bruto = { conteudo, legenda: f.legenda ?? legendaExecucao({ momento: f.momento ?? null, item: f.item?.texto ?? null }), numero: f.atividade.ordemServico.numero };
+    if (f && conteudo) bruto = { conteudo, legenda: f.legenda ?? legendaExecucao({ momento: f.momento ?? null, item: f.item?.texto ?? null }), numero: f.atividade.ordemServico.numero, equipamentoId: f.equipamentoId };
   } else if (origem === "ADICIONAL") {
     const f = await prisma.servicoAdicionalFoto.findFirst({
       where: { id: fotoId, empresaId, servico: { ordemServico: os } },
-      select: { ...SELECT_LEITURA_FOTO_ATENDIMENTO, legenda: true, servico: { select: { descricao: true, ordemServico: { select: { numero: true } } } } },
+      select: { ...SELECT_LEITURA_FOTO_ATENDIMENTO, legenda: true, servico: { select: { descricao: true, equipamentoId: true, ordemServico: { select: { numero: true } } } } },
     });
     // Fotos fora do banco (b): no banco ou no armazenamento, como a do atendimento; indisponível agora: não copia
     const conteudo = f ? await conteudoFotoAtendimento(empresaId, f) : null;
-    if (f && conteudo) bruto = { conteudo, legenda: f.legenda ?? legendaAdicional(f.servico.descricao), numero: f.servico.ordemServico.numero };
+    if (f && conteudo) bruto = { conteudo, legenda: f.legenda ?? legendaAdicional(f.servico.descricao), numero: f.servico.ordemServico.numero, equipamentoId: f.servico.equipamentoId };
   } else {
     const a = await prisma.osAnexo.findFirst({
       where: { id: fotoId, ordemServico: os },
-      select: { conteudo: true, chaveArquivo: true, tipo: true, legenda: true, ordemServico: { select: { numero: true } } },
+      select: { conteudo: true, chaveArquivo: true, tipo: true, legenda: true, equipamentoId: true, ordemServico: { select: { numero: true } } },
     });
     // ARQUIVOS FORA DO BANCO (Fase 1): com chave, a foto vem do armazenamento (a cópia da proposta segue no banco)
     const conteudo = a && ehImagem(a.tipo) ? await conteudoComoDataUrl(a) : null;
-    if (a && conteudo) bruto = { conteudo, legenda: a.legenda ?? "Foto do serviço", numero: a.ordemServico.numero };
+    if (a && conteudo) bruto = { conteudo, legenda: a.legenda ?? "Foto do serviço", numero: a.ordemServico.numero, equipamentoId: a.equipamentoId };
   }
   if (!bruto) return null;
   const v = validarFoto(bruto.conteudo);
   if (!v.ok) return null;
-  return { conteudo: v.arquivo.conteudo, mime: v.arquivo.tipo, tamanho: v.arquivo.tamanho, legenda: limparLegenda(bruto.legenda) ?? "Foto do serviço", origem: bruto.numero };
+  return { conteudo: v.arquivo.conteudo, mime: v.arquivo.tipo, tamanho: v.arquivo.tamanho, legenda: limparLegenda(bruto.legenda) ?? "Foto do serviço", origem: bruto.numero, equipamentoId: bruto.equipamentoId ?? null };
 }

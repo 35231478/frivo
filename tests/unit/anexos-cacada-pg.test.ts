@@ -14,6 +14,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { NextRequest } from "next/server";
 import { permissoesTotais, permissoesVazias } from "@/lib/permissoes";
+import { semTravar } from "./helpers/sem-travar";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_anexos_cacada_${process.pid}`;
@@ -255,7 +256,7 @@ describe.skipIf(!URL_PG)("anexos e fotos: repetido, recuperar, outra empresa e m
     expect(await (await excluidos(LUGARES[1])).json()).toHaveLength(1);
     // O banco criado pelo SQL é o mesmo do schema.prisma
     const url = process.env.DATABASE_URL!;
-    const dif = execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["migrate", "diff", "--from-url", url, "--to-schema-datamodel", "prisma/schema.prisma", "--script"], { cwd: RAIZ, stdio: "pipe" }).toString();
+    const dif = await semTravar(path.join(RAIZ, "node_modules/.bin/prisma"), ["migrate", "diff", "--from-url", url, "--to-schema-datamodel", "prisma/schema.prisma", "--script"], { cwd: RAIZ });
     expect(dif).not.toContain("anexos_excluidos");
   }, 90_000);
 });

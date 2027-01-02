@@ -493,6 +493,8 @@ model Empresa {
   /// Timbre do orçamento: inscrições estadual/municipal (vazias = não aparecem no documento)
   inscricaoEstadual    String?  @map("inscricao_estadual")
   inscricaoMunicipal   String?  @map("inscricao_municipal")
+  /// Registro da empresa no CREA, opcional: sai no cabeçalho do orçamento
+  registroCrea         String?  @map("registro_crea")
   /// CNAE principal (subclasse, 7 dígitos). Serviço sem CNAE próprio usa este na NFS-e (lib/nfse/servico.ts)
   cnaePrincipal        String?  @map("cnae_principal") @db.VarChar(7)
   /// Data de fundação (início da atividade na Receita), informada ou trazida pelo "Buscar dados" do CNPJ
@@ -558,6 +560,7 @@ model Empresa {
   orcamentoIaMensagens    OrcamentoIaMensagem[]
   orcamentoIaItens        OrcamentoIaItem[]
   orcamentoPrecoCusto     OrcamentoPrecoCusto?
+  orcamentoModelos OrcamentoModelo[]
   orcamentoEventos        OrcamentoEvento[]
   pedidoCompraEventos     PedidoCompraEvento[]
   pedidoCompraVinculos    PedidoCompraVinculo[]
@@ -5425,6 +5428,8 @@ model OsItemOrcamento {
   /// Grupo opcional da linha, copiado do orçamento (lib/orcamentos/grupos)
   pavimento           String?
   ambiente            String?
+  /// Equipamentos da linha (lib/orcamentos/equipamentos-do-item): ids sem chave estrangeira, para o excluído não quebrar a linha
+  equipamentoIds String[] @default([]) @map("equipamento_ids")
 
   ordemServico     OrdemServico       @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
   orcamentoServico OrcamentoServico?  @relation(fields: [orcamentoServicoId], references: [id], onDelete: SetNull)
@@ -5732,6 +5737,10 @@ model Orcamento {
   lembreteEnviadoEm    DateTime? @map("lembrete_enviado_em")
   totalLembretes       Int       @default(0) @map("total_lembretes")
   lembretesAtivos      Boolean   @default(true) @map("lembretes_ativos")
+  /// O próximo retorno ao cliente (dia) e a anotação de quem retorna, só no enviado sem resposta (lib/orcamentos/retorno).
+  /// Uso interno: não sai no documento. SQL: prisma/sql/2027-08-01_retorno_do_orcamento.sql
+  retornoEm            DateTime? @map("retorno_em") @db.Date
+  retornoNota          String?   @map("retorno_nota")
   assinadoEm           DateTime? @map("assinado_em")
   /// Pedido do cliente que cobre este orçamento (lib/pedido-cliente) e a liberação sem pedido
   pedidoClienteId      String?   @map("pedido_cliente_id")
@@ -5747,6 +5756,10 @@ model Orcamento {
   /// Acessos por local (#607, item f): o contato do portal que estava logado quando o orçamento foi aprovado
   /// (contatos_cliente.id; sem vínculo, para o contato apagado não levar o histórico). Vazio = aprovado sem login.
   aprovadoPorContatoId String?   @map("aprovado_por_contato_id")
+  /// Até três dias ("AAAA-MM-DD") e o período (MANHA, TARDE) que o cliente prefere, indicados ao aprovar pelo link
+  /// (lib/orcamentos/dias-do-cliente). Só preferência: a agenda é marcada pelo escritório
+  diasIndicados        String[]  @default([]) @map("dias_indicados")
+  periodoIndicado      String?   @map("periodo_indicado")
   /// Recusa pelo cliente no link público (status REPROVADO = "Recusado")
   recusadoEm           DateTime? @map("recusado_em")
   recusadoPor          String?   @map("recusado_por")
@@ -5832,6 +5845,7 @@ model Orcamento {
   natureza      NaturezaOperacao?    @relation("OrcamentoNatureza", fields: [naturezaId], references: [id], onDelete: SetNull)
   @@index([naturezaId])
   @@index([empresaId, descontoAprovacao])
+  @@index([empresaId, retornoEm])
   @@index([empresaId, dataOrcamento])
 
   @@unique([codigo, empresaId])
@@ -5859,6 +5873,8 @@ model OrcamentoAnexo {
   legenda     String?
   /// De onde veio a foto (ex.: "OS-2026-0304 · Split Samsung"); nulo = enviada aqui
   origem      String?
+  /// Foto que veio da OS: o equipamento dela (sem chave estrangeira: equipamento excluído não muda o orçamento)
+  equipamentoId String? @map("equipamento_id")
   ordem       Int      @default(0)
   criadoPorId String?  @map("criado_por_id")
   criadoEm    DateTime @default(now()) @map("criado_em")
@@ -6014,6 +6030,23 @@ model OrcamentoPrecoCusto {
   @@map("orcamento_preco_custo")
 }
 
+/// Modelo de orçamento: os itens, o prazo, as garantias, o não incluso e as normas (lib/orcamentos/modelos). Sem preço
+model OrcamentoModelo {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  nome         String
+  conteudo     Json
+  /// Quem salvou o modelo (id do usuário, sem vínculo: a pessoa pode sair e o modelo fica)
+  criadoPorId  String?  @map("criado_por_id")
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, nome])
+  @@map("orcamento_modelos")
+}
+
 /// Linha do tempo do orçamento: envio (e-mail, WhatsApp, link), visualização, aprovação, recusa,
 /// mudanças de status. Só acrescenta: nunca é editado.
 model OrcamentoEvento {
@@ -6119,6 +6152,8 @@ model OrcamentoServico {
   /// Grupo opcional da linha (lib/orcamentos/grupos): pavimento com o ambiente dentro. Nulos = sem pavimento
   pavimento       String?
   ambiente        String?
+  /// Equipamentos da linha (lib/orcamentos/equipamentos-do-item): ids sem chave estrangeira, para o excluído não quebrar a linha
+  equipamentoIds String[] @default([]) @map("equipamento_ids")
 
   orcamento Orcamento           @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
   servico   Servico?            @relation(fields: [servicoId], references: [id])
@@ -6144,6 +6179,8 @@ model OrcamentoProduto {
   /// Grupo opcional da linha (lib/orcamentos/grupos). A peça leva o do serviço de onde veio
   pavimento  String?
   ambiente   String?
+  /// Equipamentos da linha (lib/orcamentos/equipamentos-do-item): ids sem chave estrangeira, para o excluído não quebrar a linha
+  equipamentoIds String[] @default([]) @map("equipamento_ids")
 
   orcamento Orcamento          @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
   produto   Produto?           @relation(fields: [produtoId], references: [id])

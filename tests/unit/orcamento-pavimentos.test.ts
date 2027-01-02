@@ -101,15 +101,12 @@ describe("o documento do cliente", () => {
     // 1.200,00 + 600,00 com 5% = 1.830,00; 1.800,00 + 420,00 = 2.220,00
     expect([...h.matchAll(/data-subtotal-faixa="true">([^<]+)</g)].map((m) => m[1])).toEqual(["1.830,00", "1.830,00", "2.220,00"]);
     expect(t).toMatch(/Térreo .*Loja 1 .*Split 12\.000.*Instalação térreo.*Cobertura .*Split 18\.000.*Instalação cobertura/);
-    expect(t).toMatch(/Serviços R\$ 1\.050,00 Produtos R\$ 3\.000,00 Subtotal itens R\$ 4\.050,00 Desconto itens − R\$ 100,00/);
-    expect(h).not.toContain('data-grupo-documento="serviços"');
+    expect(t).toContain("Serviços 1.050,00 Produtos 3.000,00 Desconto nos produtos −100,00");
     expect(t).toContain("R$ 3.950,00");
   });
-  it("sem pavimento: as tabelas de sempre, sem título de grupo", async () => {
+  it("sem pavimento: só as faixas de serviços e de produtos", async () => {
     const h = await doc(false);
-    expect(h).not.toContain("data-faixa-grupo");
-    expect(h).toContain('data-grupo-documento="serviços"');
-    expect(h).toContain('data-grupo-documento="produtos"');
+    expect([...h.matchAll(/data-faixa-grupo="(\w+)"/g)].map((m) => m[1])).toEqual(["tipo", "tipo"]);
     expect(tira(h)).toContain("R$ 3.950,00");
   });
 });

@@ -103,7 +103,7 @@ export async function cancelarOs(id: string, ctx: ContextoItem, opts: {
     data: {
       ordemServicoId: id, usuarioId: ctx.usuarioId,
       acao: opts.recusa ? "Solicitação recusada" : `OS inativada (cancelada)${sufixoMassa(ctx)}`,
-      detalhes: `${os.status} → CANCELADA${ctx.motivo ? ` — Motivo: ${ctx.motivo}` : ""}`,
+      detalhes: `${os.status} → CANCELADA${ctx.motivo ? ` — Motivo: ${ctx.motivo}` : ""}`, criadoEm: new Date(),
     },
   });
   // PMOC: a ocorrência automática da OS sai (fica na trilha)

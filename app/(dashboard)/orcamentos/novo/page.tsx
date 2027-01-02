@@ -33,9 +33,9 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 export default async function NovoOrcamentoPage({
   searchParams,
 }: {
-  searchParams: Promise<{ clienteId?: string; osId?: string; origemOsId?: string; conversa?: string; ocorrencias?: string; retornoId?: string; copiarDe?: string; venda?: string; item?: string }>;
+  searchParams: Promise<{ clienteId?: string; osId?: string; origemOsId?: string; conversa?: string; ocorrencias?: string; retornoId?: string; copiarDe?: string; modelo?: string; venda?: string; item?: string }>;
 }) {
-  const { clienteId: clientePedido, osId, origemOsId, conversa, ocorrencias: idsOcorrencias, retornoId, copiarDe, venda, item } = await searchParams;
+  const { clienteId: clientePedido, osId, origemOsId, conversa, ocorrencias: idsOcorrencias, retornoId, copiarDe, modelo, venda, item } = await searchParams;
   // "Vender" na lista de clientes (como a Nova venda do Conta Azul): ?venda=avulsa abre com Venda avulsa marcada
   const vendaInicial = tipoPedido(venda);
   // Nova venda de produto / de serviço (o menu da lista)
@@ -107,5 +107,5 @@ export default async function NovoOrcamentoPage({
   const soVenda = !conversaWhatsapp && !osVisivel && !origemVisivel && !ocorrencias && pode(session.user.permissoes, "contratos", "criar", session.user.role)
     && empresaTemModulo(await modulosDesligados(empresaId), "contratos");
   const contrato = soVenda ? await dadosDoNovoContrato(session.user) : null;
-  return <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><NovaVendaOuContrato mode="novo" venda={dadosVenda} limiteDesconto={limiteDesconto} vendaInicial={vendaInicial} itemInicial={itemInicial} conversaWhatsapp={conversaWhatsapp} contrato={contrato} {...dados} /></ProtegerSaida>;
+  return <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><NovaVendaOuContrato mode="novo" modeloInicial={modelo} venda={dadosVenda} limiteDesconto={limiteDesconto} vendaInicial={vendaInicial} itemInicial={itemInicial} conversaWhatsapp={conversaWhatsapp} contrato={contrato} {...dados} /></ProtegerSaida>;
 }

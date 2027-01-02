@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { semTravar } from "./helpers/sem-travar";
 
 const URL = process.env.PG_TESTE_URL;
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
@@ -44,7 +45,7 @@ describe.skipIf(!URL)("SQL de produção: e-mail devolvido (PostgreSQL real)", (
     expect(sql(antes)).toBe(marca);
     expect(sql(`SELECT count(*) FROM email_logs WHERE provedor_id IS NOT NULL OR devolvido_em IS NOT NULL`)).toBe("0");
   });
-  it("o banco fica como o Prisma espera", () => {
-    expect(prismaCli(["migrate", "diff", "--from-url", urlDo, "--to-schema-datamodel", "prisma/schema.prisma", "--script"])).toContain("This is an empty migration");
+  it("o banco fica como o Prisma espera", async () => {
+    expect(await semTravar(path.join(RAIZ, "node_modules/.bin/prisma"), ["migrate", "diff", "--from-url", urlDo, "--to-schema-datamodel", "prisma/schema.prisma", "--script"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: urlDo } })).toContain("This is an empty migration");
   });
 });

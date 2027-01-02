@@ -5,8 +5,8 @@
  *   ou Orçamentos › editar (`podeSolicitarCompraDoOrcamento`).
  * - Módulos: só com Compras E Estoque ligados (`compraFaltantesLigada`); desligado, a tela some (nunca 403).
  * - O pedido nasce no estado inicial do fluxo de compras (SOLICITADO), ligado ao orçamento e à OS gerada dele (se
- *   houver), com a observação de origem, cada produto faltante na quantidade que falta e SEM valor estimado (nenhum
- *   custo novo vai a ninguém).
+ *   houver), com a observação de origem, cada produto faltante na quantidade que falta e o valor estimado pela
+ *   última compra ou pelo custo do cadastro; quem não vê custo de compra pede sem valor estimado (`comCusto`).
  * - Idempotente e seguro contra clique duplo: tudo numa transação com uma trava por orçamento.
  */
 import type { Prisma } from "@prisma/client";
@@ -15,7 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { temModulo } from "@/lib/modulos/servidor";
 import { arred, PREFIXO_VENDA } from "@/lib/estoque/regras";
-import { proximoNumeroPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
+import { estimadosDosFaltantes, proximoNumeroPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
 import { pedidoEncerrado } from "@/lib/compras/pedido";
 import { aplicarMedidas, mudarQuantidade } from "@/lib/compras/item-medida-server";
 import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
@@ -117,7 +117,7 @@ export type ResultadoSolicitacao =
   | { ok: false; status: number; erro: string };
 
 /** Cria (ou completa) o pedido de compra dos faltantes deste orçamento. Clicar de novo não duplica. */
-export async function solicitarCompraDosFaltantes(empresaId: string, usuarioId: string, orcamentoId: string): Promise<ResultadoSolicitacao> {
+export async function solicitarCompraDosFaltantes(empresaId: string, usuarioId: string, orcamentoId: string, comCusto = false): Promise<ResultadoSolicitacao> {
   const executar = () => prisma.$transaction(async (tx): Promise<ResultadoSolicitacao> => {
     // Trava por orçamento: dois cliques ao mesmo tempo esperam um pelo outro e o segundo vê o pedido do primeiro
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`compra-faltantes:${orcamentoId}`}))`;
@@ -129,17 +129,18 @@ export async function solicitarCompraDosFaltantes(empresaId: string, usuarioId: 
       if (!s.faltantes.length) return { ok: false, status: 400, erro: "Nenhum item deste orçamento está faltando no estoque." };
       return { ok: true, acao: "nada", pedido: plano.pedidos[0] ?? null, pedidos: plano.pedidos, itens: 0 };
     }
+    const estimados = await estimadosDosFaltantes(tx, empresaId, plano.itens, comCusto);
     if (plano.acao === "acrescentar") {
       const pedido = await tx.pedidoCompraInterno.findUniqueOrThrow({ where: { id: plano.pedidoId }, select: { id: true, numero: true, itens: { select: { id: true, produtoId: true, quantidade: true } } } });
       await aplicarMedidas(tx, pedido.itens);
       for (const it of plano.itens) {
         const existente = pedido.itens.find((i) => i.produtoId === it.produtoId);
         if (existente) await mudarQuantidade(tx, empresaId, existente.id, Number(existente.quantidade) + it.quantidade);
-        else await tx.pedidoCompraItem.create({ data: { pedidoId: pedido.id, produtoId: it.produtoId, descricao: it.descricao, quantidade: it.quantidade, unidade: it.unidade } });
+        else await tx.pedidoCompraItem.create({ data: { pedidoId: pedido.id, produtoId: it.produtoId, descricao: it.descricao, quantidade: it.quantidade, unidade: it.unidade, valorEstimado: estimados.valor(it.produtoId) } });
       }
       await registrarEventoPedido({
         empresaId, pedidoId: pedido.id, tipo: "EDITADO", usuarioId,
-        detalhe: `Faltantes do orçamento ${s.orcamento.codigo}: ${plano.itens.map((i) => `${i.descricao} +${i.quantidade} ${i.unidade}`).join("; ")}`.slice(0, 1000),
+        detalhe: `Faltantes do orçamento ${s.orcamento.codigo}: ${plano.itens.map((i) => `${i.descricao} +${i.quantidade} ${i.unidade}`).join("; ")}${estimados.origem}`.slice(0, 1000),
       }, tx);
       return { ok: true, acao: "acrescentado", pedido: { id: pedido.id, numero: pedido.numero }, pedidos: [{ id: pedido.id, numero: pedido.numero }], itens: plano.itens.length };
     }
@@ -148,13 +149,13 @@ export async function solicitarCompraDosFaltantes(empresaId: string, usuarioId: 
       data: {
         empresaId, numero, orcamentoId: s.orcamento.id, ordemServicoId: s.orcamento.osGeradaId, solicitanteId: usuarioId,
         status: "SOLICITADO", observacao: observacaoDeOrigem(s.orcamento.codigo),
-        itens: { create: plano.itens.map((i) => ({ produtoId: i.produtoId, descricao: i.descricao, quantidade: i.quantidade, unidade: i.unidade })) },
+        itens: { create: plano.itens.map((i) => ({ produtoId: i.produtoId, descricao: i.descricao, quantidade: i.quantidade, unidade: i.unidade, valorEstimado: estimados.valor(i.produtoId) })) },
       },
       select: { id: true, numero: true },
     });
     await registrarEventoPedido({
       empresaId, pedidoId: pedido.id, tipo: "CRIADO", usuarioId,
-      detalhe: `${plano.itens.length} ${plano.itens.length === 1 ? "item" : "itens"} · faltantes do orçamento ${s.orcamento.codigo}`,
+      detalhe: `${plano.itens.length} ${plano.itens.length === 1 ? "item" : "itens"} · faltantes do orçamento ${s.orcamento.codigo}${estimados.origem}`.slice(0, 1000),
     }, tx);
     return { ok: true, acao: "criado", pedido, pedidos: [pedido], itens: plano.itens.length };
   });

@@ -18,6 +18,7 @@ import { STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
 import { BOLETO_PAGO, BOLETO_PROBLEMA, condBoletoComProblema, condBoletoPago, condForaCanceladasSemPagamento } from "@/lib/financeiro/boleto-problema";
 import { DIAS_ORCAMENTO_VENCENDO_PADRAO, FILTRO_VENCENDO, lerSemResposta, whereEtapa, whereOrcamentoVencendo, whereSemResposta } from "@/lib/orcamentos/ciclo";
 import { condicoesChips, lerLista } from "@/lib/orcamentos/filtros-chips";
+import { FILTRO_RETORNO, whereRetornos } from "@/lib/orcamentos/retorno";
 import { faixaDiaCivil, faixasDiaOuInstante, lerPeriodo, type Periodo } from "@/lib/periodo";
 import { whereDoAvisoOs } from "@/lib/listas/avisos-os";
 import { wherePrazo } from "@/lib/os/prazo-execucao";
@@ -27,7 +28,7 @@ import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 import { FILTRO_ORCAMENTO_A_FAZER, WHERE_OS_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
 import { condContratoAtivo, condContratoVencendo, condContratoVencido } from "@/lib/contratos/vigencia";
 import { CONTRATO_AVISO_DIAS_PADRAO } from "@/lib/contratos/renovacao";
-import { condFaturaReceber, condOrigemReceber, contasDoFiltro } from "@/lib/financeiro/lista-receber";
+import { condCobrancaCombinada, condFaturaReceber, condOrigemReceber, contasDoFiltro } from "@/lib/financeiro/lista-receber";
 import { SEM_DESPESA_EXCLUIDA } from "@/lib/financeiro/despesa-excluida";
 import { condOrigemPagar } from "@/lib/financeiro/lista-pagar";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
@@ -354,6 +355,8 @@ export function whereOrcamentos(empresaId: string, sp: SP, agora = new Date(), d
   // Sem resposta do cliente há 7 ou 15 dias
   const semResposta = lerSemResposta(sp.semResposta);
   if (semResposta) e.push(whereSemResposta(semResposta, agora));
+  // Retornos de hoje e atrasados
+  if (sp.retorno === FILTRO_RETORNO) e.push(whereRetornos(agora));
   if (sp.pedido === FILTRO_AGUARDANDO_PEDIDO) e.push(whereOrcamentoAguardando());
   e.push(...condNegociacao(sp));
   if (e.length) where.AND = e;
@@ -460,10 +463,10 @@ export function whereContratos(empresaId: string, sp: SP, agora = new Date(), di
 
 /* ───────── Financeiro (UX-4/E4): o filtro roda no BANCO — nada some por corte de fatia ───────── */
 
-/** Tudo menos a conta de fatura com o vencimento passado (por extenso: o NOT do banco perderia a conta sem data) */
-const semFaturaVencida = (hoje: Date) => ({ OR: [
+/** Tudo menos a conta de fatura ou da obra com o vencimento passado (por extenso: o NOT do banco perderia a conta sem data) */
+const semCombinadaVencida = (hoje: Date) => ({ OR: [
   { dataVencimento: null }, { dataVencimento: { gte: hoje } },
-  { medicaoId: null, OR: [{ lancamentoId: null }, { lancamento: { medicaoId: null } }] },
+  { medicaoId: null, projetoId: null, OR: [{ lancamentoId: null }, { lancamento: { medicaoId: null, projetoId: null } }] },
 ] });
 /** Condição Prisma de cada status VISUAL das contas a receber (mesma régua de statusVisualReceber). */
 export function condStatusVisualReceber(chave: string, agora = new Date()) {
@@ -471,11 +474,11 @@ export function condStatusVisualReceber(chave: string, agora = new Date()) {
   const hoje = hojeDiaCivil(agora);
   const amanha = hojeDiaCivil(agora, 1);
   switch (chave) {
-    // Previsão do contrato (ou conta liberada sem data): não é cobrança vencida; a da fatura vencida é (contaDeFatura)
-    case "PREVISTO": return { OR: [{ status: "PREVISTO", ...semFaturaVencida(hoje) }, { status: { in: ["A_RECEBER", "ATRASADO"] }, dataVencimento: null }] };
+    // Previsão do contrato (ou conta liberada sem data): não é cobrança vencida; a de fatura e a da obra vencidas são (cobrancaCombinada)
+    case "PREVISTO": return { OR: [{ status: "PREVISTO", ...semCombinadaVencida(hoje) }, { status: { in: ["A_RECEBER", "ATRASADO"] }, dataVencimento: null }] };
     case "A_VENCER": return { status: "A_RECEBER", dataVencimento: { gte: amanha } };
     case "VENCE_HOJE": return { status: "A_RECEBER", dataVencimento: { gte: hoje, lt: amanha } };
-    case "VENCIDO": return { OR: [{ status: "ATRASADO" }, { status: "A_RECEBER", dataVencimento: { lt: hoje } }, { status: "PREVISTO", dataVencimento: { lt: hoje }, ...condFaturaReceber() }] };
+    case "VENCIDO": return { OR: [{ status: "ATRASADO" }, { status: "A_RECEBER", dataVencimento: { lt: hoje } }, { status: "PREVISTO", dataVencimento: { lt: hoje }, ...condCobrancaCombinada() }] };
     case "PAGO": return { status: "RECEBIDO" };
     case "CANCELADO": return { status: "CANCELADO" };
     // Baixa parcial: entrou uma parte e ainda falta (o status continua o do vencimento)
@@ -684,7 +687,7 @@ export function condCardPeriodoReceber(card: string, agora = new Date()) {
     case "VENCE_HOJE": return { status: { in: ["PREVISTO", "A_RECEBER"] }, dataVencimento: { gte: hoje, lt: amanha } };
     case "A_VENCER": case "A_RECEBER": return { OR: [
       // A previsão de outro dia (ou sem data) não é cobrança vencida (C6/F5): fica em "A vencer"
-      { status: "PREVISTO", AND: [{ OR: [{ dataVencimento: null }, { dataVencimento: { lt: hoje } }, { dataVencimento: { gte: amanha } }] }, semFaturaVencida(hoje)] },
+      { status: "PREVISTO", AND: [{ OR: [{ dataVencimento: null }, { dataVencimento: { lt: hoje } }, { dataVencimento: { gte: amanha } }] }, semCombinadaVencida(hoje)] },
       { status: "A_RECEBER", OR: [{ dataVencimento: null }, { dataVencimento: { gte: amanha } }] },
     ] };
     case "EM_ABERTO": return { status: { in: [...STATUS_RECEBER_EM_ABERTO] } };

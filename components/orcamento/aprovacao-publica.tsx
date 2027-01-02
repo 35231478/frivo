@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { AlertCircle, CheckCircle2, Eraser, Loader2, PenLine } from "lucide-react";
 import { MSG_SEM_CONEXAO, foiRespondido, temVersaoNova } from "@/lib/publico/ja-respondido";
 import { neutro } from "@/lib/ui/tokens";
+import { DiasDePreferencia } from "@/components/orcamento/dias-de-preferencia";
+import { SEM_DIAS, arrumarDias, problemaNoDia, type DiasDoCliente } from "@/lib/orcamentos/dias-do-cliente";
 
 const TEXTO_TRES_CAMINHOS = "Para aprovar, assine abaixo. Para recusar, informe o motivo. Para mudar algo, peça ajuste.";
 
@@ -27,7 +29,8 @@ function mascararCpf(v: string): string {
  * o terceiro caminho: pedir uma mudança com um comentário, sem recusar (PedidoAjustePublico).
  * `noAparelho` (24/12): dentro da janela "Assinar agora" do orçamento, já aberto e sem o cartão em volta.
  */
-export function AprovacaoPublica({ token, versao, nomeSugerido, onRecusar, onPedirAjuste, noAparelho }: {
+export function AprovacaoPublica({ token, versao, nomeSugerido, onRecusar, onPedirAjuste, noAparelho, comDias }: {
+  /** Serviço a agendar: o cliente pode indicar até três dias e o período (lib/orcamentos/dias-do-cliente) */ comDias?: boolean;
   token: string; /** O que o cliente leu (lib/publico/ja-respondido) */ versao?: string; /** O contato logado no portal deste cliente: o nome já vem, e pode ser trocado */ nomeSugerido?: string | null; onRecusar?: () => void; onPedirAjuste?: () => void; noAparelho?: { nome: string; aoAprovar: () => void };
 }) {
   const { atualizando, atualizar, mostrarResultado } = useAtualizarPagina();
@@ -40,6 +43,7 @@ export function AprovacaoPublica({ token, versao, nomeSugerido, onRecusar, onPed
   const [aberto, setAberto] = useState(!!noAparelho);
   const [nome, setNome] = useState(noAparelho?.nome ?? nomeSugerido ?? "");
   const [cpf, setCpf] = useState("");
+  const [preferencia, setPreferencia] = useState<DiasDoCliente>(SEM_DIAS);
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
 
@@ -51,6 +55,8 @@ export function AprovacaoPublica({ token, versao, nomeSugerido, onRecusar, onPed
     setErro("");
     if (nome.trim().length < 3) return setErro("Informe o nome completo.");
     if (cpf.replace(/\D/g, "").length !== 11) return setErro("CPF inválido: confira os dígitos.");
+    const dias = arrumarDias(preferencia.dias), diaRuim = dias.map((d) => problemaNoDia(d)).find(Boolean);
+    if (diaRuim) return setErro(`Dias de preferência: ${diaRuim[0].toLowerCase()}${diaRuim.slice(1)}`);
     if (!sigRef.current || sigRef.current.isEmpty()) {
       return setErro("Assine no quadro para confirmar.");
     }
@@ -61,7 +67,7 @@ export function AprovacaoPublica({ token, versao, nomeSugerido, onRecusar, onPed
       const res = await fetch(`/api/publico/orcamentos/${token}/aprovar`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome: nome.trim(), cpf, assinaturaUrl: dataUrl, versao }),
+        body: JSON.stringify({ nome: nome.trim(), cpf, assinaturaUrl: dataUrl, versao, ...(comDias && { dias, periodo: preferencia.periodo }) }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -168,6 +174,7 @@ export function AprovacaoPublica({ token, versao, nomeSugerido, onRecusar, onPed
             disabled={enviando || atualizando}
           />
         </div>
+        {comDias && <DiasDePreferencia valor={preferencia} onChange={setPreferencia} desligado={enviando || atualizando} />}
         <div>
           <div className="flex items-center justify-between mb-1">
             <span className="text-sm font-semibold text-ink">Assinatura</span>

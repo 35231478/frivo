@@ -190,7 +190,7 @@ export const FERRAMENTAS_CADASTRO: Ferramenta[] = [
     entrada: entradaEquipamento,
     schema: objeto({
       cliente: CLIENTE, local: texto("O local do cliente, se a pessoa disse"), tipo: { type: "string", enum: [...TIPOS], description: "Split de parede ou split sem dizer qual: AR_CONDICIONADO_SPLIT" },
-      marca: texto("A marca"), modelo: texto("O modelo, só se a pessoa disse"), capacidade: texto("Em BTU/h ou TR (ex.: 12000)"), ambiente: texto("A sala ou o setor (ex.: Sala 7)"), numeroSerie: texto("Número de série, se a pessoa disse"),
+      marca: texto("A marca"), modelo: texto("O modelo, só se a pessoa disse"), capacidade: texto("Em BTU/h, TR, HP ou kW, sem converter (ex.: 12000, 10 HP)"), ambiente: texto("A sala ou o setor (ex.: Sala 7)"), numeroSerie: texto("Número de série, se a pessoa disse"),
     }, ["cliente", "tipo"]),
     exige: [["equipamentos", "criar"]],
     executar: async (i, ctx) => (await nivelBloqueia(ctx, "novo_equipamento")) ?? prepararEquipamento(i, ctx),

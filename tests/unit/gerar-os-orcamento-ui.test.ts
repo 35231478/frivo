@@ -137,6 +137,18 @@ describe("orçamento aprovado sem OS", () => {
     expect(nav.push).toHaveBeenCalledWith("/ordens/osNova");
   });
 
+  it("obra do orçamento já criada: o aviso diz que a OS nasceu ligada a ela", async () => {
+    respostas["POST /api/orcamentos/orc1/gerar-os"] = { status: 201, corpo: { os: { id: "osNova", numero: "OS-2026-0042", obra: "OBR-7" }, jaExistia: false } };
+    await montar();
+    await abrirEEscolherEquipe();
+    await clicar($("[data-confirmar-gerar-os]"));
+    expect(posts()).toHaveLength(1);
+    expect(posts()[0].url).toBe("/api/orcamentos/orc1/gerar-os");
+    expect(posts()[0].corpo.execucao).toMatchObject({ equipeId: "eq1", tecnicoIds: ["t1"], dataAgendada: null });
+    expect(avisos.toast).toHaveBeenCalledWith("OS-2026-0042 gerada, ligada à obra OBR-7.", "sucesso");
+    expect(nav.push).toHaveBeenCalledWith("/ordens/osNova");
+  });
+
   it("já existia (outro clique/aba): toast informativo e vai para a OS existente", async () => {
     respostas["POST /api/orcamentos/orc1/gerar-os"] = { status: 200, corpo: { os: { id: "osVelha", numero: "OS-2026-0010" }, jaExistia: true } };
     await montar();

@@ -21,7 +21,7 @@ export async function concluirSemEquipamento(p: {
    */
   contexto: () => Promise<ContextoExecucao | Falha | null>;
   /** Resumo, término e quantidade da obra (o "concluir" do app); a rota da OS não manda */
-  dados?: z.infer<typeof concluirSchema>; relogio?: RelogioDaConclusao;
+  dados?: z.infer<typeof concluirSchema>; relogio?: RelogioDaConclusao & Parameters<typeof concluirAtividade>[2];
 }): Promise<ResultadoAcao<ConclusaoSemEquipamento>> {
   const { empresaId, usuarioId, osId, motivo } = p;
   const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true, status: true, semEquipamentoMotivo: true } });

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { auth } from "@/lib/auth";
 import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import {
@@ -53,7 +54,7 @@ export async function POST(_req: NextRequest, { params }: Params) {
   const { id } = await params;
   const foraDoEscopo = await escopoBarra("orcamento", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
-  const r = await solicitarCompraDosFaltantes(u.empresaId, u.id, id);
+  const r = await solicitarCompraDosFaltantes(u.empresaId, u.id, id, usuarioVeCustoDeCompra(u));
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
   return NextResponse.json(r, { status: r.acao === "criado" ? 201 : 200 });
 }

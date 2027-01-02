@@ -28,6 +28,11 @@ describe("a regra única: registroCompletoRt", () => {
     expect(registroCompletoRt({ crea: null, rnp: "2612345678" })).toBe("RNP 2612345678");
     expect(registroCompletoRt({ crea: "5012345-D/SP" })).toBe("CREA 5012345-D/SP"); // o antigo, como antes
     expect(registroCompletoRt({ crea: " ", registroUf: "", rnp: null })).toBeNull();
+    // Orçamento e proposta: a UF que o número já traz sai uma vez; a que é outra, ou não está no número, continua
+    const noOrcamento = (crea: string, registroUf: string) => registroCompletoRt({ crea, registroUf, rnp: "2612345678" }, { ufUmaVez: true });
+    for (const crea of ["CREA 12345/D-GO", "CREA-GO 12345", "CREA GO-12345/D", "CREA 12345-D/go"]) expect(noOrcamento(crea, "GO"), crea).toBe(`${crea} · RNP 2612345678`);
+    expect(noOrcamento("CREA 12345/D-GO", "SP")).toBe("CREA 12345/D-GO · UF SP · RNP 2612345678");
+    expect(noOrcamento("12345", "GO")).toBe("CREA 12345 · UF GO · RNP 2612345678");
   });
   it("o rótulo leva a UF e o RNP quando os recebe (documentos); os seletores, sem eles, ficam como antes", () => {
     expect(rotuloRt(PAULA)).toBe("Paula Rezende, Engenheira mecânica — CREA SP-506 · UF SP · RNP 2612345678");
@@ -45,26 +50,26 @@ describe("orçamento e proposta", () => {
   const empresa = { nome: "Clima Exemplo", cnpj: "12345678000190" };
   const cliente = { nome: "Cliente Exemplo", cpfCnpj: "22101333000111" };
 
-  it("o documento do orçamento: o bloco do RT mostra o registro com a UF e o RNP", async () => {
+  it("o documento do orçamento: o bloco do RT mostra o registro com o RNP e a UF uma vez só", async () => {
     const { OrcamentoDocumento } = await import("@/components/orcamento/orcamento-documento");
     const html = (rt: object | null) => {
       const d = document.createElement("div");
       d.innerHTML = renderToStaticMarkup(createElement(OrcamentoDocumento as any, { versao: "cliente", orcamento: { ...orcamento, responsavelTecnico: rt }, empresa, cliente }));
       return d;
     };
-    expect(html(PAULA).querySelector("[data-rt-documento] [data-rt-registro]")?.textContent).toBe("CREA SP-506 · UF SP · RNP 2612345678");
+    expect(html(PAULA).querySelector("[data-rt-documento] [data-rt-registro]")?.textContent).toBe("CREA SP-506, RNP 2612345678");
     // RT sem UF nem RNP: só o registro, como antes; sem registro nenhum, sem a linha
     expect(html({ nome: "Rui", crea: "CFT 9" }).querySelector("[data-rt-registro]")?.textContent).toBe("CFT 9");
     expect(html({ nome: "Rui", crea: null }).querySelector("[data-rt-documento]")).not.toBeNull();
     expect(html({ nome: "Rui", crea: null }).querySelector("[data-rt-registro]")).toBeNull();
   });
 
-  it("a proposta: a linha Responsável técnico traz nome, formação, registro, UF e RNP", async () => {
+  it("a proposta: a linha Responsável técnico traz nome, formação, registro e RNP, com a UF uma vez só", async () => {
     const { PropostaDocumento } = await import("@/components/orcamento/proposta-documento");
     const html = renderToStaticMarkup(createElement(PropostaDocumento as any, {
       orcamento: { ...orcamento, tipo: "PROPOSTA_CONTRATO" }, empresa, cliente, responsavelTecnico: PAULA, equipamentos: [],
     }));
-    expect(html).toContain("Paula Rezende, Engenheira mecânica — CREA SP-506 · UF SP · RNP 2612345678");
+    expect(html).toContain("Paula Rezende, Engenheira mecânica, CREA SP-506, RNP 2612345678");
   });
 });
 

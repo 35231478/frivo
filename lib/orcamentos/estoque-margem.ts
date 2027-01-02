@@ -6,15 +6,15 @@
  * "o que há menos o reservado". Produto que não controla estoque não tem disponível (null). Só aparece com o
  * módulo Estoque ligado (quem decide é o servidor: com ele desligado, o campo nem vem).
  *
- * CUSTO — o que o Estoque usa: o CUSTO MÉDIO (lib/estoque/custo → custosMedios), por unidade do
- * produto. Materiais do serviço usam o custo copiado na hora de orçar (snapshot, como sempre).
+ * CUSTO — o de referência (lib/estoque/custo-referencia), por unidade do produto: o CUSTO MÉDIO do estoque; sem ele, o da
+ * última nota; sem compra nenhuma, o custo informado no cadastro, e a tela diz que veio de lá. Materiais do serviço usam o custo copiado na hora de orçar (snapshot, como sempre).
  *
  * MARGEM — sobre a VENDA, como no Estoque (lib/estoque/preco → margemSobreVenda): (venda − custo) ÷ venda.
  * Lucro = venda − custo. Só entra o que tem custo conhecido: mão de obra não tem custo no sistema.
  *
  * SEGURANÇA — custo, lucro e margem são só para quem tem "Orçamentos › Ver custo e margem". Sem ela, o
  * servidor TIRA o custo do que manda ao navegador (`semCustoNosMateriais`) e, ao salvar, nunca confia no
- * custo vindo do navegador (`custoConfiavel`): mantém o gravado ou busca o custo médio.
+ * custo vindo do navegador (`custoConfiavel`): mantém o gravado ou busca o de referência.
  */
 import { margemSobreVenda } from "@/lib/estoque/preco";
 
@@ -28,8 +28,10 @@ export interface SituacaoProduto {
   /** Saldo disponível (já descontadas as reservas); null = produto que não controla estoque. Ausente = Estoque desligado. */
   disponivel?: number | null;
   unidade?: string;
-  /** Custo médio; null = nunca comprado com custo. Ausente = sem a permissão. */
+  /** O custo de compra ou, sem ele, o informado no cadastro; null = sem nenhum. Ausente = sem a permissão. */
   custo?: number | null;
+  /** O custo é o informado no cadastro do produto: a tela diz */
+  custoDoCadastro?: boolean;
 }
 
 /** Quanto falta no estoque para a quantidade do orçamento (0 = cobre; null = sem controle de estoque / sem dado). */
@@ -136,7 +138,7 @@ export function semCustoNosServicos<S extends { materiais?: readonly { custoUnit
 /**
  * O custo que o SERVIDOR grava para um material do orçamento — nunca o que veio do navegador:
  *  - material que já estava gravado neste orçamento (mesmo id e mesmo produto): mantém o custo copiado na hora de orçar;
- *  - material novo de produto do catálogo: o custo médio de agora;
+ *  - material novo de produto do catálogo: o custo de referência de agora;
  *  - material digitado à mão (sem produto): sem custo.
  */
 export function custoConfiavel(
