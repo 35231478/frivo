@@ -27,7 +27,7 @@ import { pode } from "@/lib/permissoes";
 import {
   aceiteMereceAviso, clienteNoAviso, msgAceite, msgComentario, msgConversaOs, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgNotaCancelada, msgImpedimento, msgVisitaAssumida, msgVisitaDoColega, quandoBR, msgOsCancelada, msgOsNova,
   msgAlarmeWhatsapp, msgOsOutroLocal, msgOsReagendada, msgPedidoRecebido, msgPedidoRetirado, msgDespesaCorrigida, msgCancelamentoPortal, msgComentarioCorrigido, msgRespostaOrcamento, msgAjusteOrcamento, msgOrcamentoAberto, msgDescontoDecidido, msgDescontoPedido, msgRespostaPortal, msgSolicitacaoPortal, msgFaturaAprovada, msgRelatorioAprovado, msgRelatorioParaAssinar, urlAppAtividade, urlOs,
-  TIPOS_PUSH, type MensagemPush, type QuemRecebe, type SituacaoDespesa,
+  msgVisitaJaFeita, TIPOS_PUSH, type MensagemPush, type QuemRecebe, type SituacaoDespesa,
 } from "@/lib/push/tipos";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
 import { pctBR } from "@/lib/orcamentos/aprovacao-desconto";
@@ -775,6 +775,23 @@ export async function notificarVisitaAssumida(p: { empresaId: string; atividadeI
     mensagem: (q) => (q.restrito ? doColega(q) : { ...doColega(q), url: "/atividades?hoje=1" }) });
   await enviarPush({ empresaId: p.empresaId, tipo: "VISITA_ASSUMIDA", alcance: "escritorio", registro: { tipo: "ordem", id: a.ordemServicoId }, usuarios: await usuariosDaEmpresa(p.empresaId), chave,
     mensagem: msgVisitaAssumida({ ...comum, osId: a.ordemServicoId, de: nome(p.sai), para: nome(p.entra) }) });
+}
+
+/** D-79: a visita voltou a quem já a tinha feito sem sinal: avisa quem tinha entrado no lugar */
+export async function notificarVisitaJaFeita(p: { empresaId: string; atividadeId: string; fez: string; sairam: string[] }, agora: Date = new Date()) {
+  const [a, fez] = await Promise.all([
+    prisma.atividadeOs.findFirst({ where: { id: p.atividadeId, empresaId: p.empresaId }, select: { dataAgendada: true, semHorario: true, ordemServico: { select: { numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } } } }),
+    prisma.tecnico.findFirst({ where: { id: p.fez, empresaId: p.empresaId }, select: { nome: true } }),
+  ]);
+  if (!a || !fez) return null;
+  const msg = (q: QuemRecebe) => msgVisitaJaFeita({
+    osNumero: a.ordemServico.numero, cliente: clienteNoAviso(q, nomeCliente(a.ordemServico.cliente)), quando: a.dataAgendada ? quandoBR(a.dataAgendada, !a.semHorario) : null,
+    fez: fez.nome, agora: agora.getTime(),
+  });
+  return enviarPush({
+    empresaId: p.empresaId, tipo: "OS_REAGENDADA", alcance: "pessoal", usuarios: await usuariosDosTecnicos(p.empresaId, p.sairam), chave: `ja-feita:${p.atividadeId}:${agora.getTime()}`,
+    mensagem: (q) => (q.restrito ? msg(q) : { ...msg(q), url: "/atividades?hoje=1" }),
+  });
 }
 
 /** O material lançado em campo deixou o produto negativo: um aviso por produto por dia. */

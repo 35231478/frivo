@@ -391,6 +391,14 @@ export function msgVisitaDoColega(a: { osNumero: string; cliente?: string | null
   };
 }
 
+/** D-79: a visita passou para ele, mas quem estava antes já a tinha feito sem sinal */
+export function msgVisitaJaFeita(a: { osNumero: string; cliente?: string | null; quando?: string | null; fez: string; agora: number }): MensagemPush {
+  return {
+    titulo: `${rotuloDaOs(a.osNumero)} já foi feita`, corpo: juntar(curto(a.cliente, 60), a.quando, `Feita por ${curto(a.fez, 40)}. Não precisa mais ir.`),
+    url: `/tecnico?ver=dia&aviso=${a.agora}`, tag: `ja-feita-${a.osNumero}`, acao: "Ver o dia",
+  };
+}
+
 /** A34: a ocorrência aberta, escalonada ou parada na etapa (o porquê vem em `motivo`) */
 export function msgOcorrencia(a: { id: string; motivo: string; tipo: string; titulo: string; cliente?: string | null }): MensagemPush {
   return { titulo: `${curto(a.motivo, 50)}: ${curto(a.tipo, 40)}`, corpo: juntar(a.titulo, a.cliente), url: `/ocorrencias?id=${encodeURIComponent(a.id)}`, tag: `ocorrencia-${a.id}`, acao: "Ver a pendência" };
