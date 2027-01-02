@@ -63,15 +63,17 @@ export type DadosLinhaDoTempo = {
 
 /** Os registros do histórico da OS que viram marco público (os textos gravados pelas rotas do sistema) */
 export const ACAO_ACEITO = "Solicitação aceita";
+/** A solicitação voltou para pendente (lib/solicitacoes-aceite-server): o aceite de antes dela não vale mais */
+export const ACAO_ACEITE_DESFEITO = "Aceite desfeito";
 export const ACOES_REAGENDADA = ["OS reagendada", "OS reagendada pela obra"] as const;
 export const ACOES_CANCELADA = ["OS cancelada", "Solicitação recusada"] as const;
 /** A inativação grava um sufixo nas ações em massa: casa pelo começo */
 export const ACAO_INATIVADA = "OS inativada (cancelada)";
-export const ACOES_DA_LINHA_DO_TEMPO = [ACAO_ACEITO, ...ACOES_REAGENDADA, ...ACOES_CANCELADA] as const;
+export const ACOES_DA_LINHA_DO_TEMPO = [ACAO_ACEITO, ACAO_ACEITE_DESFEITO, ...ACOES_REAGENDADA, ...ACOES_CANCELADA] as const;
 
 /** Do histórico (já filtrado pelas ações acima): quando foi aceito, se foi reagendado e quando foi cancelado */
 export function marcosDoHistorico(historico: { acao: string; criadoEm: Date | string }[]) {
-  const aceito = historico.find((h) => h.acao === ACAO_ACEITO);
+  const aceito = historico.slice(historico.map((h) => h.acao).lastIndexOf(ACAO_ACEITE_DESFEITO) + 1).find((h) => h.acao === ACAO_ACEITO);
   const canceladas = historico.filter((h) => (ACOES_CANCELADA as readonly string[]).includes(h.acao) || h.acao.startsWith(ACAO_INATIVADA));
   return {
     aceitoEm: aceito?.criadoEm ?? null,

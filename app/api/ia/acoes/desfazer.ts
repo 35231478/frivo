@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { ACAO_HISTORICO_AVISO_VISITA } from "@/lib/despacho/regras";
@@ -11,6 +11,8 @@ import { LABELS_PRIORIDADE } from "@/lib/utils";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { lerChave } from "@/lib/financeiro/conciliacao";
 import { SEM_DESFAZER } from "@/lib/ia/desfazer";
+import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { camposAntesDoAceite, estadoDoAceite, visitaJaComecou, voltarParaPendente, type CamposDoAceite } from "@/lib/solicitacoes-aceite-server";
 import { DELETE as cancelarOs, PUT as salvarOs } from "@/app/api/ordens/[id]/route";
 import { PUT as salvarAtividade } from "@/app/api/ordens/[id]/atividades/[atividadeId]/route";
 import { DELETE as cancelarOrcamento } from "@/app/api/orcamentos/[id]/route";
@@ -49,6 +51,7 @@ type Passo =
   | { op: "anexo"; lado: Lado; id: string; anexoId: string }
   | { op: "visita"; osId: string; id: string; corpo: Record<string, unknown> }
   | { op: "os"; id: string; corpo: Record<string, unknown> }
+  | { op: "aceite"; osId: string; id: string; antes: CamposDoAceite }
   | { op: "cancelar_os" | "orcamento" | "cliente" | "local" | "equipamento" | "transferencia" | "acordo" | "fatura" | "despesa"; id: string }
   | { op: "conciliacao"; pares: [item: string, modo: "MANTER" | "ESTORNAR" | "EXCLUIR"][] };
 
@@ -102,6 +105,7 @@ async function estadoDoPasso(p: Passo, empresaId: string): Promise<unknown> {
     case "reabrir": return contasDe(p.lado, p.ids, empresaId);
     case "anexo": return (await anexosDe(p.lado, p.id, empresaId)).includes(p.anexoId);
     case "visita": return visitaDe(p.id, empresaId);
+    case "aceite": return estadoDoAceite(empresaId, p.osId);
     case "os": case "cancelar_os": return osDe(p.id, empresaId);
     case "orcamento": return prisma.orcamento.findFirst({ where: { id: p.id, empresaId }, select: { status: true, totalGeral: true } });
     case "cliente": return prisma.cliente.findFirst({ where: { id: p.id, empresaId }, select: { ativo: true, _count: { select: { unidades: true, ordensServico: true, orcamentos: true, contratos: true, contasReceber: true } } } });
@@ -127,6 +131,7 @@ interface Antes {
   visita?: Awaited<ReturnType<typeof visitaDe>>;
   os?: Awaited<ReturnType<typeof osDe>>;
   anexos?: string[];
+  aceite?: CamposDoAceite | null;
 }
 
 export async function fotoDeAntes(c: ConteudoProposta, ctx: ContextoIA): Promise<Antes> {
@@ -135,6 +140,7 @@ export async function fotoDeAntes(c: ConteudoProposta, ctx: ContextoIA): Promise
   const { empresaId } = ctx;
   if (/^(baixar|vencimento|trocar_conta)_/.test(c.tipo)) return { contas: await contasDe(ladoDe(c.tipo), d.lote ? d.lote.ids : [String(d.contaId)], empresaId) };
   if (c.tipo === "agendar_visita" || c.tipo === "trocar_tecnico" || c.tipo === "cancelar_visita") return { visita: await visitaDe(String(d.atividadeId), empresaId) };
+  if (c.tipo === "aceitar_chamado") return { aceite: await camposAntesDoAceite(empresaId, String(d.ordemServicoId)) };
   if (c.tipo === "ajustar_os") return { os: await osDe(String(d.ordemServicoId), empresaId) };
   if (c.tipo === "anexar_pagar" || c.tipo === "anexar_receber") return { anexos: await anexosDe(ladoDe(c.tipo), String(d.contaId), empresaId) };
   return {};
@@ -197,6 +203,15 @@ async function planejar(c: ConteudoProposta, antes: Antes, registro: string, ids
     case "nova_visita": {
       const v = await visitaDe(registro, empresaId);
       return v && { passos: [{ op: "visita", osId: String(d.ordemServicoId), id: v.id, corpo: { status: "CANCELADA" } }], texto: `A visita de ${quandoVisita(v)} fica cancelada.`, feito: `Visita da ${v.ordemServico.numero} de ${quandoVisita(v)} cancelada.` };
+    }
+    case "aceitar_chamado": {
+      const osId = String(d.ordemServicoId), v = await visitaDe(registro, empresaId);
+      if (!antes.aceite || !v) return null;
+      return {
+        passos: [{ op: "aceite", osId, id: v.id, antes: antes.aceite }],
+        texto: `A solicitação ${d.numero} volta para pendente e a visita de ${quandoVisita(v)} fica cancelada. Só enquanto a visita não começou.${avisado ? " O e-mail enviado ao cliente não volta." : ""}`,
+        feito: `Solicitação ${d.numero} de volta para pendente. Visita de ${quandoVisita(v)} cancelada.`,
+      };
     }
     case "ajustar_os": {
       const id = String(d.ordemServicoId), o = antes.os, agora = await osDe(id, empresaId);
@@ -303,8 +318,10 @@ export async function montarVolta(c: ConteudoProposta, antes: Antes, r: { regist
 const comId = (id: string) => ({ params: Promise.resolve({ id }) });
 
 /** Cada chamada do passo, na ordem. Uma a uma: a que falhar para o resto */
-function chamadas(p: Passo, a: Ajuda): (() => Promise<Response>)[] {
+function chamadas(p: Passo, ctx: ContextoIA, a: Ajuda): (() => Promise<Response>)[] {
   switch (p.op) {
+    case "aceite": return [async () => await escopoBarra("ordem", p.osId)
+      ?? (await voltarParaPendente({ empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, osId: p.osId, visitaId: p.id, antes: p.antes }) ? NextResponse.json({ ok: true }) : NextResponse.json({ erro: MSG_MUDOU_DEPOIS }, { status: 409 }))];
     case "estornar": return p.pares.map(([conta, baixa]) => () => (p.lado === "pagar"
       ? estornarPagamento(a.pedido(`/api/contas-pagar/${conta}/pagamentos/estornar`, "POST", { pagamentoId: baixa, motivo: MOTIVO }), comId(conta))
       : estornarRecebimento(a.pedido(`/api/contas-receber/${conta}/recebimentos/estornar`, "POST", { recebimentoId: baixa, motivo: MOTIVO }), comId(conta))));
@@ -333,8 +350,13 @@ async function recusaDoLote(r: Response): Promise<string | null> {
 }
 
 export async function executarVolta(tipo: TipoAcao, v: Volta, ctx: ContextoIA, a: Ajuda) {
+  // O motivo certo antes do geral: quem aceitou precisa saber que a visita já começou
+  for (const p of v.passos) {
+    const comecou = p.op === "aceite" && await visitaJaComecou(ctx.empresaId, p.osId, p.id);
+    if (comecou) return { ok: false as const, erro: `${comecou} A solicitação não volta para pendente.`, status: 409 };
+  }
   if (await marcar(v.passos, ctx.empresaId) !== v.marca) return { ok: false as const, erro: MSG_MUDOU_DEPOIS, status: 409 };
-  const filas = v.passos.flatMap((p) => chamadas(p, a).map((chamar) => ({ p, chamar })));
+  const filas = v.passos.flatMap((p) => chamadas(p, ctx, a).map((chamar) => ({ p, chamar })));
   let feitas = 0;
   for (const { p, chamar } of filas) {
     const r = await chamar();
@@ -344,7 +366,7 @@ export async function executarVolta(tipo: TipoAcao, v: Volta, ctx: ContextoIA, a
     // Parou no meio: diz o que ficou por fazer, sem fingir que voltou tudo
     return { ok: true as const, feito: { texto: `Desfeito em parte. Confira na tela: ${erro}`, ...(v.href && { href: v.href }) }, registro: tipo };
   }
-  const daOs = v.passos.find((p) => p.op === "visita" || p.op === "os");
+  const daOs = v.passos.find((p) => p.op === "visita" || p.op === "os" || p.op === "aceite");
   if (daOs) {
     await notaNoHistorico("osId" in daOs ? daOs.osId : (daOs as { id: string }).id, ctx, `Desfeito: ${v.feito} ${a.nota}`);
   }

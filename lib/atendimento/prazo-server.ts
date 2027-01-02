@@ -84,9 +84,21 @@ export async function fixarLimitesDaOs(db: Db, osId: string): Promise<{ comparec
   if (!os) return { comparecerAte: null, resolverAte: null };
   const limites = await limitesPrometidos(db, os);
   if (!mesmo(limites.comparecerAte, os.atendimentoComparecerAte) || !mesmo(limites.resolverAte, os.atendimentoResolverAte)) {
-    await db.ordemServico.update({ where: { id: osId }, data: { atendimentoComparecerAte: limites.comparecerAte, atendimentoResolverAte: limites.resolverAte } });
+    await gravarLimites(db, osId, limites);
   }
   return limites;
+}
+/** O único ponto que escreve os dois limites */
+const gravarLimites = (db: Db, osId: string, limites: { comparecerAte: Date | null; resolverAte: Date | null }) =>
+  db.ordemServico.update({ where: { id: osId }, data: { atendimentoComparecerAte: limites.comparecerAte, atendimentoResolverAte: limites.resolverAte } });
+
+/** Os dois limites como estão gravados: o que se guarda antes do aceite para devolver se ele for desfeito */
+export const SELECT_LIMITES_DA_OS = { atendimentoComparecerAte: true, atendimentoResolverAte: true } satisfies Prisma.OrdemServicoSelect;
+/** O aceite desfeito: a solicitação volta com os limites que tinha enquanto pendente. O resto dos campos é de quem chama */
+export async function devolverLimitesDaOs<T extends { atendimentoComparecerAte: Date | null; atendimentoResolverAte: Date | null }>(db: Db, osId: string, antes: T) {
+  const { atendimentoComparecerAte: comparecerAte, atendimentoResolverAte: resolverAte, ...campos } = antes;
+  await gravarLimites(db, osId, { comparecerAte, resolverAte });
+  return campos;
 }
 
 /**
