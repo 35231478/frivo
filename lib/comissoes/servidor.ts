@@ -14,7 +14,7 @@ import { medicoesDasOrigens, type OrigemDaFatura } from "@/lib/faturamento-os";
 import { aplicarTetos, inicioDoMesSeguinte, type Excedente, type TetoComissao } from "./executor";
 import { retornoDiasDaEmpresa } from "@/lib/desempenho/retorno-dias-server";
 import { recebidoPelaRenegociacao } from "@/lib/financeiro/recebido-renegociado-server";
-import { ultimosCustosOuMedios } from "@/lib/estoque/custo";
+import { custosMedios } from "@/lib/estoque/custo";
 import { valorDesconto } from "@/lib/orcamentos/calculo";
 import {
   VENDA_VIVA, alvoLiberado, liberacaoPorMes, baseDaFracao, vendaTodaFaturada, ateOFimDaCompetencia, dentroDaCompetencia, inicioDaCompetenciaBR, fimDaCompetenciaBR, chaveDaRegra, dataDeEmissao, lerVencimento, faturaFoiCancelada, fracoesEmitidas, fracoesDoPeriodo, valorNoPeriodo, type FracoesDoPeriodo, ultimaEmissaoNoPeriodo, vendaComFaturaCancelada, type FaturaDaVenda, comissoesDaVenda, entradasDaFatura, inicioDaCompetencia, vistaPadrao, comissoesPorPessoa, descricaoDaRegra, fimDaCompetencia, fracaoRecebida, itensDaVenda, noPeriodo,
@@ -126,9 +126,9 @@ export async function gerarComissoesDoOrcamento(
   const quando = na?.quando ?? ((cfg?.comissaoQuando ?? "RECEBIMENTO") as Quando);
   const liquida = na?.liquidaImpostos ?? cfg?.comissaoLiquidaImpostos ?? false;
 
-  // O custo de cada item (só servidor): serviço = materiais inclusos; peça = custo do material de origem ou último custo de compra (sem compra, o custo médio)
+  // O custo de cada item (só servidor): serviço = materiais inclusos; peça = custo do material de origem ou o custo médio do estoque de hoje. Fica congelado na comissão
   const avulsos = o.produtos.filter((p) => !p.material && p.produtoId).map((p) => p.produtoId!);
-  const custos = avulsos.length ? await ultimosCustosOuMedios(empresaId, avulsos) : new Map<string, number>();
+  const custos = avulsos.length ? await custosMedios(empresaId, avulsos, db) : new Map<string, number>();
   const subS = o.servicos.reduce((s, l) => s + num(l.valorTotal), 0);
   const subP = o.produtos.reduce((s, l) => s + num(l.valorTotal), 0);
   const itens = itensDaVenda({

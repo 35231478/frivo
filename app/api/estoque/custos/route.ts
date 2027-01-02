@@ -5,7 +5,7 @@ import { custosParaTela } from "@/lib/estoque/composicao-server";
 import { podeVerCustoDeCompra } from "@/lib/estoque/custo-acesso";
 
 /**
- * GET /api/estoque/custos?ids=a,b,c → { custos: { [produtoId]: ultimoCustoDeCompra } }
+ * GET /api/estoque/custos?ids=a,b,c → { custos: { [produtoId]: custoDeReferencia } }
  * Custo de referência dos produtos (E3.2: custo do kit e dos materiais inclusos no serviço). Só produtos da
  * empresa da sessão; quem não tem compra com custo não aparece.
  * Custo de compra é dado restrito (lib/estoque/custo-acesso): só quem tem Estoque › visualizar ou

@@ -9,7 +9,7 @@
  *     - o resto (notas sem produto, compras em campo, mão de obra, despesas, contas) vai para os capítulos do grupo dele,
  *       na proporção do orçado; sem capítulo do grupo, fica em "Fora da planilha".
  *  - COMPROMETIDO: o que falta chegar dos pedidos de compra abertos da obra (pelo valor estimado do item; sem ele, pelo
- *    último custo de compra), distribuído como o material.
+ *    custo médio do estoque), distribuído como o material.
  *  - PROJETADO de cada capítulo: o maior entre o orçado e o realizado + comprometido (o capítulo que estourou leva o
  *    estouro para o fim; o que está abaixo ainda deve gastar o orçado).
  *  - MARGEM REAL ATÉ AGORA: (a receita até agora − o realizado) ÷ a receita até agora. A receita até agora é o medido

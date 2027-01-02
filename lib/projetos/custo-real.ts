@@ -2,8 +2,8 @@
  * PROJETOS / OBRAS (O-3, PR B) — o CUSTO REAL da obra. Regras PURAS (sem banco). Cada real entra uma vez só, de uma fonte
  * só:
  *  - MATERIAL:
- *     - o consumo nas OS da obra que SAIU DO ESTOQUE (o razão do Estoque), cada saída pelo último custo de compra
- *       até a hora dela, e o estorno pelo custo da saída que ele desfaz (lib/estoque/custo-os, a mesma da Margem);
+ *     - o consumo nas OS da obra que SAIU DO ESTOQUE (o razão do Estoque), cada saída pelo custo médio do estoque
+ *       na hora dela, e o estorno pelo custo da saída que ele desfaz (lib/estoque/custo-os, a mesma da Margem);
  *     - os itens das notas de compra lançadas ligados à obra que NÃO entraram no estoque (sem produto, produto que não
  *       controla estoque, ou Estoque desligado). O item que entrou no estoque NÃO conta pela nota: conta quando é usado
  *       (é isso que impede o custo em dobro);

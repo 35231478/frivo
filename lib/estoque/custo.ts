@@ -99,9 +99,10 @@ export const lancamentosDiretos = (empresaId: string, ids: string[], db: Prisma.
  * do mapa (a tela mostra "—"). Quem chama confere antes se a pessoa pode ver custo (lib/estoque/custo-acesso).
  *
  * É o CUSTO DE REFERÊNCIA do sistema (decisões do Edione em 07/12 e 09/12): contagem, preço de venda pela margem, kit e
- * composição, custo dos materiais do orçamento e da OS (a base da margem e da comissão) e o custo mostrado ao escolher o
- * produto na nota de compra (a base do aviso "o custo mudou"). O que já foi gravado (custo do material no orçamento, na
- * OS, comissão) não é recalculado. O último custo (ultimosCustos, acima) fica para a exportação e a estimativa de compra.
+ * composição, custo dos materiais do orçamento e da OS (a base da margem), comissão sobre o lucro, comprometido da obra
+ * (os dois últimos desde 02/01/2027) e o custo mostrado ao escolher o produto na nota de compra (a base do aviso "o
+ * custo mudou"). O que já foi gravado (custo do material no orçamento, na OS, comissão) não é recalculado. O último custo
+ * (ultimosCustos, acima) fica só para a exportação do estoque.
  * `excetoNotaId` ignora as entradas desta nota; `antesDe` olha só o que entrou antes (a nota já lançada compara com o
  * custo médio de antes dela). O kit de produtos não tem entrada: vale a soma do custo médio dos itens dele.
  */
@@ -126,14 +127,4 @@ export async function custosMedios(
     }
   }
   return medios;
-}
-
-/**
- * O último custo de compra e, no produto que nunca foi comprado, o custo médio: o do Saldo inicial da planilha entra num
- * lançamento de quantidade 0, que não é compra. Para a comissão sobre o lucro e o comprometido da obra.
- */
-export async function ultimosCustosOuMedios(empresaId: string, produtoIds: string[]): Promise<Map<string, number>> {
-  const custos = await ultimosCustos(empresaId, produtoIds);
-  for (const [id, custo] of await custosMedios(empresaId, produtoIds.filter((id) => !custos.has(id)))) custos.set(id, custo);
-  return custos;
 }

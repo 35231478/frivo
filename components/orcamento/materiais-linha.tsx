@@ -251,7 +251,7 @@ export function MateriaisLinha({ item, clienteId, tabelaDoClienteId = null, cata
             {r.quantasPecas > 0 && <p className="text-ink-muted" data-resumo-a-parte={r.quantasPecas}><Package className="inline w-3 h-3 mr-1" aria-hidden />{r.quantasPecas} {regra === "A_PARTE" ? (r.quantasPecas === 1 ? "item vai" : "itens vão") : (r.quantasPecas === 1 ? "peça vai" : "peças vão")} como linha de produto, cobrada à parte: <strong className="tabular-nums">{formatarMoeda(r.pecas)}</strong></p>}
             {verCusto && <p className="flex items-center gap-1 text-ink-subtle" data-custo-interno={r.custoTotal}>
               <span>Custo interno: {formatarMoeda(r.custoTotal)}{r.semCusto > 0 ? ` · ${r.semCusto} sem custo` : ""}</span>
-              <Dica rotulo="Custo interno" texto="Último custo de compra dos materiais. Só para a margem: não entra no preço nem aparece para o cliente." />
+              <Dica rotulo="Custo interno" texto="Custo médio do estoque dos materiais. Sem ele, vale o da última nota ou o informado no cadastro. Só para a margem: não entra no preço nem aparece para o cliente." />
             </p>}
           </div>
         </div>
