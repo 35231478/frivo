@@ -9,7 +9,7 @@ import { rotaDoLink } from "@/lib/publico/limite-do-link-server";
 
 /**
  * O orçamento pelo link público (JSON). Só o que o cliente vê no documento: nada de observações
- * internas, CPF de quem assinou, IPs, navegador ou dados de quem criou. Abrir conta como
+ * internas, CPF de quem assinou, CPF/CNPJ e contato do cliente, IPs, navegador ou dados de quem criou. Abrir conta como
  * visualização (a não ser que seja alguém da própria empresa logado).
  */
 async function responder(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
@@ -32,7 +32,7 @@ async function responder(req: NextRequest, { params }: { params: Promise<{ token
       },
       cliente: {
         select: {
-          nome: true, nomeFantasia: true, cpfCnpj: true, email: true, telefone: true,
+          nome: true, nomeFantasia: true,
           endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true,
         },
       },
