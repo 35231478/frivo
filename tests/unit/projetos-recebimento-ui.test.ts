@@ -86,6 +86,21 @@ describe("o plano de recebimento", () => {
     expect(texto($("[data-pelas-medicoes]"))).toBe("Pelas medições: R$ 486.500,00");
   });
 
+  it("com aditivo aprovado, o plano usa o valor vigente: o bloco, Pelas medições, Tudo na entrega, Gerar parcelas e o aviso", async () => {
+    respostas[`GET ${BASE}`] = { status: 200, corpo: PLANO({ aditivos: { valor: 8000, vigente: 494500 } }) };
+    await montar();
+    expect([texto($("[data-valor-fechado]")), texto($("[data-valor-original]"))]).toEqual(["R$ 494.500,00", "Original: R$ 486.500,00"]);
+    await escolher($("[data-campo-plano]"), "MEDICAO");
+    expect(texto($("[data-pelas-medicoes]"))).toBe("Pelas medições: R$ 494.500,00");
+    await escolher($("[data-campo-plano]"), "ENTRADA_PARCELAS");
+    await clicar($("[data-gerar-parcelas]"));
+    expect($<HTMLInputElement>("[data-gerar-total]")!.value).toBe("494.500,00");
+    await escolher($("[data-campo-plano]"), "ENTREGA");
+    expect(campo(0, "valor")!.value).toBe("494.500,00");
+    await digitar(campo(0, "valor"), "486.500,00");
+    expect(texto($("[data-aviso-plano]"))).toBe("O plano soma R$ 486.500,00: R$ 8.000,00 abaixo do valor vigente (contrato + aditivos).");
+  });
+
   it("gerar a entrada e as parcelas (o centavo na última); o aviso do total; o que vai ao servidor", async () => {
     respostas[`PUT ${BASE}`] = { status: 200, corpo: PLANO({ plano: "ENTRADA_PARCELAS" }) };
     await montar();
