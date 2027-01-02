@@ -37,7 +37,7 @@ export function PagamentoOrcamento({ pagamento }: { pagamento: PagamentoDoOrcame
       {atual && (
         <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_auto] md:gap-8" data-pagamento-atual={atual.boleto ? "boleto" : "pix"}>
           <div className="min-w-0 space-y-5">
-            <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
               <div>
                 <p className="text-sm text-ink-muted">{atual.rotulo}</p>
                 <p className="text-2xl font-bold text-ink tabular-nums" data-pagamento-valor>{formatarMoeda(atual.valor)}</p>
