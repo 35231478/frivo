@@ -32,6 +32,7 @@ import { MarcarPerda, SEM_PERMISSAO_PERDAS } from "@/components/financeiro/conta
 import { PerdaEmLote } from "@/components/financeiro/perda-em-lote";
 import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
+import { pilulasEmUso, useMaisFiltrosCelular } from "@/components/relatorios/mais-filtros-celular";
 import { CabecalhoRelatorio, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { FaixaPilulas, FiltrarPeriodoPor } from "@/components/relatorios/pilulas-filtro";
@@ -84,6 +85,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
   const router = useRouter();
   const navegar = useNavegarRelatorio(URL_INADIMPLENTES);
   const doEndereco: Record<string, string | null> = periodo ? { ...paramsDoPeriodo(periodo), ...(periodo.tipo === "todos" && { periodo: null }), base: base === BASE_INADIMPLENTES ? null : base, ...filtrosParaUrl(filtros) } : {};
+  const maisFiltros = useMaisFiltrosCelular(pilulasEmUso(filtros) + (base === BASE_INADIMPLENTES ? 0 : 1));
   const { pode } = usePermissoes();
   const podePerdas = pode("financeiro", "perdas");
   const [aba, setAba] = useState<AbaInadimplentes>(abaInicial);
@@ -168,7 +170,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
 
   return (
     <div className="space-y-3">
-      <CabecalhoRelatorio id="inadimplentes" cartaoUnico={false} semVolta titulo={NOME_TELA}
+      <CabecalhoRelatorio id="inadimplentes" compacto cartaoUnico={false} semVolta titulo={NOME_TELA}
         sub={<span data-posicao>Contas a receber vencidas em aberto em {dia(hoje)}, por cliente</span>}
         acoes={<><AtualizarRelatorio /><div className="flex items-center gap-2 flex-wrap" data-botoes-inadimplentes>
           {pode("financeiro", "fluxoCaixa") && <Link href="/financeiro/extrato" className={botao} data-abrir-extrato><ScrollText className="w-4 h-4" /> Extrato</Link>}
@@ -187,26 +189,14 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
       <GavetaCobrancas aberta={cobrancas} onFechar={() => setCobrancas(false)} />
 
       {periodo && (
-        <>
-          <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-inadimplentes>
-            <BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos rotulo={ROTULO_BASE[base]} dica={AJUDA_BASE[base]} />
+        <div className="card px-3 py-2.5 flex flex-wrap items-end gap-2 [&_[data-base-periodo]]:w-32 md:[&_[data-pilulas-relatorio]]:min-h-10" data-barra-inadimplentes>
+          <BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos rotulo={ROTULO_BASE[base]} dica={AJUDA_BASE[base]} />
+          <div {...maisFiltros.campos}>
             <FiltrarPeriodoPor base={base} padrao={BASE_INADIMPLENTES} navegar={navegar} />
+            <FaixaPilulas filtros={filtros} navegar={navegar} />
           </div>
-          <FaixaPilulas filtros={filtros} navegar={navegar} />
-        </>
-      )}
-
-      {/* Como no Conta Azul: a chamada da tela à esquerda e o total à direita (os oito cartões viraram esta linha e o filtro de atraso) */}
-      <div className="card px-4 py-3 flex items-center justify-between gap-x-6 gap-y-2 flex-wrap" data-resumo-inadimplentes>
-        <div className="min-w-0">
-          <h2 className="section-title">{MSG_INADIMPLENTES.chamada}</h2>
-          <p className="text-sm text-ink-muted" data-resumo-atraso>
-            {plural(analise.clientes.length, "cliente", "clientes")} · {plural(analise.parcelas, "conta vencida", "contas vencidas")}
-            {analise.parcelas > 0 && <> · atraso médio de {dias(analise.atrasoMedio)}</>}
-          </p>
         </div>
-        <p className="text-sm text-ink-muted whitespace-nowrap sm:text-right" data-numero="total">Total em aberto <span className="block text-xl font-semibold tabular-nums text-atrasado"><ValorQueCabe texto={formatarMoeda(analise.total)} /></span></p>
-      </div>
+      )}
 
       {/* As abas e, à direita na mesma linha, a pesquisa (no celular, a pesquisa vem embaixo) */}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-4 sm:border-b sm:border-surface-border" data-linha-abas>
@@ -219,30 +209,47 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
             </button>
           ))}
         </div>
-        <label className="relative w-full sm:w-80 sm:mb-1.5">
+        {/* No celular, "Mais filtros" fica ao lado da pesquisa; os filtros abrem no cartão do período, logo acima */}
+        <div className="flex items-center gap-2 sm:mb-1.5">
+        <label className="relative flex-1 min-w-0 sm:w-80">
           <span className="sr-only">Pesquisar cliente ou conta</span>
           <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
-          <input type="search" value={busca} onChange={(e) => trocarBusca(e.target.value)} placeholder="Pesquisar por cliente ou conta"
-            className="input-base w-full pl-9" data-busca-inadimplentes />
+          <input type="search" value={busca} onChange={(e) => trocarBusca(e.target.value)} placeholder="Cliente ou conta"
+            className="input-base w-full pl-9 max-sm:pr-2 text-ellipsis" data-busca-inadimplentes />
         </label>
+        {periodo && maisFiltros.botao}
+        </div>
       </div>
 
       <section className="card overflow-hidden" data-tabela-inadimplentes>
-        {(!emResolvidas || filtrando) && <header className="flex items-center gap-3 flex-wrap px-4 py-3 border-b border-surface-border">
-          {!emResolvidas && (
-            <Select value={faixa ?? ""} onChange={(e) => trocarFaixa(ehFaixaAtraso(e.target.value) ? e.target.value : null)} aria-label="Dias de atraso" className="w-full sm:w-72" data-filtro-atraso>
-              <option value="">Qualquer atraso</option>
-              {analise.faixas.map((f) => <option key={f.id} value={f.id}>{f.rotulo} · {formatarMoeda(f.valor)} ({plural(f.parcelas, "conta", "contas")})</option>)}
-            </Select>
+        {/* Como no Conta Azul, embaixo das abas: a chamada à esquerda e o total à direita; no meio, o filtro de atraso e o recolher */}
+        <header className="flex items-center gap-x-3 gap-y-2 flex-wrap px-4 py-2.5 border-b border-surface-border">
+          <div className="min-w-0 mr-auto max-sm:flex-1" data-resumo-inadimplentes>
+            <h2 className="section-title max-sm:!text-sm">{MSG_INADIMPLENTES.chamada}</h2>
+            <p className="text-sm max-sm:text-xs text-ink-muted" data-resumo-atraso>
+              {plural(analise.clientes.length, "cliente", "clientes")} · {plural(analise.parcelas, "conta vencida", "contas vencidas")}
+              {analise.parcelas > 0 && <> · atraso médio de {dias(analise.atrasoMedio)}</>}
+            </p>
+          </div>
+          <p className="text-xs text-ink-muted whitespace-nowrap text-right sm:order-last sm:ml-2" data-numero="total">Total em aberto <span className="block text-xl max-sm:text-base font-semibold tabular-nums text-atrasado"><ValorQueCabe texto={formatarMoeda(analise.total)} /></span></p>
+          {(!emResolvidas || filtrando) && (
+            <div className="flex items-center gap-2 max-sm:w-full max-sm:flex-wrap">
+              {!emResolvidas && (
+                <Select value={faixa ?? ""} onChange={(e) => trocarFaixa(ehFaixaAtraso(e.target.value) ? e.target.value : null)} aria-label="Dias de atraso" className="sm:w-60 max-sm:flex-1 max-sm:min-w-0" data-filtro-atraso>
+                  <option value="">Qualquer atraso</option>
+                  {analise.faixas.map((f) => <option key={f.id} value={f.id}>{f.rotulo} · {formatarMoeda(f.valor)} ({plural(f.parcelas, "conta", "contas")})</option>)}
+                </Select>
+              )}
+              {filtrando && <button type="button" onClick={limpar} className={cn(botao, "whitespace-nowrap")} data-limpar-filtro><X className="w-4 h-4" /> Limpar filtro</button>}
+              {!emResolvidas && (
+                <button type="button" onClick={() => setFechados(todosAbertos ? new Set(clientes.map((c) => c.clienteId)) : new Set())}
+                  disabled={clientes.length === 0} className={cn(botao, "whitespace-nowrap")} data-expandir-todos>
+                  {todosAbertos ? "Recolher tudo" : "Expandir tudo"}
+                </button>
+              )}
+            </div>
           )}
-          {filtrando && <button type="button" onClick={limpar} className={botao} data-limpar-filtro><X className="w-4 h-4" /> Limpar filtro</button>}
-          {!emResolvidas && (
-            <button type="button" onClick={() => setFechados(todosAbertos ? new Set(clientes.map((c) => c.clienteId)) : new Set())}
-              disabled={clientes.length === 0} className={cn(botao, "sm:ml-auto")} data-expandir-todos>
-              {todosAbertos ? "Recolher tudo" : "Expandir tudo"}
-            </button>
-          )}
-        </header>}
+        </header>
         {emResolvidas ? (
           <TabelaResolvidas lista={resolvidasNaTela} filtrando={filtrando} onLimpar={limpar} />
         ) : clientes.length === 0 ? (
@@ -269,13 +276,30 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
                 return (
                   <tbody key={c.clienteId} className="divide-y divide-surface-border border-t border-surface-border" data-grupo-cliente={c.clienteId}>
                     <tr data-cliente-inadimplente={c.clienteId} className="bg-surface-alt/40">
-                      <td colSpan={6} className="px-4 py-2.5">
+                      <td className="px-4 py-1.5">
+                        {aberto && podePerdas && (
+                          <label className={AREA_CAIXA_MARCAR}>
+                            <input type="checkbox" checked={doCliente.length === c.parcelas.length} onChange={(e) => marcar(c.parcelas.map((p) => p.id), e.target.checked)}
+                              className={CAIXA_MARCAR} aria-label={`Marcar todas as contas de ${c.nome}`} data-marcar-cliente={c.clienteId} />
+                          </label>
+                        )}
+                      </td>
+                      <td colSpan={5} className="pl-3 pr-4 py-1.5">
                         <div className="flex items-center gap-2 min-w-0">
-                          <Link href={hrefVencidasDoCliente(c.clienteId)} className="font-semibold text-ink hover:text-primary-700 hover:underline truncate"
-                            title="Ver as vencidas do cliente no Contas a receber" data-vencidas-cliente>{c.nome}</Link>
-                          <span className="shrink-0 rounded-full bg-surface-alt border border-surface-border px-2 text-xs tabular-nums text-ink-muted" title={plural(c.parcelas.length, "conta", "contas")} data-numero-contas>{c.parcelas.length}</span>
-                          <span className="hidden lg:inline text-xs text-ink-muted whitespace-nowrap">maior atraso {dias(c.maiorAtraso)} · {c.percentual.toLocaleString("pt-BR")}% do total</span>
-                          <span className="ml-auto text-sm text-ink-muted whitespace-nowrap">Total: <span className="font-semibold tabular-nums text-atrasado">{formatarMoeda(c.total)}</span></span>
+                          {/* A seleção na linha do cliente; sem espaço, desce para a de baixo */}
+                          <div className="flex flex-1 flex-wrap items-center gap-x-5 gap-y-1 min-w-0">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <Link href={hrefVencidasDoCliente(c.clienteId)} className="font-semibold text-ink hover:text-primary-700 hover:underline overflow-hidden text-ellipsis whitespace-nowrap"
+                                title="Ver as vencidas do cliente no Contas a receber" data-vencidas-cliente>{c.nome}</Link>
+                              <span className="shrink-0 rounded-full bg-surface-alt border border-surface-border px-2 text-xs tabular-nums text-ink-muted" title={plural(c.parcelas.length, "conta", "contas")} data-numero-contas>{c.parcelas.length}</span>
+                              <span className="hidden lg:inline text-xs text-ink-muted whitespace-nowrap">maior atraso {dias(c.maiorAtraso)} · {c.percentual.toLocaleString("pt-BR")}% do total</span>
+                            </div>
+                            {aberto && podePerdas && (
+                              <BarraSelecao marcadas={doCliente.length} cliente={c.clienteId} onRenegociar={() => setAcao({ tipo: "renegociar", cliente: c, contas: doCliente })}
+                                onPerda={() => setAcao({ tipo: "perdas", cliente: c, parcelas: c.parcelas.filter((p) => marcadas.has(p.id)) })} />
+                            )}
+                          </div>
+                          <span className="text-sm text-ink-muted whitespace-nowrap">Total: <span className="font-semibold tabular-nums text-atrasado">{formatarMoeda(c.total)}</span></span>
                           <MenuAcoes rotulo={`Ações de ${c.nome}`} dadosGatilho={{ "data-acoes-cliente": c.clienteId }}>
                             {itensCliente(c)}
                           </MenuAcoes>
@@ -287,20 +311,6 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
                         </div>
                       </td>
                     </tr>
-                    {aberto && podePerdas && (
-                      <tr data-selecao-cliente={c.clienteId}>
-                        <td className="px-4 py-2">
-                          <label className={AREA_CAIXA_MARCAR}>
-                            <input type="checkbox" checked={doCliente.length === c.parcelas.length} onChange={(e) => marcar(c.parcelas.map((p) => p.id), e.target.checked)}
-                              className={CAIXA_MARCAR} aria-label={`Marcar todas as contas de ${c.nome}`} data-marcar-cliente={c.clienteId} />
-                          </label>
-                        </td>
-                        <td colSpan={5} className="px-3 py-2">
-                          <BarraSelecao marcadas={doCliente.length} cliente={c.clienteId} onRenegociar={() => setAcao({ tipo: "renegociar", cliente: c, contas: doCliente })}
-                            onPerda={() => setAcao({ tipo: "perdas", cliente: c, parcelas: c.parcelas.filter((p) => marcadas.has(p.id)) })} />
-                        </td>
-                      </tr>
-                    )}
                     {aberto && c.parcelas.map((p) => (
                       <tr key={p.id} data-parcela-vencida={p.id} className={cn(marcadas.has(p.id) && "bg-primary-50")}>
                         <td className="px-4 py-2">
@@ -318,7 +328,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
                           {p.emailDevolvido && <span className="block text-xs text-atencao-texto" data-email-devolvido>{EMAIL_DEVOLVIDO}</span>}
                           {p.andamento && <span className="block text-xs text-primary-700" data-andamento={p.andamento.tipo}>{p.andamento.texto}</span>}
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap tabular-nums">{dia(p.vencimento)} <span className="block text-xs text-atrasado">{dias(p.dias)} de atraso</span>{p.semJuros && <span className="block text-xs text-ink-muted" data-sem-juros>{p.semJuros}</span>}</td>
+                        <td className="px-3 py-2 whitespace-nowrap tabular-nums">{dia(p.vencimento)} <span className="block xl:inline xl:ml-1.5 text-xs text-atrasado">{dias(p.dias)} de atraso</span>{p.semJuros && <span className="block text-xs text-ink-muted" data-sem-juros>{p.semJuros}</span>}</td>
                         <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{formatarMoeda(p.saldo)}</td>
                         <td className="px-3 py-2 text-center">{botaoHistorico(c, p)}</td>
                         <td className="px-4 py-2 text-right">
@@ -348,7 +358,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
               const aberto = !fechados.has(c.clienteId);
               const doCliente = marcadasDo(c);
               return (
-                <li key={c.clienteId} className="px-4 py-3" data-cartao-cliente={c.clienteId}>
+                <li key={c.clienteId} className="px-3 py-2.5" data-cartao-cliente={c.clienteId}>
                   <div className="flex items-start gap-2">
                     <button type="button" onClick={() => alternar(c.clienteId)} aria-expanded={aberto} className="flex-1 min-w-0 text-left" data-abrir-cartao>
                       <span className="flex items-center gap-1 font-medium text-ink">
@@ -362,31 +372,37 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
                     <span className="pt-0.5 font-semibold tabular-nums whitespace-nowrap text-atrasado">{formatarMoeda(c.total)}</span>
                     <MenuAcoes rotulo={`Ações de ${c.nome}`} dadosGatilho={{ "data-acoes-cliente-cartao": c.clienteId }}>{itensCliente(c)}</MenuAcoes>
                   </div>
-                  {aberto && podePerdas && (
+                  {/* Como nas outras listas: no celular, a seleção só aparece com conta marcada */}
+                  {aberto && podePerdas && doCliente.length > 0 && (
                     <div className="mt-2"><BarraSelecao marcadas={doCliente.length} cliente={`${c.clienteId}-cartao`} onRenegociar={() => setAcao({ tipo: "renegociar", cliente: c, contas: doCliente })}
                             onPerda={() => setAcao({ tipo: "perdas", cliente: c, parcelas: c.parcelas.filter((p) => marcadas.has(p.id)) })} /></div>
                   )}
                   {aberto && (
-                    <ul className="mt-2 space-y-2">
+                    <ul className="mt-1.5 space-y-1.5">
                       {c.parcelas.map((p) => (
-                        <li key={p.id} className="flex items-start gap-3 rounded-lg bg-surface-alt/60 px-3 py-2 text-sm" data-cartao-parcela={p.id}>
-                          {podePerdas && (
-                            <label className={AREA_CAIXA_MARCAR}>
-                              <input type="checkbox" checked={marcadas.has(p.id)} onChange={(e) => marcar([p.id], e.target.checked)} className={CAIXA_MARCAR} aria-label={`Marcar ${p.numero}`} data-marcar-cartao={p.id} />
-                            </label>
-                          )}
-                          <div className="flex-1 min-w-0">
-                            <Link href={`/financeiro/contas-receber?conta=${p.id}`} className="block text-ink hover:text-primary-700 hover:underline">
+                        <li key={p.id} className="rounded-lg bg-surface-alt/60 pl-2.5 pr-1 py-2 text-sm" data-cartao-parcela={p.id}>
+                          {/* A descrição divide a linha só com as ações; o vencimento e o valor usam a largura toda */}
+                          <div className="flex items-start gap-2">
+                            {podePerdas && (
+                              <label className={AREA_CAIXA_MARCAR}>
+                                <input type="checkbox" checked={marcadas.has(p.id)} onChange={(e) => marcar([p.id], e.target.checked)} className={CAIXA_MARCAR} aria-label={`Marcar ${p.numero}`} data-marcar-cartao={p.id} />
+                              </label>
+                            )}
+                            <Link href={`/financeiro/contas-receber?conta=${p.id}`} className="flex-1 min-w-0 text-ink hover:text-primary-700 hover:underline">
                               <span className="text-ink-muted mr-1 whitespace-nowrap">{p.numero}</span>{p.descricao}
                             </Link>
-                            <span className="block text-xs text-ink-muted">venceu {dia(p.vencimento)} · <span className="text-atrasado whitespace-nowrap">{dias(p.dias)}</span>{p.semJuros && <> · {p.semJuros}</>}</span>
+                            {botaoHistorico(c, p)}
+                            <div className="-my-1.5"><MenuAcoes rotulo={`Ações de ${p.numero}`} dadosGatilho={{ "data-acoes-parcela-cartao": p.id }}>{itensParcela(c, p)}</MenuAcoes></div>
+                          </div>
+                          <div className={cn("pr-2", podePerdas && "pl-7")}>
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                              <span className="text-xs text-ink-muted">venceu {dia(p.vencimento)} · <span className="text-atrasado whitespace-nowrap">{dias(p.dias)}</span>{p.semJuros && <> · {p.semJuros}</>}</span>
+                              <span className="font-medium tabular-nums whitespace-nowrap">{formatarMoeda(p.saldo)}</span>
+                            </div>
                             {p.semNota && <span className="block text-xs text-atencao-texto">{SEM_NOTA}</span>}
                             {p.emailDevolvido && <span className="block text-xs text-atencao-texto">{EMAIL_DEVOLVIDO}</span>}
                             {p.andamento && <span className="block text-xs text-primary-700">{p.andamento.texto}</span>}
-                            <span className="block mt-0.5 font-medium tabular-nums">{formatarMoeda(p.saldo)}</span>
                           </div>
-                          {botaoHistorico(c, p)}
-                          <MenuAcoes rotulo={`Ações de ${p.numero}`} dadosGatilho={{ "data-acoes-parcela-cartao": p.id }}>{itensParcela(c, p)}</MenuAcoes>
                         </li>
                       ))}
                     </ul>
@@ -455,8 +471,8 @@ const motivoNaoPerdaDaParcela = (p: ParcelaVencida) =>
 function BarraSelecao({ marcadas, cliente, onRenegociar, onPerda }: { marcadas: number; cliente: string; onRenegociar: () => void; onPerda: () => void }) {
   const motivo = marcadas === 0 ? "Marque ao menos uma conta" : undefined;
   return (
-    <div className="flex items-center gap-3 flex-wrap text-sm text-ink-muted" data-barra-selecao={cliente}>
-      <span>{marcadas} {marcadas === 1 ? "registro selecionado" : "registros selecionados"}</span>
+    <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap text-sm text-ink-muted" data-barra-selecao={cliente}>
+      <span className="max-sm:basis-full whitespace-nowrap">{marcadas} {marcadas === 1 ? "registro selecionado" : "registros selecionados"}</span>
       <Button type="button" size="sm" variant="secondary" disabled={marcadas === 0} title={motivo} onClick={onRenegociar} data-renegociar-marcadas={cliente}>Renegociar</Button>
       <Button type="button" size="sm" variant="secondary" disabled={marcadas === 0} title={motivo} onClick={onPerda} data-perda-marcadas={cliente}>Marcar como perda</Button>
     </div>

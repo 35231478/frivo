@@ -408,3 +408,24 @@ describe("Inadimplentes: as ações", () => {
     expect(txt($("[data-cancelar-cobrancas]"))).toBe("Fechar");
   });
 });
+
+describe("02/01: as contas mais cedo na tela", () => {
+  it("a seleção fica na linha do cliente; no cartão do celular, só aparece com conta marcada", async () => {
+    await montar();
+    const linha = $("[data-cliente-inadimplente=a]")!;
+    expect(txt(linha.querySelector("[data-barra-selecao=a]"))).toContain("0 registros selecionados");
+    const cartao = $("[data-cartao-cliente=a]")!;
+    expect(cartao.querySelector("[data-barra-selecao]")).toBeNull();
+    await clicar($("[data-marcar-cartao]"));
+    expect(txt(cartao.querySelector("[data-barra-selecao] span"))).toBe("1 registro selecionado");
+  });
+
+  it("a chamada, o total e o filtro de atraso abrem o cartão das contas", async () => {
+    await montar();
+    const topo = $("[data-resumo-inadimplentes]")!;
+    expect(txt(topo.querySelector("h2"))).toBe("Recuperar lançamentos atrasados");
+    expect(txt(topo.closest(".card"))).toContain("Total em aberto");
+    expect(topo.closest("header")!.querySelector("[data-expandir-todos]")).toBeTruthy();
+    expect(topo.closest(".card")?.querySelector("[data-cliente-inadimplente]")).toBeTruthy();
+  });
+});
