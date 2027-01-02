@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ipDaRequisicao } from "@/lib/orcamentos/ciclo";
 import { prisma } from "@/lib/prisma";
 import { aprovacaoRelatorioSchema } from "@/lib/validations";
 import { criarMedicaoDeRelatorio } from "@/lib/financeiro-server";
@@ -53,6 +54,8 @@ async function responder(req: NextRequest, { params }: { params: Promise<{ token
       assinadoPor: parsed.data.nome.trim(),
       assinadoCpf: cpfLimpo,
       assinaturaUrl: parsed.data.assinaturaUrl,
+      aprovadoIp: ipDaRequisicao(req.headers),
+      aprovadoUserAgent: req.headers.get("user-agent")?.slice(0, 300) ?? null,
     },
   });
   if (count === 0) {
