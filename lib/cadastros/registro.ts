@@ -160,6 +160,8 @@ export interface CampoCadastro {
 export interface ColunaCadastro {
   key: string;
   label: string;
+  /** O rótulo no cartão do celular, quando o da coluna é longo para dois dados por linha */
+  rotuloNoCartao?: string;
   /** "codigo": código do item (fonte mono; no celular vai junto do nome no título do cartão) */
   formato?: "texto" | "moeda" | "data" | "cor-nome" | "codigo";
   /** Coluna de texto longo (descrição): fica elástica na tabela, em vez da largura fixa das demais */
@@ -846,8 +848,9 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     colunas: [
       { key: "nome", label: "Nome do serviço", ordenar: "nome", larga: true }, { key: "codigo", label: "Código", formato: "codigo", ordenar: "codigo" },
       { key: "tipo", label: "Tipo", rotulos: LABEL_TIPO_SERVICO, ordenar: "tipo" },
-      { key: "valorCusto", label: "Valor de custo (R$)", formato: "moeda", ordenar: "valorCusto" },
-      { key: "valorPadrao", label: "Valor de venda (R$)", formato: "moeda", ordenar: "valorPadrao" },
+      // 156: o título cabe numa linha, com a seta ao lado
+      { key: "valorCusto", label: "Valor de custo (R$)", rotuloNoCartao: "Custo (R$)", formato: "moeda", ordenar: "valorCusto", largura: 156 },
+      { key: "valorPadrao", label: "Valor de venda (R$)", rotuloNoCartao: "Venda (R$)", formato: "moeda", ordenar: "valorPadrao", largura: 156 },
       { key: "unidade", label: "Unidade", ordenar: "unidade", oculta: true },
       { key: "materiais", label: "Materiais", ordenar: (dir) => ({ materiais: { _count: dir } }), oculta: true },
       { key: "horasPrevistas", label: "Tempo previsto (h)", ordenar: "horasPrevistas", oculta: true, aDireita: true },
