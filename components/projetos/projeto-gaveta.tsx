@@ -16,7 +16,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
+import { Dica } from "@/components/ui/dica";
+import { AJUDA_TROCA, confirmacaoDaTroca, fraseDaCobranca, fraseMantida, ROTULO_TROCA, type CobrancaDoOrcamento } from "@/lib/projetos/troca-da-cobranca";
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { numeroDigitado, type ErrosDeCampo } from "@/lib/forms/erros";
 import { MSG_CLIENTE, MSG_FIM_ANTES, MSG_TITULO, MSG_VALOR } from "@/lib/projetos/regras";
@@ -43,14 +45,17 @@ const valorParaTexto = (v: number | null) => (v === null ? "" : v.toLocaleString
  * Obra mínima em dois minutos: título, cliente, local, responsável, período e valor fechado (a descrição só ao editar).
  * A forma de recebimento fica na aba Financeiro; sábado e domingo, ao programar as OS.
  */
-export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
+export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios, cobranca }: {
   aberto: boolean; onFechar: () => void; inicial?: ProjetoFormDados | null; usuarios: { id: string; nome: string; ativo?: boolean }[];
+  /** Gerar obra: a cobrança que o orçamento já tem */
+  cobranca?: CobrancaDoOrcamento | null;
 }) {
   const router = useRouter();
   const editando = !!inicial?.id;
   const [f, setF] = useState<ProjetoFormDados>(inicial ?? VAZIO);
   const [valorTexto, setValorTexto] = useState(valorParaTexto(inicial?.valorFechado ?? null));
   const [unidades, setUnidades] = useState<LocalParaBuscar[]>([]);
+  const [trocar, setTrocar] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [alterado, setAlterado] = useState(false);
   // A obra como esta gaveta a abriu (lib/ao-mesmo-tempo/cadastro): a tela por trás pode recarregar com ela aberta
@@ -59,7 +64,7 @@ export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
 
   useEffect(() => {
     if (!aberto) return;
-    setF(inicial ?? VAZIO); setAoAbrir(oQueAbriu(inicial)); setValorTexto(valorParaTexto(inicial?.valorFechado ?? null)); setAlterado(false); erros.limparTudo();
+    setF(inicial ?? VAZIO); setAoAbrir(oQueAbriu(inicial)); setValorTexto(valorParaTexto(inicial?.valorFechado ?? null)); setAlterado(false); setTrocar(false); erros.limparTudo();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto]);
 
@@ -83,17 +88,21 @@ export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
     const valor = valorTexto.trim() ? numeroDigitado(valorTexto) : null;
     if (valorTexto.trim() && (valor === null || valor < 0)) faltando.valorFechado = MSG_VALOR;
     if (!erros.validar(faltando)) return;
+    const trocarFaturaId = !editando && trocar ? cobranca?.medicaoId : null;
+    if (trocarFaturaId && !(await confirmar(confirmacaoDaTroca(cobranca!)))) return;
     setSalvando(true);
     try {
       const corpo = {
         titulo: f.titulo, descricao: f.descricao || null, clienteId: f.clienteId, unidadeId: f.unidadeId, responsavelId: f.responsavelId,
         dataInicio: f.dataInicio, dataFim: f.dataFim, valorFechado: valor,
         ...(!editando && f.orcamentoId ? { orcamentoId: f.orcamentoId } : {}),
+        ...(trocarFaturaId ? { trocarFaturaId } : {}),
         ...(editando && { antes: aoAbrir }),
       };
       const res = await gravarConferindoMudanca(editando ? `/api/projetos/${inicial!.id}` : "/api/projetos", corpo, editando ? "PUT" : "POST");
       const d = await res.json().catch(() => null);
       if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar a obra. Tente de novo."); return; }
+      if (trocarFaturaId) toast("Cobrança passada para o plano da obra.");
       onFechar();
       if (editando) { toast(d?.mudou === false ? "Nada mudou." : "Obra salva."); router.refresh(); }
       else { toast(`Obra ${d.numero} criada.`); router.push(`/projetos/${d.id}`); }
@@ -141,6 +150,20 @@ export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
               <Input inputMode="decimal" value={valorTexto} onChange={(e) => { setValorTexto(e.target.value.replace(/[^\d.,]/g, "")); setAlterado(true); }} placeholder="0,00" data-campo-valor />
             </FormField>
           </FormGrid>
+          {!editando && cobranca && (
+            <div className="rounded-lg border border-surface-border px-3 py-2.5 text-sm space-y-1.5" data-cobranca-do-orcamento>
+              <p className="text-ink">{fraseDaCobranca(cobranca)}</p>
+              {cobranca.medicaoId ? (
+                <div className="flex items-center gap-1">
+                  <label className="flex items-center gap-2 min-h-[2.75rem] sm:min-h-0 cursor-pointer text-ink">
+                    <input type="checkbox" checked={trocar} onChange={(e) => { setTrocar(e.target.checked); setAlterado(true); }} className="w-4 h-4 accent-primary-500" data-trocar-cobranca />
+                    {ROTULO_TROCA}
+                  </label>
+                  <Dica texto={AJUDA_TROCA} rotulo={ROTULO_TROCA} />
+                </div>
+              ) : <p className="text-ink-muted" data-cobranca-mantida>{fraseMantida(cobranca.motivo!)}</p>}
+            </div>
+          )}
           {editando && (
             <FormField label="Descrição" name="descricao">
               <Textarea value={f.descricao ?? ""} onChange={(e) => mudar("descricao", e.target.value)} rows={3} maxLength={4000} placeholder="Escopo da obra" />

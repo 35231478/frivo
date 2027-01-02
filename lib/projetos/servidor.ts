@@ -119,7 +119,8 @@ export async function validarOrcamentoDaObra(empresaId: string, d: Pick<ProjetoN
   return orc.codigo;
 }
 
-export async function criarProjeto(empresaId: string, d: ProjetoNovoInput, quem: QuemFez): Promise<{ id: string; numero: string }> {
+/** `aoCriar`: o que corre na mesma transação, depois da obra criada (a troca da cobrança do orçamento) */
+export async function criarProjeto(empresaId: string, d: ProjetoNovoInput, quem: QuemFez, aoCriar?: (tx: Prisma.TransactionClient, obra: { id: string; numero: string }) => Promise<void>): Promise<{ id: string; numero: string }> {
   await validarVinculosProjeto(empresaId, d);
   const codigoOrcamento = await validarOrcamentoDaObra(empresaId, d);
   return prisma.$transaction(async (tx) => {
@@ -132,8 +133,9 @@ export async function criarProjeto(empresaId: string, d: ProjetoNovoInput, quem:
       select: { id: true, numero: true },
     });
     await registrar(tx, empresaId, p.id, quem, "CRIOU", `${numero} — ${d.titulo}${codigoOrcamento ? `, do orçamento ${codigoOrcamento}` : ""}`);
+    await aoCriar?.(tx, p);
     return p;
-  });
+  }, aoCriar && { timeout: 60_000, maxWait: 20_000 });
 }
 
 /** O projeto como o formulário o conhece (para a trilha do que mudou) */

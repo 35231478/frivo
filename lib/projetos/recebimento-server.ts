@@ -77,7 +77,13 @@ export function salvarPlano(empresaId: string, projetoId: string, d: PlanoEntrad
 }
 
 async function salvarPlanoSemTrava(empresaId: string, projetoId: string, d: PlanoEntrada, quem: QuemFez): Promise<PlanoTela> {
-  await prisma.$transaction((tx) => comMesAberto(tx, empresaId, { receber: { projetoId } }, async () => {
+  await prisma.$transaction((tx) => gravarPlano(tx, empresaId, projetoId, d, quem), { timeout: 60_000, maxWait: 20_000 });
+  return carregarPlano(empresaId, projetoId);
+}
+
+/** O mesmo, dentro da transação de quem chama (a obra que nasce trocando a cobrança do orçamento pelo plano dela) */
+export async function gravarPlano(tx: Tx, empresaId: string, projetoId: string, d: PlanoEntrada, quem: QuemFez): Promise<void> {
+  await comMesAberto(tx, empresaId, { receber: { projetoId } }, async () => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`projeto-recebimento:${projetoId}`}))`;
     await travar(tx, projetoId); // a entrada do plano entra nos rascunhos de medição
     const obra = await tx.projeto.findFirst({
@@ -170,6 +176,5 @@ async function salvarPlanoSemTrava(empresaId: string, projetoId: string, d: Plan
     await tx.projeto.update({ where: { id: projetoId }, data: { planoRecebimento: d.plano, ...forma, recebimentoObs: d.recebimentoObs } });
     await atualizarRascunhos(tx, empresaId, projetoId);
     if (trilha.length) await registrar(tx, empresaId, projetoId, quem, "RECEBIMENTO", trilha.join("; ").slice(0, 4000));
-  }), { timeout: 60_000, maxWait: 20_000 });
-  return carregarPlano(empresaId, projetoId);
+  });
 }

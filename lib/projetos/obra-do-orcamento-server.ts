@@ -5,6 +5,8 @@
 import { prisma } from "@/lib/prisma";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { temModulo } from "@/lib/modulos/servidor";
+import type { CobrancaDoOrcamento } from "@/lib/projetos/troca-da-cobranca";
+import { cobrancaDoOrcamento, podeTrocarCobranca } from "@/lib/projetos/troca-da-cobranca-server";
 
 type Quem = { permissoes?: Permissoes | null; role?: string };
 
@@ -14,9 +16,11 @@ export interface ObraDoOrcamentoNaTela {
   podeCriar: boolean;
   /** As pessoas para o campo Responsável da gaveta (só quando o botão aparece) */
   usuarios: { id: string; nome: string }[];
+  /** A cobrança que o orçamento já tem (a aprovação fatura sozinha), para quem pode trocá-la pelo plano da obra */
+  cobranca: CobrancaDoOrcamento | null;
 }
 
-const NADA: ObraDoOrcamentoNaTela = { mostrar: false, obra: null, podeCriar: false, usuarios: [] };
+const NADA: ObraDoOrcamentoNaTela = { mostrar: false, obra: null, podeCriar: false, usuarios: [], cobranca: null };
 
 export async function obraDoOrcamentoNaTela(
   empresaId: string,
@@ -29,8 +33,9 @@ export async function obraDoOrcamentoNaTela(
   });
   if (!obra && orcamento.status !== "APROVADO") return NADA;
   const podeCriar = !obra && pode(u.permissoes, "projetos", "criar", u.role);
-  const usuarios = podeCriar
-    ? await prisma.usuario.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } })
-    : [];
-  return { mostrar: !!obra || podeCriar, obra, podeCriar, usuarios };
+  const [usuarios, cobranca] = podeCriar ? await Promise.all([
+    prisma.usuario.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    podeTrocarCobranca(u) ? cobrancaDoOrcamento(empresaId, orcamento.id) : null,
+  ]) : [[], null];
+  return { mostrar: !!obra || podeCriar, obra, podeCriar, usuarios, cobranca };
 }
