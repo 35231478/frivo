@@ -8,12 +8,13 @@ import { lerOpcoesDiario } from "@/lib/projetos/opcoes-link";
 import { medicaoObraVencidaNoLink } from "@/lib/publico/validade-server";
 import { medicaoCancelada } from "@/lib/publico/cancelado";
 import { respostaPdfArquivo } from "@/lib/pdf/resposta";
+import { rotaDoLink } from "@/lib/publico/limite-do-link-server";
 
 /**
  * GET ?o=&baixar=1 — o boletim da medição em PDF, pelo link público (?baixar=1 baixa). Nunca custos. O diário de obra
  * do período da medição só com as opções assinadas (`o`).
  */
-export async function GET(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+async function responder(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const url = new URL(req.url);
   const o = url.searchParams.get("o");
@@ -25,3 +26,5 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
   if (await medicaoObraVencidaNoLink(token)) return respostaPdfIndisponivel(req, "vencido", () => empresaDoToken("medicaoObra", token));
   return respostaPdfArquivo(await gerarPdfBoletim(b), !url.searchParams.get("baixar"));
 }
+
+export const GET = rotaDoLink(responder);

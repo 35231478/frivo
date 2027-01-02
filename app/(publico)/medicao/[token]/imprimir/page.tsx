@@ -14,6 +14,7 @@ import { medicaoCancelada } from "@/lib/publico/cancelado";
 import { medicaoVencidaNoLink } from "@/lib/publico/validade-server";
 import { empresaDoLink } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
+import { paginaDoLink, tituloDoLimite } from "@/lib/publico/limite-do-link-server";
 
 type Busca = Promise<Record<string, string | string[] | undefined>>;
 
@@ -21,10 +22,12 @@ export const dynamic = "force-dynamic";
 /** O título é o nome do arquivo ao salvar em PDF */
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Busca }) {
   const [{ token }, sp] = await Promise.all([params, searchParams ?? Promise.resolve({})]);
+  const limite = await tituloDoLimite();
+  if (limite) return limite;
   return metadataImpressaoMedicao(token, abertaPeloPortal(sp));
 }
 
-export default async function ImprimirMedicaoPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Busca }) {
+async function ImprimirMedicaoPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Busca }) {
   const [{ token }, sp] = await Promise.all([params, searchParams ?? Promise.resolve({})]);
   const peloPortal = abertaPeloPortal(sp);
 
@@ -56,3 +59,5 @@ export default async function ImprimirMedicaoPage({ params, searchParams }: { pa
     </>
   );
 }
+
+export default paginaDoLink(ImprimirMedicaoPage);

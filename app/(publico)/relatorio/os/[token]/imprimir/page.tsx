@@ -12,15 +12,18 @@ import { relatorioVencidoNoLink } from "@/lib/publico/validade-server";
 import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { RelatorioEmRevisao } from "@/components/public/relatorio-em-revisao";
+import { paginaDoLink, tituloDoLimite } from "@/lib/publico/limite-do-link-server";
 
 export const dynamic = "force-dynamic";
 /** O título é o nome do arquivo ao salvar em PDF */
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
+  const limite = await tituloDoLimite();
+  if (limite) return limite;
   return metadataImpressaoRelatorio((await params).token);
 }
 
 /** PDF/impressão do link público = VERSÃO DO CLIENTE. */
-export default async function ImprimirRelatorioOsPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Promise<{ idioma?: string | string[] }> }) {
+async function ImprimirRelatorioOsPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Promise<{ idioma?: string | string[] }> }) {
   const { token } = await params;
   const idioma = idiomaDoEndereco((await searchParams)?.idioma);
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
@@ -49,3 +52,5 @@ export default async function ImprimirRelatorioOsPage({ params, searchParams }: 
     </>
   );
 }
+
+export default paginaDoLink(ImprimirRelatorioOsPage);

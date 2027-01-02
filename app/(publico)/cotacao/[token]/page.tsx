@@ -5,6 +5,7 @@ import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { cotacaoVencidaNoLink } from "@/lib/publico/validade-server";
 import { RespostaCotacaoPublica } from "@/components/compras/resposta-cotacao-publica";
+import { paginaDoLink } from "@/lib/publico/limite-do-link-server";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Cotação", robots: { index: false, follow: false } };
@@ -15,7 +16,7 @@ export const metadata = { title: "Cotação", robots: { index: false, follow: fa
  * entrega, a validade e a condição de pagamento. Nada de preço de outro fornecedor. Depois da escolha (ou do pedido
  * encerrado) a resposta fica só para ver.
  */
-export default async function CotacaoPublicaPage({ params }: { params: Promise<{ token: string }> }) {
+async function CotacaoPublicaPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(token)) notFound();
   const d = await cotacaoPublica(token);
@@ -47,3 +48,5 @@ export default async function CotacaoPublicaPage({ params }: { params: Promise<{
     </div>
   );
 }
+
+export default paginaDoLink(CotacaoPublicaPage);

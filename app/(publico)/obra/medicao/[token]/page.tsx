@@ -1,3 +1,4 @@
+import { paginaDoLink } from "@/lib/publico/limite-do-link-server";
 import type { Metadata } from "next";
 import { formatarDocumento } from "@/lib/documento";
 import { headers } from "next/headers";
@@ -51,7 +52,7 @@ function Celula({ rotulo, valor, forte }: { rotulo: string; valor: number; forte
  * O boletim de medição da obra que o cliente abre pelo link: a medição, os valores, o relatório do período e a
  * aprovação. O diário de obra do período só entra com as opções assinadas do envio (`o`).
  */
-export default async function MedicaoObraPublicaPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+async function MedicaoObraPublicaPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { token } = await params;
   const q = await searchParams;
   const o = (Array.isArray(q.o) ? q.o[0] : q.o) ?? null;
@@ -195,3 +196,5 @@ export default async function MedicaoObraPublicaPage({ params, searchParams }: {
     </div>
   );
 }
+
+export default paginaDoLink(MedicaoObraPublicaPage);

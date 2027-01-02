@@ -12,6 +12,7 @@ import { orcamentoCancelado, osCancelada, TITULO_CANCELADO } from "@/lib/publico
 import { textoEmRevisao, textoLinkVencido } from "@/lib/publico/textos-do-link";
 import { orcamentoVencidoNoLink, relatorioVencidoNoLink, SELECT_VALIDADE_ORCAMENTO } from "@/lib/publico/validade-server";
 import { travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
+import { tituloDoLimite } from "@/lib/publico/limite-do-link-server";
 import { contaDoToken, conferirTokenDoBoleto } from "@/lib/financeiro/boleto-link";
 
 /**
@@ -56,6 +57,8 @@ export const nomeDaEmpresa = (e: { nome: string; nomeFantasia: string | null }) 
  * `caminho`: o endereço da página, para o og:url.
  */
 export async function metadataDaEmpresa(empresaId: string | null | undefined, p: { titulo: string; detalhe?: string | null; caminho?: string | null }): Promise<Metadata> {
+  const limite = await tituloDoLimite();
+  if (limite) return limite;
   const e = empresaId
     ? await prisma.empresa.findUnique({ where: { id: empresaId }, select: { id: true, nome: true, nomeFantasia: true, logo: true } })
     : null;
@@ -80,6 +83,8 @@ export const metadataCancelado = (empresaId: string | null | undefined, caminho?
  * o serviço, o local e a data da conclusão. `osId` null = documento não achado.
  */
 export async function metadataDaOs(osId: string | null | undefined, p: { titulo?: (numero: string) => string; caminho?: string | null } = {}): Promise<Metadata> {
+  const limite = await tituloDoLimite();
+  if (limite) return limite;
   const os = osId
     ? await prisma.ordemServico.findUnique({
       where: { id: osId },

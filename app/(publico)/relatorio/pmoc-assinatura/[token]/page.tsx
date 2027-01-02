@@ -13,6 +13,7 @@ import { metadataDaEmpresa, metadataLinkVencido } from "@/lib/publico/previa-ser
 import { linkVencido } from "@/lib/publico/validade";
 import { abreSemValidade } from "@/lib/publico/validade-server";
 import { formatarData, formatarDataHora } from "@/lib/utils";
+import { paginaDoLink } from "@/lib/publico/limite-do-link-server";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
 }
 
 /** PMOC do zero: o cliente confere o documento de cada plano do contrato e assina uma vez, por todos. */
-export default async function AssinaturaDosPlanosPage({ params }: { params: Promise<{ token: string }> }) {
+async function AssinaturaDosPlanosPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const p = await pedidoPeloToken(token);
   if (!p) notFound();
@@ -69,3 +70,5 @@ export default async function AssinaturaDosPlanosPage({ params }: { params: Prom
     </div>
   );
 }
+
+export default paginaDoLink(AssinaturaDosPlanosPage);

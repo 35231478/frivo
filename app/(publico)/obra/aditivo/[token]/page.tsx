@@ -1,3 +1,4 @@
+import { paginaDoLink } from "@/lib/publico/limite-do-link-server";
 import type { Metadata } from "next";
 import { formatarDocumento } from "@/lib/documento";
 import { notFound } from "next/navigation";
@@ -34,7 +35,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
  * O aditivo do contrato que o cliente abre pelo link (O-6): o motivo, os itens novos, os acréscimos e supressões, o valor
  * do contrato antes e depois e o prazo; aprova com nome e assinatura, ou recusa com o motivo. Nunca custos.
  */
-export default async function AditivoObraPublicoPage({ params }: { params: Promise<{ token: string }> }) {
+async function AditivoObraPublicoPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const a = await carregarDocumentoAditivo({ token });
   if (!a) notFound();
@@ -138,3 +139,5 @@ export default async function AditivoObraPublicoPage({ params }: { params: Promi
     </div>
   );
 }
+
+export default paginaDoLink(AditivoObraPublicoPage);

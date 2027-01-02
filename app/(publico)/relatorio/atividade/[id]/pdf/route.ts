@@ -8,6 +8,7 @@ import { nomeArquivoRelatorio } from "@/lib/relatorio-atividade-pdf";
 import { urlBasePublica } from "@/lib/acesso/recuperacao";
 import { atividadeVencidaNoLink } from "@/lib/publico/validade-server";
 import { destinoDoLinkDaAtividade } from "@/lib/relatorio-os/destino-unico-server";
+import { rotaDoLink } from "@/lib/publico/limite-do-link-server";
 
 export const dynamic = "force-dynamic";
 /** Reduzir as fotos de uma visita grande (99 fotos) leva alguns segundos na primeira vez; depois o PDF é o guardado */
@@ -27,7 +28,7 @@ const CABECALHOS = { "Cache-Control": "private, no-store", "Referrer-Policy": "n
  *  - `etapa=estado`: { guardado } (o PDF desta versão já existe? Não: o botão avisa que leva alguns segundos);
  *  - `etapa=preparar`: gera e guarda quando falta, e responde { pronto: true }; o arquivo sai depois, já pronto.
  */
-export async function GET(req: NextRequest, { params }: Params) {
+async function responder(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const q = req.nextUrl.searchParams;
   // Relatório único (e): o PDF é o do relatório da OS, um só (com as mesmas etapas e o "imprimir"). Fica aqui só o que
@@ -80,3 +81,5 @@ export async function GET(req: NextRequest, { params }: Params) {
     },
   });
 }
+
+export const GET = rotaDoLink(responder);

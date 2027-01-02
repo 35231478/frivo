@@ -4,6 +4,7 @@ import { CACHE_ARQUIVO_FIXO_SEGUNDOS, respostaDoArquivo } from "@/lib/arquivos/s
 import { ONDE_DESCONTO_LIVRE } from "@/lib/orcamentos/aprovacao-desconto";
 import { linhaDoAnexo, SELECT_ARQUIVO_ANEXO_ORCAMENTO } from "@/lib/orcamentos/anexos-server";
 import { orcamentoVencidoNoLink, respostaLinkVencido, SELECT_VALIDADE_ORCAMENTO } from "@/lib/publico/validade-server";
+import { rotaDoLink } from "@/lib/publico/limite-do-link-server";
 
 type Params = { params: Promise<{ token: string; anexoId: string }> };
 
@@ -13,7 +14,7 @@ type Params = { params: Promise<{ token: string; anexoId: string }> };
  * Fotos fora do banco (b): do banco ou do armazenamento (só chave da empresa do orçamento); o navegador guarda o
  * arquivo já visto (o de um anexo não muda).
  */
-export async function GET(req: NextRequest, { params }: Params) {
+async function responder(req: NextRequest, { params }: Params) {
   const { token, anexoId } = await params;
   const anexo = await prisma.orcamentoAnexo.findFirst({
     where: { id: anexoId, orcamento: { tokenPublico: token, status: { not: "CANCELADO" }, ...ONDE_DESCONTO_LIVRE } },
@@ -23,3 +24,5 @@ export async function GET(req: NextRequest, { params }: Params) {
   if (await orcamentoVencidoNoLink(anexo.orcamento)) return respostaLinkVencido();
   return respostaDoArquivo(anexo.empresaId, linhaDoAnexo(anexo), req.nextUrl.searchParams.get("inline") === "1", { cacheSegundos: CACHE_ARQUIVO_FIXO_SEGUNDOS });
 }
+
+export const GET = rotaDoLink(responder, { soConfere: true });

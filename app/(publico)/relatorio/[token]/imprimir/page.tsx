@@ -11,14 +11,17 @@ import { relatorioVencidoNoLink } from "@/lib/publico/validade-server";
 import { empresaDoToken } from "@/lib/publico/empresa-do-link";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { portalSemValores } from "@/lib/portal/valores-server";
+import { paginaDoLink, tituloDoLimite } from "@/lib/publico/limite-do-link-server";
 
 export const dynamic = "force-dynamic";
 /** O título é o nome do arquivo ao salvar em PDF */
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
+  const limite = await tituloDoLimite();
+  if (limite) return limite;
   return metadataImpressaoRelatorio((await params).token);
 }
 
-export default async function ImprimirRelatorioPage({ params }: { params: Promise<{ token: string }> }) {
+async function ImprimirRelatorioPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
   if (await relatorioVencidoNoLink(token)) return <LinkVencido empresa={await empresaDoToken("relatorio", token)} />;
@@ -52,3 +55,5 @@ export default async function ImprimirRelatorioPage({ params }: { params: Promis
     </>
   );
 }
+
+export default paginaDoLink(ImprimirRelatorioPage);

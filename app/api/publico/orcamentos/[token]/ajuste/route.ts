@@ -10,6 +10,7 @@ import { guardarAntesDeReabrir } from "@/lib/orcamentos/versoes-server";
 import { orcamentoVencidoNoLink, respostaLinkVencido, SELECT_VALIDADE_ORCAMENTO } from "@/lib/publico/validade-server";
 import { corpoJaRespondido, corpoVersaoNova, fraseDoOrcamentoRespondido, respondeVersaoAntiga } from "@/lib/publico/ja-respondido";
 import { ONDE_DESCONTO_LIVRE, travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
+import { rotaDoLink } from "@/lib/publico/limite-do-link-server";
 
 const ajusteSchema = z.object({
   nome: z.string().trim().min(3, "Informe seu nome.").max(120),
@@ -32,7 +33,7 @@ function naoResponde(status: string) {
  * rascunho (como o "Reabrir" do escritório: o ciclo recomeça), a linha do tempo guarda o pedido e o responsável
  * recebe o aviso por e-mail e no celular.
  */
-export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+async function responder(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const corpo = await req.json().catch(() => null);
   const parsed = ajusteSchema.safeParse(corpo);
@@ -75,3 +76,5 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
 
   return NextResponse.json({ ok: true, status: "RASCUNHO" });
 }
+
+export const POST = rotaDoLink(responder);

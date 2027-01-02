@@ -6,12 +6,13 @@ import { linkVencido, MSG_LINK_VENCIDO } from "@/lib/publico/validade";
 import { abreSemValidade } from "@/lib/publico/validade-server";
 import { cpfValido } from "@/lib/documento";
 import { assinarPlanos, ErroAssinaturaPmoc, pedidoPeloToken } from "@/lib/pmoc-assinatura-server";
+import { rotaDoLink } from "@/lib/publico/limite-do-link-server";
 
 /**
  * O cliente assina os planos de manutenção pelo link: nome, CPF e assinatura, com data, IP e navegador gravados. Os mesmos
  * limites do aceite da proposta (CPF válido, PNG até 300 KB) e a mesma validade do link (180 dias do último envio).
  */
-export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+async function responder(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const body = await req.json().catch(() => null);
   const parsed = aprovacaoPublicaSchema.safeParse(body);
@@ -32,3 +33,5 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     throw e;
   }
 }
+
+export const POST = rotaDoLink(responder);

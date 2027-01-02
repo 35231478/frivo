@@ -6,6 +6,7 @@ import { ehAberturaDaPagina } from "@/lib/orcamentos/ciclo";
 import { linkPorCodigo, registrarAbertura } from "@/lib/relatorio-envio/server";
 import { metadataDoRelatorio, origemDe } from "@/lib/relatorio-envio/metadata";
 import { caminhoCurto } from "@/lib/relatorio-envio/regras";
+import { paginaDoLink, tituloDoLimite } from "@/lib/publico/limite-do-link-server";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,8 @@ type Props = { params: Promise<{ codigo: string }> };
 
 /** A prévia (Open Graph) do link curto: a empresa assinante; código cancelado ou inexistente, nada */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const limite = await tituloDoLimite();
+  if (limite) return limite;
   const { codigo } = await params;
   const link = await linkPorCodigo(codigo);
   const origem = origemDe(await headers());
@@ -27,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * 404. Uma pessoa abrindo conta a abertura (a primeira é o "aberto" do envio) e segue para o relatório; o robô da
  * prévia (WhatsApp, e-mail) fica nesta página, que só tem a prévia, e não conta.
  */
-export default async function LinkCurtoRelatorio({ params }: Props) {
+async function LinkCurtoRelatorio({ params }: Props) {
   const { codigo } = await params;
   const link = await linkPorCodigo(codigo);
   if (!link) notFound();
@@ -45,3 +48,5 @@ export default async function LinkCurtoRelatorio({ params }: Props) {
   await registrarAbertura(link, { cabecalhos: h, empresaIdSessao: (sessao?.user as { empresaId?: string } | undefined)?.empresaId ?? null });
   redirect(link.destino);
 }
+
+export default paginaDoLink(LinkCurtoRelatorio);

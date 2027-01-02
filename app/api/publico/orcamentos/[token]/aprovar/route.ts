@@ -13,6 +13,7 @@ import { contatoQueAprovou } from "@/lib/portal/orcamento-local-server";
 import { orcamentoVencidoNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
 import { corpoJaRespondido, corpoVersaoNova, fraseDoOrcamentoRespondido, respondeVersaoAntiga } from "@/lib/publico/ja-respondido";
 import { ONDE_DESCONTO_LIVRE, travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
+import { rotaDoLink } from "@/lib/publico/limite-do-link-server";
 
 /** Já respondido (a resposta de antes pode ter se perdido na internet do cliente): 409, e a tela mostra o que vale */
 function naoResponde(status: string) {
@@ -28,7 +29,7 @@ function naoResponde(status: string) {
  * (dois cliques não aprovam duas vezes). Avisa o responsável (e-mail + sino) e gera a OS e a conta a
  * receber (parte 18d, aprovado-server).
  */
-export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+async function responder(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const body = await req.json().catch(() => null);
 
@@ -89,3 +90,5 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
 
   return NextResponse.json({ ok: true, status: "APROVADO" });
 }
+
+export const POST = rotaDoLink(responder);

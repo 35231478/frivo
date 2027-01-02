@@ -1,3 +1,4 @@
+import { paginaDoLink } from "@/lib/publico/limite-do-link-server";
 import { LABEL_MEDIDA_TESTE, medidasPresentes } from "@/lib/projetos/teste-pressao";
 import type { Metadata } from "next";
 import { formatarDocumento } from "@/lib/documento";
@@ -33,7 +34,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
  * O termo de entrega da obra que o cliente abre pelo link (O-5, PR C): a obra, os equipamentos entregues com a garantia e o
  * start-up, as pendências justificadas, a garantia da obra e a assinatura. Nunca custos. O token antigo não abre.
  */
-export default async function TermoObraPublicoPage({ params }: { params: Promise<{ token: string }> }) {
+async function TermoObraPublicoPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const t = await carregarTermo({ token });
   if (!t) notFound();
@@ -140,3 +141,5 @@ export default async function TermoObraPublicoPage({ params }: { params: Promise
     </div>
   );
 }
+
+export default paginaDoLink(TermoObraPublicoPage);

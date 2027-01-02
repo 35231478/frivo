@@ -1,3 +1,4 @@
+import { paginaDoLink } from "@/lib/publico/limite-do-link-server";
 import type { Metadata } from "next";
 import { formatarDocumento } from "@/lib/documento";
 import { headers } from "next/headers";
@@ -32,7 +33,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * O relatório geral da obra que o cliente abre pelo link (só com o token): avanço, etapas, medições (opcional) e as OS.
  * O diário de obra só entra com as opções assinadas do envio (`o`), no período assinado.
  */
-export default async function RelatorioObraPublicoPage({ params, searchParams }: Props) {
+async function RelatorioObraPublicoPage({ params, searchParams }: Props) {
   const { token } = await params;
   const q = await searchParams;
   const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? null;
@@ -80,3 +81,5 @@ export default async function RelatorioObraPublicoPage({ params, searchParams }:
     </div>
   );
 }
+
+export default paginaDoLink(RelatorioObraPublicoPage);

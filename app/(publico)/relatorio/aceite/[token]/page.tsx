@@ -1,3 +1,4 @@
+import { paginaDoLink } from "@/lib/publico/limite-do-link-server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -40,7 +41,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
  * equipamentos atendidos — o próprio relatório da OS, versão do cliente) e SÓ ENTÃO confirma.
  * Sem login: quem tem o token confirma. Depois de confirmado, a página mostra quem confirmou e quando.
  */
-export default async function AceitePage({ params }: { params: Promise<{ token: string }> }) {
+async function AceitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
   if (await aceiteVencidoNoLink(token)) return <LinkVencido empresa={await empresaDoToken("aceite", token)} />;
@@ -128,3 +129,5 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
     </div>
   );
 }
+
+export default paginaDoLink(AceitePage);
