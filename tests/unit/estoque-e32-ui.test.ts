@@ -186,6 +186,16 @@ describe("Serviço › Materiais padrão", () => {
     await esperar();
   };
 
+  it("o cartão do serviço no celular: dois dados por linha, com o rótulo curto do valor; a tabela mantém o nome da coluna", async () => {
+    const { TelaServicos } = await import("@/components/config/telas/servicos");
+    await montar(createElement(TelaServicos));
+    const dl = $('[data-cartao="s1"] dl')!;
+    expect(dl.className).toContain("flex-wrap");
+    expect([...dl.querySelectorAll("dt")].map((e) => e.textContent)).toEqual(["Código", "Tipo", "Custo (R$)", "Venda (R$)"]);
+    const titulos = $$("table th").map((e) => e.textContent ?? "");
+    for (const nome of ["Valor de custo (R$)", "Valor de venda (R$)"]) expect(titulos.some((x) => x.includes(nome)), nome).toBe(true);
+  });
+
   it("lista: coluna Materiais (contagem); seção carrega a composição com o kit aberto × quantidade e o resumo do custo dos inclusos; salvar sem mexer NÃO manda `materiais`", async () => {
     await abrirServico(0);
     // Como no Conta Azul, a lista abre com menos colunas: Materiais fica no menu Colunas
