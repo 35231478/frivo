@@ -333,12 +333,17 @@ export function msgAlarmeWhatsapp(a: { conversaId: string; tipo: "SEM_RESPOSTA" 
   };
 }
 
-export function msgRespostaOrcamento(a: { id: string; codigo: string; cliente?: string | null; aprovado: boolean }): MensagemPush {
+export function msgRespostaOrcamento(a: { id: string; codigo: string; cliente?: string | null; aprovado: boolean; dias?: string | null }): MensagemPush {
   return {
     titulo: `Orçamento ${a.aprovado ? "aprovado" : "recusado"}: ${a.codigo}`,
-    corpo: juntar(a.cliente, a.aprovado ? "O cliente aprovou pelo link." : "O cliente recusou pelo link."),
+    corpo: juntar(a.cliente, a.aprovado ? "O cliente aprovou pelo link." : "O cliente recusou pelo link.", a.aprovado && a.dias ? `Dias indicados: ${a.dias}.` : null),
     url: `/orcamentos/${encodeURIComponent(a.id)}`, tag: `orcamento-${a.id}`, acao: "Abrir",
   };
+}
+
+/** A OS do orçamento aprovado, com os dias que o cliente indicou: para quem agenda e não vê Orçamentos */
+export function msgDiasDoCliente(a: { osId: string; numero: string; cliente?: string | null; dias: string }): MensagemPush {
+  return { titulo: `OS a agendar: ${a.numero}`, corpo: juntar(a.cliente, `Dias indicados: ${a.dias}.`), url: `/ordens/${encodeURIComponent(a.osId)}`, tag: `os-${a.osId}`, acao: "Agendar" };
 }
 
 /** O cliente abriu a proposta pela primeira vez depois do envio: a hora de ligar */

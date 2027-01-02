@@ -27,6 +27,7 @@ import { travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
 import { ajusteEmAberto } from "@/lib/orcamentos/ajuste";
 import { enviosDoOrcamento, linkVencidoParaQuemAbre } from "@/lib/publico/validade-server";
 import { empresaDoLink } from "@/lib/publico/empresa-do-link";
+import { textoDosDias } from "@/lib/orcamentos/dias-do-cliente";
 import { LinkVencido } from "@/components/public/link-vencido";
 
 export const dynamic = "force-dynamic";
@@ -84,6 +85,7 @@ export default async function OrcamentoPublicoPage({
   const cancelado = etapa === "CANCELADO";
   const aprovado = etapa === "APROVADO" || etapa === "CONVERTIDO";
   const recusado = etapa === "RECUSADO";
+  const diasIndicados = aprovado ? textoDosDias(orcamento) : null;
   const podeAprovar = etapa === "ENVIADO" || etapa === "VISUALIZADO";
   const marca = await getPortalBranding(orcamento.empresaId);
   // Quem está logado no portal DESTE cliente já vem com o nome e ganha o caminho de volta (como no aceite do serviço)
@@ -140,7 +142,10 @@ export default async function OrcamentoPublicoPage({
             <ResultadoDaResposta className="bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-5 py-4 flex items-center gap-3">
               <CheckCircle2 className="w-6 h-6 shrink-0" />
               {/* DOC-52: banner curto; quem aprovou e quando já estão no bloco de aprovação do documento */}
-              <p className="font-bold" data-aviso-aprovado>Orçamento aprovado.</p>
+              <div>
+                <p className="font-bold" data-aviso-aprovado>Orçamento aprovado.</p>
+                {diasIndicados && <p className="text-sm" data-dias-indicados>Dias indicados: {diasIndicados}. A empresa confirma a data.</p>}
+              </div>
             </ResultadoDaResposta>
           )}
 
@@ -210,7 +215,7 @@ export default async function OrcamentoPublicoPage({
           </div>
 
           {/* Aprovação */}
-          {podeAprovar && <div id="responder" className="scroll-mt-4 print:hidden"><RespostaPublica token={token} versao={versaoDoOrcamento(orcamento)} nomeSugerido={noPortal ? contato.name : null} /></div>}
+          {podeAprovar && <div id="responder" className="scroll-mt-4 print:hidden"><RespostaPublica token={token} versao={versaoDoOrcamento(orcamento)} nomeSugerido={noPortal ? contato.name : null} comDias={!proposta && orcamento.servicos.length > 0} /></div>}
         </div>
       </main>
 

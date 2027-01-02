@@ -29,6 +29,7 @@ export async function registrarAprovacaoDaEquipe(
       status: "APROVADO", assinadoEm: agora, assinadoPor: d.nome.trim(),
       // Sem aceite digital: nada de CPF, assinatura, IP ou navegador de quem aprovou
       assinadoCpf: null, assinaturaUrl: null, aprovadoIp: null, aprovadoUserAgent: null,
+      diasIndicados: [], periodoIndicado: null,
       // Foi a própria equipe que registrou: a resposta já está "vista" (não acende o sino)
       respostaVistaEm: agora,
     },

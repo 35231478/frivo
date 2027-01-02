@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { agendarPush, notificarRespostaOrcamento } from "@/lib/push/eventos";
+import { agendarPush, notificarDiasDoCliente, notificarRespostaOrcamento } from "@/lib/push/eventos";
 import { prisma } from "@/lib/prisma";
 import { aprovacaoPublicaSchema } from "@/lib/validations";
+import { SEM_DIAS, diasDoClienteSchema, textoDosDias } from "@/lib/orcamentos/dias-do-cliente";
 import { diaCivilPassou } from "@/lib/fuso";
 import { ipDaRequisicao } from "@/lib/orcamentos/ciclo";
 import { avisarResponsavel, registrarEvento } from "@/lib/orcamentos/ciclo-server";
@@ -35,6 +36,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const parsed = aprovacaoPublicaSchema.safeParse(body);
   if (!parsed.success) return erroValidacaoPublica(parsed.error, "Faltam dados da aprovação. Confira o nome, o CPF e a assinatura.");
 
+  const preferencia = diasDoClienteSchema.safeParse(body);
+  if (!preferencia.success) return erroValidacaoPublica(preferencia.error, "Confira os dias de preferência.");
+
   const orcamento = await prisma.orcamento.findUnique({ where: { tokenPublico: token } });
   if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado. Confira o link com a empresa." }, { status: 404 });
   if (await orcamentoVencidoNoLink(orcamento)) return respostaLinkVencido();
@@ -47,6 +51,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const cpfLimpo = parsed.data.cpf.replace(/\D/g, "");
   const ip = ipDaRequisicao(req.headers);
   const nome = parsed.data.nome.trim();
+  // Os dias que o cliente prefere (opcional). Proposta de contrato não gera OS: nada a indicar
+  const { dias: diasIndicados, periodo: periodoIndicado } = orcamento.tipo === "COMUM" ? preferencia.data : SEM_DIAS;
+  const indicou = textoDosDias({ diasIndicados, periodoIndicado });
   // Acessos por local (#607, item f): quem estava logado no portal (do mesmo cliente) fica anotado. Sem login, ou com
   // a sessão de outro cliente, aprova como sempre (o link é a chave) e fica sem o acesso anotado.
   const sessaoPortal = await getPortalSession().catch(() => null);
@@ -68,13 +75,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
       aprovadoIp: ip,
       aprovadoUserAgent: req.headers.get("user-agent")?.slice(0, 300) ?? null,
       aprovadoPorContatoId,
+      diasIndicados, periodoIndicado,
     },
   });
   if (r.count !== 1) {
     const agora = await prisma.orcamento.findUnique({ where: { id: orcamento.id }, select: { status: true } });
     return naoResponde(agora?.status ?? "");
   }
-  await registrarEvento({ empresaId: orcamento.empresaId, orcamentoId: orcamento.id, tipo: "APROVADO", detalhe: aparelhoDe ? `${nome}, no aparelho de ${aparelhoDe}` : nome, ip });
+  await registrarEvento({ empresaId: orcamento.empresaId, orcamentoId: orcamento.id, tipo: "APROVADO", detalhe: `${aparelhoDe ? `${nome}, no aparelho de ${aparelhoDe}` : nome}${indicou ? `. Dias indicados: ${indicou}` : ""}`, ip });
   // COM-1: a comissão do vendedor nasce na aprovação, congelada (regra e valor de hoje)
   await comissoesNaAprovacao(orcamento.empresaId, orcamento.id);
   // O escritório recebe o push "Orçamento aprovado" (depois da resposta)
@@ -83,7 +91,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   await avisarResponsavel(orcamento.id, "APROVADO");
   // Field (parte 18d): operacional e financeiro num sistema só. A aprovação gera a OS e a conta a receber sozinha
   // (lib/orcamentos/aprovado-server.ts); o que não der fica anotado no orçamento e não desfaz a aprovação.
-  await aoAprovarOrcamento(orcamento.empresaId, orcamento.id, null);
+  const { os } = await aoAprovarOrcamento(orcamento.empresaId, orcamento.id, null);
+  // Quem agenda e não vê Orçamentos recebe o aviso pela OS
+  if (indicou && os.feito !== "nao" && os.id) { const osId = os.id; agendarPush(() => notificarDiasDoCliente(orcamento.empresaId, osId, indicou)); }
 
   return NextResponse.json({ ok: true, status: "APROVADO" });
 }

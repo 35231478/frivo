@@ -26,11 +26,12 @@ import { aDesfazerDaNota, quemLancouANota } from "@/lib/compras/nota-cancelada-s
 import { pode } from "@/lib/permissoes";
 import {
   aceiteMereceAviso, clienteNoAviso, msgAceite, msgComentario, msgConversaOs, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgNotaCancelada, msgImpedimento, msgVisitaAssumida, msgVisitaDoColega, quandoBR, msgOsCancelada, msgOsNova,
-  msgAlarmeWhatsapp, msgOsOutroLocal, msgOsReagendada, msgPedidoRecebido, msgPedidoRetirado, msgDespesaCorrigida, msgCancelamentoPortal, msgComentarioCorrigido, msgRespostaOrcamento, msgAjusteOrcamento, msgOrcamentoAberto, msgDescontoDecidido, msgDescontoPedido, msgRespostaPortal, msgSolicitacaoPortal, msgFaturaAprovada, msgRelatorioAprovado, msgRelatorioParaAssinar, urlAppAtividade, urlOs,
+  msgAlarmeWhatsapp, msgOsOutroLocal, msgOsReagendada, msgPedidoRecebido, msgPedidoRetirado, msgDespesaCorrigida, msgCancelamentoPortal, msgComentarioCorrigido, msgRespostaOrcamento, msgDiasDoCliente, msgAjusteOrcamento, msgOrcamentoAberto, msgDescontoDecidido, msgDescontoPedido, msgRespostaPortal, msgSolicitacaoPortal, msgFaturaAprovada, msgRelatorioAprovado, msgRelatorioParaAssinar, urlAppAtividade, urlOs,
   TIPOS_PUSH, type MensagemPush, type QuemRecebe, type SituacaoDespesa,
 } from "@/lib/push/tipos";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
 import { pctBR } from "@/lib/orcamentos/aprovacao-desconto";
+import { textoDosDias } from "@/lib/orcamentos/dias-do-cliente";
 import { chaveDiaBR, ehDiaCivil, partesBR } from "@/lib/fuso";
 import { baixarAvisosResolvidos } from "@/lib/notificacoes/servidor";
 import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
@@ -662,12 +663,21 @@ export async function notificarOrcamentoAberto(empresaId: string, orcamentoId: s
 }
 
 export async function notificarRespostaOrcamento(empresaId: string, orcamentoId: string) {
-  const o = await prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, select: { id: true, codigo: true, status: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
+  const o = await prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, select: { id: true, codigo: true, status: true, diasIndicados: true, periodoIndicado: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
   if (!o || (o.status !== "APROVADO" && o.status !== "REPROVADO")) return null;
   // O evento da resposta entra na chave: o orçamento revisto, enviado e respondido outra vez avisa outra vez
   const resposta = await prisma.orcamentoEvento.findFirst({ where: { orcamentoId: o.id, empresaId, tipo: o.status === "APROVADO" ? "APROVADO" : "RECUSADO" }, orderBy: { criadoEm: "desc" }, select: { id: true } });
   return enviarPush({ empresaId, tipo: "ORCAMENTO_RESPOSTA", alcance: "escritorio", registro: { tipo: "orcamento", id: o.id }, usuarios: await usuariosDaEmpresa(empresaId), chave: `orcamento:${o.id}:${o.status}${resposta ? `:${resposta.id}` : ""}`,
-    mensagem: msgRespostaOrcamento({ id: o.id, codigo: o.codigo, cliente: nomeCliente(o.cliente), aprovado: o.status === "APROVADO" }) });
+    mensagem: msgRespostaOrcamento({ id: o.id, codigo: o.codigo, cliente: nomeCliente(o.cliente), aprovado: o.status === "APROVADO", dias: textoDosDias(o) }) });
+}
+/** O cliente indicou dias ao aprovar: quem edita OS e não vê Orçamentos recebe pela OS (os outros leem no aviso da resposta) */
+export async function notificarDiasDoCliente(empresaId: string, osId: string, dias: string) {
+  const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
+  if (!os) return null;
+  const quem = await quemSao(empresaId, await usuariosDaEmpresa(empresaId));
+  const agendam = [...quem].filter(([, q]) => pode(q.permissoes, "ordens", "editar", q.role ?? undefined) && !pode(q.permissoes, "orcamentos", "visualizar", q.role ?? undefined)).map(([id]) => id);
+  return enviarPush({ empresaId, tipo: "SOLICITACAO_PORTAL", alcance: "escritorio", registro: { tipo: "ordem", id: os.id }, usuarios: agendam, chave: `os-dias:${os.id}:${dias}`,
+    mensagem: msgDiasDoCliente({ osId: os.id, numero: os.numero, cliente: nomeCliente(os.cliente), dias }) });
 }
 
 const SELECT_AVISO_DESCONTO = {
