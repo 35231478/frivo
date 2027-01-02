@@ -38,6 +38,8 @@ export interface MolduraRelatorioProps {
   /** O gráfico do relatório, entre o título e a tabela. A tela cheia mostra só a tabela */
   grafico?: ReactNode;
   carregando?: boolean;
+  /** No computador, os links ficam na linha do texto do título ou, sem texto, na do próprio título */
+  compacto?: boolean;
   /** A tabela: rola dentro do quadro, com o cabeçalho preso no alto (`thead` com CABECALHO_PRESO) */
   children: ReactNode;
 }
@@ -64,7 +66,7 @@ export const TOTAL_PRESO = { "data-total-preso": "" } as const;
  * "Acessar outro relatório" embaixo dele, o Exportar em menu, abrir ou fechar os níveis, a tela cheia, as pílulas e a
  * tabela que rola por dentro.
  */
-export function MolduraRelatorio({ id, titulo, grupo, sub, exportar, niveis, acoes, pilulas, grafico, carregando, editar, estrela, children }: MolduraRelatorioProps) {
+export function MolduraRelatorio({ id, titulo, grupo, sub, exportar, niveis, acoes, pilulas, grafico, carregando, editar, estrela, compacto, children }: MolduraRelatorioProps) {
   const quadro = useRef<HTMLElement>(null);
   const { cheia, alternar } = useTelaCheia(() => quadro.current);
   const volta = useVoltaDosRelatorios();
@@ -74,19 +76,21 @@ export function MolduraRelatorio({ id, titulo, grupo, sub, exportar, niveis, aco
     <section ref={quadro} className={cn("card flex flex-col", cheia && cn("fixed inset-0 !m-0 rounded-none border-0 bg-white pt-[var(--area-segura-topo)] pb-[var(--area-segura-baixo)]", CAMADA.painelPagina))}
       data-quadro-relatorio={cheia ? "tela-cheia" : "pagina"} {...(cheia && { role: "dialog", "aria-modal": true, "aria-label": titulo })}>
       <header className="flex items-start justify-between gap-3 flex-wrap px-4 pt-3 pb-2">
-        <div className={cn("min-w-0 max-md:w-full", !mais && TITULO_RECOLHIDO)}>
+        <div className={cn("min-w-0 max-md:w-full", compacto && "md:flex-1 md:basis-[30rem]", compacto && !sub && "md:flex md:flex-wrap md:items-center md:gap-x-4", !mais && TITULO_RECOLHIDO)}>
           <div className="flex items-center gap-2 flex-wrap max-md:flex-nowrap">
             <VoltaDoRelatorio />
             <TituloComEstrela id={estrela ?? id} nome={titulo} editar={editar}><h1 className="text-lg font-semibold text-ink">{titulo}</h1></TituloComEstrela>
             <span className="text-xs px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted max-md:hidden" data-grupo-relatorio>{grupo}</span>
             <span className="md:hidden ml-auto"><MaisDoRelatorio aberto={mais} alternar={() => setMais((v) => !v)} /></span>
           </div>
-          {sub && <p className="text-sm text-ink-muted">{sub}</p>}
-          <div className={cn("flex items-center gap-x-4 gap-y-1 flex-wrap text-sm mt-1 print:hidden", !mais && RECOLHIDO)}>
+          <div className={cn(compacto && sub && "md:flex md:flex-wrap md:items-center md:gap-x-4")}>
+          {sub && <p className={cn("text-sm text-ink-muted", compacto && "max-md:text-xs")}>{sub}</p>}
+          <div className={cn("flex items-center gap-x-4 gap-y-1 flex-wrap text-sm mt-1 print:hidden", compacto && "md:mt-0", !mais && RECOLHIDO)}>
             {volta && <Link prefetch={false} href={volta} className="max-md:hidden inline-flex items-center gap-1 text-primary-700 hover:underline" data-voltar-relatorios>
               <ArrowLeft className="w-4 h-4" aria-hidden /> Relatórios
             </Link>}
             <AcessarOutroRelatorio atual={id} />
+          </div>
           </div>
         </div>
         <div className={cn("flex items-center gap-1 flex-wrap print:hidden", !mais && RECOLHIDO)} data-acoes-relatorio>
