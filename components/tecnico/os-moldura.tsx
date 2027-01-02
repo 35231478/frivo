@@ -1,5 +1,6 @@
 "use client";
 
+import { ROTULO_NO_APP } from "@/lib/visitas/confirmacao";
 import { ROTULO_RESPONDER_FORMULARIO } from "@/lib/tecnico/formularios-atividade";
 
 /**
@@ -144,6 +145,7 @@ export function TopoOs({ r, x, agora, previa, acoes }: {
           {/* O prazo e a urgência numa pílula clara (as cores do prazo são para fundo claro) */}
           <SeloPrazoNoEscuro prazo={c.prazo} status={status} agora={agora} />
           {PRIORIDADE_DESTAQUE.has(c.prioridade) && <span className="font-semibold text-white" data-prioridade-topo={c.prioridade}>{LABELS_PRIORIDADE[c.prioridade]}</span>}
+          {c.confirmacao && status === "AGENDADA" && <span className="font-semibold text-white" data-confirmacao-topo={c.confirmacao}>{ROTULO_NO_APP[c.confirmacao]}</span>}
           {/* g2-09: o nº da OS é código, não número — sem tabular-nums (os hífens ficavam espaçados) */}
           <span className="text-white/85">{c.hora ? <><span data-hora-topo>{c.hora}</span> · </> : null}<span data-os-topo>{c.osNumero}</span></span>
         </p>

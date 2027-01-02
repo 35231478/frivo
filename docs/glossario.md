@@ -96,6 +96,7 @@ Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por t
 | Produto / Material / Peça | Produto = cadastro. Material = produto incluso no serviço (separado para a OS). Peça = produto cobrado à parte na OS |
 | Anexo × Documento | Anexo = arquivo que a pessoa sobe (foto, PDF, contrato assinado). Documento = o que o sistema emite (relatório, orçamento, fatura, NF) ou documento legal datado (CNH, ASO, CRLV) |
 | Em aberto × Rascunho (NFS-e) | Em aberto = fatura liberada e ainda sem NFS-e. Rascunho = a mesma fatura, com a descrição da nota já guardada |
+| Confirmação da visita × Situação | Situação = o andamento da atividade (Agendada, Em andamento, Concluída). Confirmação = a resposta do cliente sobre o dia: A pedir, Pedido enviado, Confirmada ou Pediu outro dia. "Pedir confirmação" envia o link; "Remarcar" muda o dia |
 | NFS-e × RPS | NFS-e = a nota autorizada pela prefeitura, com o número dela. RPS = o recibo provisório enviado para virar a nota |
 | Venda avulsa × Contrato | O tipo de negociação da nota: Contrato = fatura de um contrato. Venda avulsa = as demais (OS, orçamento ou fatura avulsa) |
 

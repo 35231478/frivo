@@ -82,6 +82,8 @@ export interface CartaoTela {
   local?: LocalOs | null;
   /** Item 4 (Reabrir OS, 19/12): os "Equipamentos previstos" da OS (o Concluir confere). Ausente/null = não informado */
   equipamentosPrevistos?: number | null;
+  /** A resposta do cliente à confirmação da visita, para o dia e a hora marcados. Ausente = sem resposta, ou lista antiga */
+  confirmacao?: "CONFIRMADA" | "OUTRO_DIA";
   /** Chegada pelo GPS: a unidade da OS está sem posição no cadastro (o "Cheguei" leva a do aparelho). Ausente em listas antigas */
   localSemPosicao?: boolean;
 }

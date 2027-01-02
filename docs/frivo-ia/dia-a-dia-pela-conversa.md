@@ -35,7 +35,7 @@ Cobrar os atrasados e pedir a compra estão prontos em PR (#2702 e #2703), no pa
 | Marcar mais uma visita | Faz até o fim | `preparar_visita` | Sim | |
 | Cancelar a visita | Faz até o fim | `preparar_cancelamento_visita` | Sim | |
 | Avisar o cliente do atraso | Faz até o fim | `preparar_aviso_atraso` | Não | Só por e-mail, e só a visita do dia |
-| Confirmar com o cliente a visita de amanhã | **Não faz** | | | A tela também não tem |
+| Confirmar com o cliente a visita de amanhã | **Não faz** | | | A tela faz, em Atividades (botão Amanhã, coluna Confirmação). Falta a ação na conversa |
 
 ## OS
 
@@ -178,9 +178,8 @@ Regras que valem para todas:
 
 ### 3. Confirmar com o cliente a visita de amanhã
 
-- **Já existe:** a lista das visitas do dia, o destinatário de cada OS e o envio do aviso de atraso, que serve de base.
-- **Falta:** o modelo da mensagem, o cartão com a lista de amanhã e a trava contra enviar duas vezes. A tela também não tem essa tarefa.
-- **Limite:** o sistema não guarda se o cliente confirmou. A primeira versão só envia e registra no histórico da OS. Guardar a resposta pede coluna nova e outro PR.
+- **Já existe:** a tela faz tudo, em Atividades: a lista de amanhã com a situação, o pedido por e-mail ou WhatsApp, a resposta pelo link e a registrada por telefone. A trava contra enviar duas vezes e a regra do envio estão em `lib/visitas/confirmacao-server.ts`.
+- **Falta:** o cartão com a lista de amanhã, que usa a mesma função da tela.
 - **Risco:** alto. São vários clientes em um Confirmar. Cada linha mostra o destinatário e pode ser desmarcada. Cliente sem e-mail aparece fora da lista, com o motivo.
 - **Desfazer:** não.
 
@@ -203,7 +202,7 @@ Regras que valem para todas:
 
 1. O chamado é o pedido de quem já é cliente e está esperando. Nada sai da empresa, e quase tudo existe na tela.
 2. O orçamento completa o caminho que a conversa já faz: montar, enviar, registrar a aprovação e gerar a OS.
-3. A confirmação evita a viagem perdida, mas é a que mais falta construir.
+3. A confirmação evita a viagem perdida, e agora falta só o cartão na conversa.
 4. A separação é a mais simples e segura. Pode passar na frente se a preferência for começar pelo menor risco.
 5. A compra fica por último porque mexe em estoque e dinheiro e depende do pacote BP.
 

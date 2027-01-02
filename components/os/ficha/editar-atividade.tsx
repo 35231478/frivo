@@ -12,6 +12,8 @@
  * Salva num PUT só (a mesma rota de antes, que confere as permissões, as travas da conclusão e os horários).
  */
 
+import { DiasIndicados } from "@/components/visitas/dias-indicados";
+import { diasParaRemarcar } from "@/lib/visitas/confirmacao";
 import { useEquipesDoContrato } from "@/components/os/equipe-do-contrato";
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, AlertTriangle, Eye } from "lucide-react";
@@ -226,6 +228,11 @@ export function EditarAtividadePagina({ osId, atividade: a, sugerirData = false,
           <FormField label="Data e hora do agendamento" required>
             <InputDataHora value={f.dataAgendada} onChange={(v) => mudar({ dataAgendada: v })} aria-label="Data/hora do agendamento" horaPadrao={horaPadrao} onProblema={problemaDe("agendamento")} />
             {diasDoCliente && <p className="mt-1 text-xs text-ink-muted" data-dias-do-cliente>Dias indicados pelo cliente: {diasDoCliente}</p>}
+            {a.status === "AGENDADA" && a.confirmacao?.situacao === "OUTRO_DIA" && (
+              // O dia pedido entra com a hora que a visita já tinha
+              <div className="mt-2"><DiasIndicados dias={diasParaRemarcar(a.confirmacao)} periodo={a.confirmacao.periodo} escolhido={f.dataAgendada.slice(0, 10)}
+                onEscolher={(d) => mudar({ dataAgendada: `${d}T${f.dataAgendada.slice(11, 16) || horaPadrao}` })} /></div>
+            )}
           </FormField>
         </div>
         <FormField label="Observação da atividade">

@@ -20,7 +20,7 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
 
 export type TipoPush =
   | "OS_NOVA" | "OS_REAGENDADA" | "OS_CANCELADA" | "ATIVIDADE_ESQUECIDA" | "OS_COMENTARIO" | "ACEITE"
-  | "DESPESA" | "SOLICITACAO_PORTAL" | "ORCAMENTO_RESPOSTA" | "ORCAMENTO_DESCONTO" | "FATURA_APROVADA" | "ESTOQUE_NEGATIVO" | "NOTA_CANCELADA" | "PEDIDO_CLIENTE" | "IMPEDIMENTO" | "VISITA_ASSUMIDA" | "NAO_ENTROU" | "WHATSAPP_ALARME" | "OCORRENCIA" | "PAGAMENTO_RECEBIDO" | "CONTA_VENCE" | "IA_LIMITE" | "ASSINATURA" | "TESTE";
+  | "DESPESA" | "SOLICITACAO_PORTAL" | "ORCAMENTO_RESPOSTA" | "ORCAMENTO_DESCONTO" | "FATURA_APROVADA" | "ESTOQUE_NEGATIVO" | "NOTA_CANCELADA" | "PEDIDO_CLIENTE" | "IMPEDIMENTO" | "VISITA_ASSUMIDA" | "VISITA_RESPOSTA" | "NAO_ENTROU" | "WHATSAPP_ALARME" | "OCORRENCIA" | "PAGAMENTO_RECEBIDO" | "CONTA_VENCE" | "IA_LIMITE" | "ASSINATURA" | "TESTE";
 
 export interface QuemRecebe {
   permissoes: Permissoes | null | undefined;
@@ -62,6 +62,7 @@ export const TIPOS_PUSH: DefTipo[] = [
   { id: "OS_CANCELADA", rotulo: "OS cancelada", dica: "Uma OS com atividade do colaborador foi cancelada.", podeReceber: tecnico },
   { id: "IMPEDIMENTO", rotulo: "Atividade pausada por impedimento", dica: "O técnico pausou a atividade por um impedimento (falta de peça, cliente ausente, acesso negado…). Pausa de almoço não avisa.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   { id: "VISITA_ASSUMIDA", rotulo: "Visita assumida por um colega", dica: "Pelo app, um técnico assumiu a visita de um colega da mesma equipe, ou a devolveu.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
+  { id: "VISITA_RESPOSTA", rotulo: "Resposta à confirmação da visita", dica: "O cliente confirmou a visita ou pediu outro dia pelo link. Para quem edita OS.", podeReceber: (q) => escritorio(q) && p(q, "ordens", "editar") },
   { id: "NAO_ENTROU", rotulo: "Registro do app que não entrou", dica: "O técnico fez o serviço sem sinal, e a OS foi cancelada ou mudou de técnico antes do envio. O motivo fica no histórico da OS.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   { id: "ATIVIDADE_ESQUECIDA", rotulo: "Atividade esquecida em andamento", dica: "Atividade em andamento além do limite da empresa ou desde outro dia. O técnico recebe a dele; o escritório, todas.", podeReceber: (q) => tecnico(q) || veOrdens(q) },
   { id: "OS_COMENTARIO", rotulo: "Mensagem nova no chat", dica: "Mensagem nova no chat: no app, a escrita para o técnico; no escritório, a de uma conversa ligada a esta pessoa.", podeReceber: (q) => tecnico(q) || veOrdens(q) || veConversas(q) },
@@ -345,6 +346,15 @@ export function msgRespostaOrcamento(a: { id: string; codigo: string; cliente?: 
 /** A OS do orçamento aprovado, com os dias que o cliente indicou: para quem agenda e não vê Orçamentos */
 export function msgDiasDoCliente(a: { osId: string; numero: string; cliente?: string | null; dias: string }): MensagemPush {
   return { titulo: `OS a agendar: ${a.numero}`, corpo: juntar(a.cliente, `Dias indicados: ${a.dias}.`), url: `/ordens/${encodeURIComponent(a.osId)}`, tag: `os-${a.osId}`, acao: "Agendar" };
+}
+
+/** O cliente respondeu ao pedido de confirmação da visita. Pediu outro dia: a agenda não mudou, e o escritório remarca */
+export function msgRespostaDaVisita(a: { osId: string; numero: string; cliente?: string | null; confirmou: boolean; quando: string; dias?: string | null }): MensagemPush {
+  return {
+    titulo: `${a.confirmou ? "Visita confirmada" : "Cliente pediu outro dia"}: ${a.numero}`,
+    corpo: juntar(a.cliente, `Visita em ${a.quando}.`, !a.confirmou && a.dias ? `Dias indicados: ${a.dias}.` : null),
+    url: `/ordens/${encodeURIComponent(a.osId)}`, tag: `os-${a.osId}`, acao: a.confirmou ? "Abrir" : "Remarcar",
+  };
 }
 
 /** O cliente abriu a proposta pela primeira vez depois do envio: a hora de ligar */

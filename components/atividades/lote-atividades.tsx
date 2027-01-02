@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { CalendarClock, TriangleAlert, UserRoundCog, X } from "lucide-react";
+import { CalendarCheck, CalendarClock, TriangleAlert, UserRoundCog, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
@@ -19,6 +19,8 @@ import { DistribuirVisitas, type Destinos } from "@/components/atividades/distri
 import { chaveDiaBR as diaDaVisita } from "@/lib/fuso";
 import { cn, formatarData } from "@/lib/utils";
 import type { LinhaAtividade } from "@/lib/atividades/lista";
+import { DiasIndicados } from "@/components/visitas/dias-indicados";
+import { diasParaRemarcar } from "@/lib/visitas/confirmacao";
 import { MSG_NAO_E_DO_TECNICO, MSG_SEM_HORA_LIVRE, SEM_TECNICO_ATIVO, ROTULO_ACAO_LOTE, resumoAvisos, resumoLote, type AcaoLoteAtividades } from "@/lib/despacho/regras";
 
 /**
@@ -43,6 +45,8 @@ interface DadosDoLote {
   colaboradores: OpcaoBusca[];
   /** O colaborador filtrado na lista: é quem sai, no "Trocar técnico" */
   tecnicoDoFiltro: string;
+  /** "Pedir confirmação" das visitas marcadas (components/visitas/janela-confirmacao) */
+  onPedirConfirmacao?: (linhas: LinhaAtividade[]) => void;
 }
 
 export function LoteAtividades(p: DadosDoLote) {
@@ -62,10 +66,17 @@ export function JanelaTrocarTecnico({ linhas, colaboradores, de, aviso, onFechar
   return <Lote linhas={linhas} colaboradores={colaboradores} tecnicoDoFiltro={de} selecionados={todas} limpar={nada} direto={{ aviso, onFechar }} />;
 }
 
-function Lote({ linhas, colaboradores, tecnicoDoFiltro, selecionados, limpar, direto }: DadosDoLote & {
+/** A mesma janela "Remarcar" para uma visita só, com os dias que o cliente indicou: o primeiro já preenchido, os outros a um toque */
+export function JanelaRemarcarVisita({ linha, onFechar }: { linha: LinhaAtividade; onFechar: () => void }) {
+  const [inicial] = useState({ linhas: [linha], ids: new Set([linha.id]) });
+  return <Lote linhas={inicial.linhas} colaboradores={[]} tecnicoDoFiltro="" selecionados={inicial.ids} limpar={nada}
+    direto={{ acao: "remarcar", indicados: { dias: diasParaRemarcar(linha.confirmacao), periodo: linha.confirmacao?.periodo }, onFechar }} />;
+}
+
+function Lote({ linhas, colaboradores, tecnicoDoFiltro, selecionados, limpar, direto, onPedirConfirmacao }: DadosDoLote & {
   selecionados: ReadonlySet<string>; limpar: () => void;
-  /** Sem a barra de baixo: abre no "Trocar técnico" e avisa quem chamou ao fechar */
-  direto?: { aviso?: ReactNode; onFechar: (mudou: boolean) => void };
+  /** Sem a barra de baixo: abre no "Trocar técnico" (ou no "Remarcar") e avisa quem chamou ao fechar */
+  direto?: { acao?: AcaoLoteAtividades; indicados?: { dias: string[]; periodo?: string | null }; aviso?: ReactNode; onFechar: (mudou: boolean) => void };
 }) {
   const router = useRouter();
   const [acao, setAcao] = useState<AcaoLoteAtividades | null>(null);
@@ -112,12 +123,12 @@ function Lote({ linhas, colaboradores, tecnicoDoFiltro, selecionados, limpar, di
   function abrir(a: AcaoLoteAtividades) {
     setAcao(a); setErro(""); setItens(null); setAvisar(true); setMudouAntes(false);
     setNaTela(Object.fromEntries(escolhidas.filter((l) => l.agendada).map((l) => [l.id, { dia: chaveDiaBR(l.agendada!), hora: l.semHorario ? null : horaBR(l.agendada!) }])));
-    if (a === "remarcar") { setDia(""); setHora(""); setHoraTexto(""); } else { setDe(sugestaoDe); setPara(""); }
+    if (a === "remarcar") { setDia(direto?.indicados?.dias[0] ?? ""); setHora(""); setHoraTexto(""); } else { setDe(sugestaoDe); setPara(""); }
     // Chuva: o próximo dia útil e o motivo; técnico que faltou: cada visita com quem está livre e perto, sem avisar o cliente de fábrica
-    if (a === "remarcar") { setMotivo(""); verProximoDia(); } else { setUmSo(false); setDestinos({}); setAvisar(false); }
+    if (a === "remarcar") { setMotivo(direto?.indicados ? "Pedido do cliente" : ""); verProximoDia(); } else { setUmSo(false); setDestinos({}); setAvisar(false); }
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (direto) abrir("trocar-tecnico"); }, []);
+  useEffect(() => { if (direto) abrir(direto.acao ?? "trocar-tecnico"); }, []);
   async function verProximoDia(depois?: string) {
     setProximoDia("");
     const ultimo = depois ?? escolhidas.map((l) => (l.agendada ? diaDaVisita(l.agendada) : "")).sort().at(-1) ?? "";
@@ -186,16 +197,21 @@ function Lote({ linhas, colaboradores, tecnicoDoFiltro, selecionados, limpar, di
       {!direto && n > 0 && typeof document !== "undefined" && createPortal(
         <div className="fixed z-40 inset-x-2 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 bottom-20 lg:bottom-6 sm:w-max"
           role="region" aria-label="Ações nas visitas marcadas" data-barra-lote-atividades>
-          <div className="rounded-card bg-white text-ink border border-surface-border shadow-elevated px-3 sm:px-4 py-2.5 flex items-center gap-2 sm:gap-3">
+          <div className="rounded-card bg-white text-ink border border-surface-border shadow-elevated px-3 sm:px-4 py-2.5 flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3">
             <button type="button" onClick={limpar} className="p-1 rounded-md text-ink-muted hover:text-ink hover:bg-surface-page" aria-label="Limpar seleção" title="Limpar seleção">
               <X className="w-4 h-4" />
             </button>
             <p className="text-sm font-semibold tabular-nums whitespace-nowrap" data-contagem-lote>{n} {n === 1 ? "marcada" : "marcadas"}</p>
-            <div className="flex items-center gap-2 ml-auto">
-              <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={() => abrir("remarcar")} data-lote-remarcar>
+            <div className="flex items-center gap-2 ml-auto max-sm:w-full max-sm:justify-between">
+              {onPedirConfirmacao && (
+                <Button size="sm" variant="outline" className="whitespace-nowrap max-sm:px-2" onClick={() => onPedirConfirmacao(escolhidas)} data-lote-confirmar>
+                  <CalendarCheck className="w-4 h-4 hidden sm:inline" aria-hidden /> Pedir confirmação
+                </Button>
+              )}
+              <Button size="sm" variant="outline" className="whitespace-nowrap max-sm:px-2" onClick={() => abrir("remarcar")} data-lote-remarcar>
                 <CalendarClock className="w-4 h-4 hidden sm:inline" aria-hidden /> Remarcar
               </Button>
-              <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={() => abrir("trocar-tecnico")} data-lote-trocar-tecnico>
+              <Button size="sm" variant="outline" className="whitespace-nowrap max-sm:px-2" onClick={() => abrir("trocar-tecnico")} data-lote-trocar-tecnico>
                 <UserRoundCog className="w-4 h-4 hidden sm:inline" aria-hidden /> Trocar técnico
               </Button>
             </div>
@@ -216,6 +232,7 @@ function Lote({ linhas, colaboradores, tecnicoDoFiltro, selecionados, limpar, di
                   <span className="inline-flex items-center gap-1">Hora <Dica texto="Vazia, cada visita fica na hora que já tem; a visita sem hora continua sem hora." rotulo="Hora" /></span>
                   <span data-lote-hora><InputHora value={hora} onChange={setHora} onTexto={setHoraTexto} aria-label="Hora" /></span>
                 </label>
+                {direto?.indicados && <div className="col-span-2"><DiasIndicados {...direto.indicados} escolhido={dia} onEscolher={setDia} /></div>}
                 {proximoDia && dia !== proximoDia && (
                   <button type="button" onClick={() => setDia(proximoDia)} className="col-span-2 max-lg:min-h-11 text-left text-xs font-medium text-acento hover:underline" data-proximo-dia>
                     Próximo dia útil: {formatarData(`${proximoDia}T12:00:00-03:00`, "EEEE, dd/MM")}

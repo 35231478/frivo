@@ -4,6 +4,8 @@
  * Cada cartão traz o que o técnico precisa na rua: cliente, endereço + rota no mapa, horário, situação e nº de
  * equipamentos.
  */
+import { respostaDaVisita, type RespostaVisita } from "@/lib/visitas/confirmacao";
+import { CONFIRMACOES_DA_VISITA } from "@/lib/visitas/confirmacao-server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { lerPorPartes } from "@/lib/ler-por-partes";
@@ -40,6 +42,7 @@ const SELECT_CARTAO = {
   // Contados aqui, pelas linhas da visita: o `_count` fazia o banco somar as tabelas inteiras, de todas as empresas
   equipamentos: { select: { feito: true } },
   servicosAdicionais: { select: { id: true } },
+  confirmacoes: CONFIRMACOES_DA_VISITA,
   // D1: a pausa aberta ("Pausada — motivo" no cartão), a espera da OS reaberta (a retomada dela é a base do aviso) e as
   // que já terminaram (o tempo de serviço, no Concluir)
   pausas: { orderBy: { inicio: "desc" }, select: { clientId: true, motivo: true, inicio: true, fim: true, impedimento: true, observacao: true } },
@@ -121,6 +124,8 @@ export interface CartaoAtividade {
   localSemPosicao: boolean;
   /** Item 4 (Reabrir OS, 19/12): os "Equipamentos previstos" da OS; o Concluir pede a segunda confirmação abaixo disso */
   equipamentosPrevistos: number | null;
+  /** A resposta do cliente para o dia e a hora marcados. Ausente = sem resposta */
+  confirmacao?: RespostaVisita;
 }
 
 export type ObraDoCartao = {
@@ -139,6 +144,7 @@ export function montarCartao(a: AtividadeCartao): CartaoAtividade {
   // Endereço da unidade (onde o serviço acontece); sem ele, o do cliente — e a chave do local (OS simultâneas)
   const { endereco: local, local: localOs } = localDoAtendimento(os);
   const aberta = a.pausas.find((p) => !p.fim);
+  const resposta = a.status === "AGENDADA" ? respostaDaVisita(a, a.confirmacoes) : null;
   const retomada = retomadaDaReabertura(a.iniciadaEm, a.pausas);
   // As pausas vêm da mais nova para a mais antiga. A visita que começou de novo depois da retomada não é mais a reaberta
   const reabertura = a.pausas.find((p) => p.motivo === MOTIVO_REABERTA && (!p.fim || retomada))?.observacao?.trim();
@@ -162,6 +168,7 @@ export function montarCartao(a: AtividadeCartao): CartaoAtividade {
     criadoPor: os.criadoPor?.nome ?? null, origem: os.origem,
     equipamentosPrevistos: os.quantidadePrevista ?? null,
     pausa: aberta ? { clientId: aberta.clientId, motivo: aberta.motivo, inicio: aberta.inicio.toISOString(), impedimento: aberta.impedimento, ...(aberta.observacao?.trim() && { observacao: aberta.observacao }) } : null,
+    ...(resposta && { confirmacao: resposta.situacao as RespostaVisita }),
     ...(retomada && { retomadaEm: retomada.toISOString() }),
     ...(reabertura && { motivoReabertura: reabertura }),
     ...(feitas.length && { pausasFeitas: feitas }),

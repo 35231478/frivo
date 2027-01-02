@@ -55,6 +55,7 @@ const rotasPublicas = [
   "/api/portal-auth",
   "/api/portal/",
   "/orcamento/",
+  "/visita/",        // confirmação da visita, que o cliente responde (a barra final não libera outra rota)
   "/pedido-compra/",  // PC para o fornecedor (link com token, sem preço)
   "/cotacao/",        // Frente F, item 3: a cotação para o fornecedor responder (link com token, só os preços dele)
   "/medicao/",

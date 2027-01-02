@@ -1,5 +1,6 @@
 "use client";
 
+import { RespostaDaVisita } from "@/components/visitas/selo-confirmacao";
 import { useEquipesDoContrato } from "@/components/os/equipe-do-contrato";
 import { ABAIXO_DO_CABECALHO } from "@/components/os/ficha/ancora";
 import { useState, useEffect, useRef, type ReactNode } from "react";
@@ -565,6 +566,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
                     )}
                     {a.duracaoMin && <span className="whitespace-nowrap">{a.duracaoMin} min</span>}
                   </div>
+                  {a.confirmacao && <div className="mt-1"><RespostaDaVisita c={a.confirmacao} /></div>}
                   {/* Parte 6 (celular): na visita recolhida, as especialidades só na tela larga; abrindo, aparecem */}
                   <EspecialidadesAtividade a={a} className={atendimento && !aberto ? "hidden sm:block" : undefined} />
                   {/* A observação em uma linha curta (a inteira aparece ao abrir) */}
@@ -818,6 +820,7 @@ function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartil
           {estimada && <p data-duracao-estimada>Duração estimada: <strong className="font-semibold text-ink">{estimada}</strong></p>}
           {real != null && <p data-duracao-real>Duração real: <strong className="font-semibold text-ink">{textoDuracao(real)}</strong></p>}
           {agendada && <p data-agendada-atividade>Data/hora do agendamento: <strong className="font-semibold text-ink">{agendada}</strong></p>}
+          <RespostaDaVisita c={a.confirmacao} />
           <p className="truncate" data-observacao-curta title={a.observacao ?? undefined}>
             Observação: {obs.vazia ? <em className="text-ink-subtle">{obs.texto}</em> : <span className="text-ink">{obs.texto}</span>}
           </p>

@@ -151,7 +151,8 @@ describe("TabelaPro com larguraReal (lista de OS e Atividades, como no Field; Ed
     for (const f of ["components/ordens/ordens-lista-client.tsx", "components/atividades/atividades-lista-client.tsx"]) {
       const t = readFileSync(f, "utf8");
       expect(t, f).toMatch(/^\s+larguraReal$/m);
-      expect(t, f).toContain('titulo: "Cliente", largura: 260, cresce: true');
+      // Só com a coluna Confirmação à vista o Cliente cede o lugar dela (tests/unit/atividades-cabe-1366)
+      expect(t, f).toMatch(/titulo: "Cliente", largura: (?:verConfirmacao \? \d+ : )?260, cresce: true/);
       expect(t, f).toMatch(/fixa: true, grudada: true, largura: \d+, alinhar: "direita"/);
     }
   });

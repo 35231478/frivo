@@ -15,12 +15,15 @@ import { opcoesDeClientes } from "@/lib/clientes/opcoes";
 import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
 import { temModulo } from "@/lib/modulos/servidor";
 import { SELECT_OBRA_DA_OS } from "@/lib/projetos/obra-da-visita";
+import { CONFIRMACOES_DA_VISITA, wherePelaConfirmacao } from "@/lib/visitas/confirmacao-server";
+import { ehSituacaoConfirmacao } from "@/lib/visitas/confirmacao";
 import { ativoOuEscolhido, opcaoDoFiltro } from "@/lib/listagem/ativo-ou-escolhido";
 
 export const SELECT_ATIVIDADE_LISTA = {
   id: true, titulo: true, status: true, dataAgendada: true, semHorario: true, duracaoMin: true, arquivadaEm: true, tecnicoId: true,
   tecnico: { select: { nome: true, avatar: true } },
   tipoOs: { select: { nome: true } },
+  confirmacoes: CONFIRMACOES_DA_VISITA,
   ordemServico: {
     select: {
       id: true, numero: true, status: true, chamadoNumero: true, descricao: true,
@@ -34,11 +37,13 @@ export const SELECT_ATIVIDADE_LISTA = {
 /** O filtro da lista e da planilha: os do endereço e, no link das Pendências, a mesma regra que contou o número de lá */
 async function whereDaLista(empresaId: string, sp: ParamsUrl, agora: Date, quem: QuemVe | null | undefined) {
   const where = await ignorarAcento("AtividadeOs", empresaId, whereAtividades(empresaId, sp, agora, filtroOrdens(quem), await donosDoTelefone(empresaId, um(sp.busca))));
+  const confirmacao = um(sp.confirmacao);
+  const ands = ehSituacaoConfirmacao(confirmacao) ? [where, await wherePelaConfirmacao(empresaId, confirmacao, agora)] : [where];
   const p = Array.isArray(sp.pendencia) ? sp.pendencia[0] : sp.pendencia;
-  if (!ehPendenciaAtividade(p)) return where;
+  if (!ehPendenciaAtividade(p)) return ands.length > 1 ? { AND: ands } : where;
   const daPendencia = p === "esquecidas" ? await whereAtividadesEsquecidas(empresaId, agora) : p === "impedimento" ? whereImpedimentoAberto(empresaId)
     : p === "equipe_inativa" ? whereVisitaDaEquipeInativa(empresaId, agora) : whereNaoConcluida(empresaId);
-  return { AND: [where, daPendencia] };
+  return { AND: [...ands, daPendencia] };
 }
 
 export interface OpcoesAtividades { clientes: { value: string; label: string }[]; colaboradores: { value: string; label: string }[]; tiposOs: { value: string; label: string }[]; /** As obras ativas; vazio com o módulo Obras desligado */ projetos: { value: string; label: string }[] }
@@ -76,7 +81,7 @@ export async function carregarAtividades(empresaId: string, sp: ParamsUrl, agora
   const pagina = paginaValida(pedida, porPagina, total);
   const atividades = pagina === pedida ? paginaPedida : await daPagina(pagina);
   return {
-    linhas: atividades.map(linhaAtividade), total, pagina, porPagina, opcoes,
+    linhas: atividades.map((a) => linhaAtividade(a, agora)), total, pagina, porPagina, opcoes,
   };
 }
 
@@ -84,5 +89,5 @@ export async function carregarAtividades(empresaId: string, sp: ParamsUrl, agora
 export async function atividadesParaPlanilha(empresaId: string, sp: ParamsUrl, agora: Date, quem: QuemVe | null | undefined): Promise<LinhaAtividade[]> {
   const where = await whereDaLista(empresaId, sp, agora, quem);
   const atividades = await lerListaInteira((janela) => prisma.atividadeOs.findMany({ where, orderBy: orderByAtividades(sp), select: SELECT_ATIVIDADE_LISTA, ...janela }));
-  return atividades.map(linhaAtividade);
+  return atividades.map((a) => linhaAtividade(a, agora));
 }

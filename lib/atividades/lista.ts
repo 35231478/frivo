@@ -16,6 +16,7 @@
  *   de, ate      o dia do agendamento (aaaa-mm-dd)
  *   atrasadas=1  só as atrasadas (condAtividadeAtrasada) — o "Precisa da sua atenção" do Painel abre aqui
  *   passouHorario=1  só as de hoje com a hora marcada já passada e sem início (lib/despacho/regras)
+ *   confirmacao  A_PEDIR, ENVIADO, CONFIRMADA, OUTRO_DIA: a confirmação das visitas de hoje em diante (lib/visitas/confirmacao)
  *   pendencia    esquecidas | impedimento | nao_concluida | equipe_inativa: as visitas de um item das Pendências (lib/atividades/pendencias)
  *   arquivadas=1 mostra também as arquivadas (como o "Arquivadas" do filtro da OS)
  *   sort, dir    identificador | agendamento | cliente; asc | desc (padrão: o agendamento mais novo em cima, como
@@ -28,6 +29,7 @@ import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
 import { condPassouDoHorario } from "@/lib/despacho/regras";
 import { obraDaVisita, type ObraDaVisita } from "@/lib/projetos/obra-da-visita";
 import { buscaDaOs } from "@/lib/listas/busca-os";
+import { confirmacaoDaLinha, type ConfirmacaoNaTela } from "@/lib/visitas/confirmacao";
 import type { DonosDoTelefone } from "@/lib/clientes/busca-telefone-server";
 
 /**
@@ -54,7 +56,7 @@ export const ORDENS_ATIVIDADES = ["identificador", "agendamento", "cliente"] as 
 export type OrdemAtividades = (typeof ORDENS_ATIVIDADES)[number];
 
 /** Os parâmetros que a gaveta Filtros liga (o "Limpar filtros" tira todos) */
-export const PARAMS_FILTROS_ATIVIDADES = ["busca", "numero", "clienteId", "tecnicoId", "situacao", "de", "ate", "arquivadas", "descricao", "tipoOsId", "projetoId"] as const;
+export const PARAMS_FILTROS_ATIVIDADES = ["busca", "numero", "clienteId", "tecnicoId", "situacao", "de", "ate", "arquivadas", "descricao", "tipoOsId", "projetoId", "confirmacao"] as const;
 
 export type ParamsAtividades = Partial<Record<string, string | string[] | undefined>>;
 const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() ?? "";
@@ -187,6 +189,8 @@ export interface AtividadeDoBanco {
   tecnicoId?: string | null;
   tecnico: { nome: string; avatar?: string | null } | null;
   tipoOs: { nome: string } | null;
+  /** Os pedidos de confirmação da visita que ainda podem valer */
+  confirmacoes?: Parameters<typeof confirmacaoDaLinha>[1];
   ordemServico: {
     id: string; numero: string; status: string; chamadoNumero: string | null; descricao?: string | null;
     cliente: { nome: string; nomeFantasia: string | null };
@@ -215,9 +219,11 @@ export interface LinhaAtividade {
   /** Lote 9: o id do responsável (o "Trocar técnico" sugere quem sai) */
   colaboradorId?: string | null;
   arquivada: boolean;
+  /** A confirmação do cliente; null na visita que não recebe o pedido (passada, iniciada, cancelada) */
+  confirmacao?: ConfirmacaoNaTela | null;
 }
 
-export function linhaAtividade(a: AtividadeDoBanco): LinhaAtividade {
+export function linhaAtividade(a: AtividadeDoBanco, agora: Date = new Date()): LinhaAtividade {
   const u = a.ordemServico.unidade;
   const rua = u ? [u.logradouro, u.numero].filter(Boolean).join(", ") : "";
   const endereco = u ? [rua, [u.cidade, u.estado].filter(Boolean).join("/")].filter(Boolean).join(" — ") : "";
@@ -234,6 +240,7 @@ export function linhaAtividade(a: AtividadeDoBanco): LinhaAtividade {
     arquivada: !!a.arquivadaEm,
     ...(a.ordemServico.projetoVinculo && { obra: obraDaVisita(a.ordemServico.projetoVinculo) }),
     ...(a.tecnicoId !== undefined && { colaboradorId: a.tecnicoId }),
+    ...(a.confirmacoes && { confirmacao: confirmacaoDaLinha({ status: a.status, dataAgendada: a.dataAgendada, semHorario: a.semHorario, osStatus: a.ordemServico.status }, a.confirmacoes, agora) }),
   };
 }
 

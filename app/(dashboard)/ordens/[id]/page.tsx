@@ -1,3 +1,5 @@
+import { respostaDaVisita } from "@/lib/visitas/confirmacao";
+import { CONFIRMACOES_DA_VISITA } from "@/lib/visitas/confirmacao-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { marcaDaOs } from "@/lib/os/ja-feita/registro-server";
 import { equipamentosForaDoPlano } from "@/lib/pmoc-fora-do-plano-server";
@@ -119,6 +121,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
           // Os toques "A caminho"/"Cheguei" de HOJE: o painel deriva "Em deslocamento" deles (lib/os/estado-atividade)
           avisosCliente: { where: whereToquesDaVisita(), select: { evento: true, registradoEm: true } },
           // D1: as pausas (a aberta vira "Pausada — motivo — há X h"; todas descontam do tempo de execução)
+          confirmacoes: CONFIRMACOES_DA_VISITA,
           pausas: { orderBy: { inicio: "asc" }, select: { id: true, motivo: true, impedimento: true, inicio: true, fim: true, observacao: true, naoConcluida: true } },
         },
         orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
@@ -280,6 +283,8 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
     nomesDosEquipamentos(prisma, empresaId, equipamentosDasLinhas(os.itensOrcamento)).then((m) => Object.fromEntries(m)),
   ]);
   const { fatura, notaEmitida, faturamento, nadaACobrar } = cobranca;
+  // A resposta do cliente à confirmação da visita, para o dia em que ela está marcada
+  for (const a of os.atividades) Object.assign(a, { confirmacao: respostaDaVisita(a, a.confirmacoes), confirmacoes: undefined });
   for (const a of os.atividades) for (const t of [a.tecnico, ...a.tecnicosEquipe.map((x) => x.tecnico)]) if (t) Object.assign(t, { avatar: fotosTecnicos.get(t.id) ?? null });
   for (const h of os.historico) if (h.usuario) Object.assign(h.usuario, { avatar: fotosUsuarios.get(h.usuario.id) ?? null });
   // A19: o "Em andamento" ao vivo no cabeçalho (a atividade correndo sem pausa; chave da empresa, padrão ligada)
