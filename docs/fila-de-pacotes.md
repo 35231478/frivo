@@ -559,7 +559,9 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 - **Conflitos:** no documento do orçamento vale o desenho do #2774, com o CPF mascarado do #2744. No envio, a regra do retorno (#2775) foi para a função que a tela e a Frivo IA usam (#2756). Na página do link e nos avisos, ficam os dois lados (#2787 com #2755 e #2772).
 - **Acertos da soma:**
   - o e-mail que falha devolve também a data e a anotação do retorno (#2775 com o #2756);
-  - empresa em todas as consultas novas (#2781, #2791, #2794), próximo passo em três mensagens (#2780, #2784 e #2787) e "Editar retorno" no menu, como no glossário (#2775).
+  - empresa em todas as consultas novas (#2781, #2791, #2794), próximo passo em três mensagens (#2780, #2784 e #2787) e "Editar retorno" no menu, como no glossário (#2775);
+  - na tela da OS, os nomes dos equipamentos (#2773) saem na mesma leitura das demais, e a tela não espera mais uma ida ao banco;
+  - 14 arquivos de teste acompanham o que os PRs mudaram, quase todos pelo documento novo do orçamento (#2774).
 - **Cruzamentos com teste:**
   - do modelo até a OS: equipamento no item, envio, aprovação pelo link com dias indicados e entrada paga. O rascunho nunca mostra pagamento (#2773, #2774, #2775, #2787, #2789 e #2755);
   - OS gerada depois da obra, entrega e primeira preventiva um período depois (#2780, #2782 e #2788);
