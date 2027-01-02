@@ -287,7 +287,7 @@ export function lerTamanhoPreferido(): number | null {
  * Rodapé da lista: "Mostrando 26–50 de 312 clientes" + itens por página (25/50/100, lembrado) +
  * anterior / números / próxima. A página fica na URL (ou no estado, para quem passa `onNavegar` próprio).
  */
-export function Paginacao({ total, pagina, porPagina, onNavegar, rotulo, estilo, padrao = TAMANHO_PADRAO, irPara = false }: {
+export function Paginacao({ total, pagina, porPagina, onNavegar, rotulo, estilo, estreita, padrao = TAMANHO_PADRAO, irPara = false }: {
   total: number; pagina: number; porPagina: number; rotulo?: string;
   /** O campo "Ir para página", como no Conta Azul (só com mais de uma página) */
   irPara?: boolean;
@@ -296,9 +296,11 @@ export function Paginacao({ total, pagina, porPagina, onNavegar, rotulo, estilo,
   onNavegar: (mudancas: Record<string, string | null>, manterPagina?: boolean) => void;
   /** "field": o rodapé das listas do operacional, como no Field (o financeiro segue o Conta Azul). */
   estilo?: "field";
+  /** Com "field", numa coluna estreita: o texto "Itens por página" fica só para leitor de tela e no title, e o rodapé cabe numa linha */
+  estreita?: boolean;
 }) {
   if (total <= 0) return null;
-  if (estilo === "field") return <PaginacaoField total={total} pagina={pagina} porPagina={porPagina} onNavegar={onNavegar} padrao={padrao} />;
+  if (estilo === "field") return <PaginacaoField total={total} pagina={pagina} porPagina={porPagina} onNavegar={onNavegar} padrao={padrao} estreita={estreita} />;
   const { de, ate } = faixa(pagina, porPagina, total);
   const totalPaginas = Math.max(1, Math.ceil(total / porPagina));
   const ir = (p: number) => onNavegar({ pagina: p <= 1 ? null : String(p) }, true);
@@ -364,8 +366,8 @@ function IrParaPagina({ totalPaginas, onIr }: { totalPaginas: number; onIr: (pag
  * Rodapé no padrão do Field: "Itens por página [25]" e "1 - 25 de 312", com primeira, anterior, próxima e última.
  * Sem números de página: quem quer ir longe usa a última ou a busca.
  */
-function PaginacaoField({ total, pagina, porPagina, onNavegar, padrao }: {
-  total: number; pagina: number; porPagina: number; padrao: number;
+function PaginacaoField({ total, pagina, porPagina, onNavegar, padrao, estreita }: {
+  total: number; pagina: number; porPagina: number; padrao: number; estreita?: boolean;
   onNavegar: (mudancas: Record<string, string | null>, manterPagina?: boolean) => void;
 }) {
   const { de, ate } = faixa(pagina, porPagina, total);
@@ -379,11 +381,11 @@ function PaginacaoField({ total, pagina, porPagina, onNavegar, padrao }: {
     { rotulo: "Última página", icone: ChevronsRight, alvo: totalPaginas, desligado: pagina >= totalPaginas, dado: "ultima" },
   ];
   return (
-    <div className="flex items-center justify-end gap-x-6 gap-y-2 flex-wrap text-sm" data-paginacao data-paginacao-field>
+    <div className={cn("flex items-center gap-y-2 flex-wrap text-sm", estreita ? "justify-between gap-x-2" : "justify-end gap-x-6")} data-paginacao data-paginacao-field>
       <label className="flex items-center gap-2 text-ink-muted">
-        Itens por página
+        <span className={cn(estreita && "sr-only")}>Itens por página</span>
         <select
-          value={porPagina} data-por-pagina
+          value={porPagina} data-por-pagina title={estreita ? "Itens por página" : undefined}
           onChange={(e) => { const n = Number(e.target.value); gravarTamanhoPreferido(n); onNavegar({ por: n === padrao ? null : String(n) }); }}
           className="bg-white border border-surface-border rounded-lg px-2 h-9 text-sm text-ink focus:outline-none focus:border-primary-500"
         >
@@ -393,7 +395,7 @@ function PaginacaoField({ total, pagina, porPagina, onNavegar, padrao }: {
       <p className="text-ink-muted tabular-nums" data-faixa>
         {de.toLocaleString("pt-BR")} - {ate.toLocaleString("pt-BR")} de {total.toLocaleString("pt-BR")}
       </p>
-      <div className="flex items-center gap-1.5">
+      <div className={cn("flex items-center", estreita ? "gap-1" : "gap-1.5")}>
         {botoes.map((b) => (
           <button
             key={b.dado} type="button" disabled={b.desligado} onClick={() => ir(b.alvo)}
