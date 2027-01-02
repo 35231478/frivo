@@ -22,13 +22,13 @@ const BASE = {
   catalogoServicos: [{ id: "sInst", nome: "Instalação", descricao: null, unidade: "UN", valorPadrao: 400 }], catalogoProdutos: [],
   padroes: { validadeDias: 15, garantiaServico: "30 dias", garantiaPecas: "3 meses", naoIncluso: "", normas: [], responsavelTecnicoId: null },
 };
-let root: Root, chamadas: string[], rotas: Record<string, unknown>;
+let root: Root, chamadas: string[], corpos: any[], rotas: Record<string, unknown>;
 beforeAll(async () => { await Promise.all([import("@/components/forms/orcamento-form"), import("@/components/providers/permissoes-provider"), import("@/components/ui/avisos")]); }, 120_000);
 beforeEach(() => {
-  chamadas = []; push.mockClear(); localStorage.clear(); sessionStorage.clear();
+  chamadas = []; corpos = []; push.mockClear(); localStorage.clear(); sessionStorage.clear();
   rotas = { "/api/orcamentos/modelos": [{ id: "m1", nome: "Instalação", itens: 2 }], "/api/orcamentos/modelos/m1/usar": MODELO };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
-    chamadas.push(`${init.method ?? "GET"} ${url}`);
+    chamadas.push(`${init.method ?? "GET"} ${url}`); if (init.body) corpos.push(JSON.parse(String(init.body)));
     return new Response(JSON.stringify(rotas[url.split("?")[0]] ?? []), { status: 200, headers: { "Content-Type": "application/json" } });
   }));
 });
@@ -36,6 +36,8 @@ afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; vi.u
 const esperar = (ms = 0) => act(async () => { await new Promise((r) => setTimeout(r, ms)); for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0)); });
 const um = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s);
 const clicar = async (s: string) => { expect(um(s), s).toBeTruthy(); await act(async () => um(s)!.click()); await esperar(20); };
+
+const digitar = (s: string, v: string) => act(() => { const e = um<HTMLInputElement>(s)!; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(e, v); e.dispatchEvent(new Event("input", { bubbles: true })); });
 
 async function montar(Tela: any, props: object, permissoes = montarPermissoes({ orcamentos: ["visualizar", "criar", "editar"] })) {
   const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
@@ -89,5 +91,29 @@ describe("modelos de orçamento na tela", () => {
     const { JanelaModelos } = await import("@/components/orcamento/modelos-de-orcamento");
     await montar(JanelaModelos, { onFechar: () => {} });
     expect(um("[data-sem-modelos]")!.textContent).toContain("Salvar como modelo");
+  });
+
+  it("salvar como modelo: o nome vem do orçamento, vazio é recusado e o pedido leva só o nome", async () => {
+    const { JanelaNomeDoModelo } = await import("@/components/orcamento/modelos-de-orcamento"), onFechar = vi.fn();
+    await montar(JanelaNomeDoModelo, { orcamentoId: "o1", sugestao: "Limpeza anual", onFechar });
+    expect(um<HTMLInputElement>("[data-campo-nome-modelo]")!.value).toBe("Limpeza anual");
+    digitar("[data-campo-nome-modelo]", " "); await clicar("[data-salvar-modelo]");
+    expect(document.body.textContent).toContain("Informe o nome do modelo."); expect(corpos).toEqual([]);
+    digitar("[data-campo-nome-modelo]", "Limpeza"); await clicar("[data-salvar-modelo]");
+    expect(chamadas).toContain("POST /api/orcamentos/modelos"); expect(corpos).toEqual([{ orcamentoId: "o1", nome: "Limpeza" }]); expect(onFechar).toHaveBeenCalled();
+  });
+
+  it("editar: muda a quantidade, tira um item e salva; sem preço na tela", async () => {
+    const item = (descricao: string) => ({ tipo: "SERVICO", catalogoId: null, descricao, quantidade: 1, observacao: null, pavimento: null, ambiente: null, metrosLinha: null, materiais: [] });
+    rotas["/api/orcamentos/modelos/m1"] = { nome: "Instalação", conteudo: { itens: [item("Instalar"), item("Testar")], prazoExecucao: "5 dias", garantiaServico: null, garantiaPecas: null, naoIncluso: null, normas: [] } };
+    const { JanelaModelos } = await import("@/components/orcamento/modelos-de-orcamento");
+    await montar(JanelaModelos, { onFechar: () => {} });
+    await clicar('[data-acoes-modelo="m1"]');
+    await act(async () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((b) => b.textContent === "Editar")!.click()); await esperar(20);
+    expect(document.querySelectorAll("[data-item-do-modelo]")).toHaveLength(2); expect(um("[data-editar-modelo]")!.textContent).not.toContain("R$");
+    expect(um<HTMLInputElement>("[data-modelo-campo=prazoExecucao]")!.value).toBe("5 dias");
+    await clicar("[data-remover-item-do-modelo]"); digitar("[data-quantidade-do-modelo]", "3"); await clicar("[data-salvar-edicao-modelo]");
+    expect(chamadas).toContain("PATCH /api/orcamentos/modelos/m1");
+    expect(corpos.at(-1).conteudo.itens.map((i: any) => [i.descricao, i.quantidade])).toEqual([["Testar", 3]]);
   });
 });
