@@ -91,7 +91,6 @@ export default async function OrcamentoPublicoPage({
   // Quem está logado no portal DESTE cliente já vem com o nome e ganha o caminho de volta (como no aceite do serviço)
   const contato = (await getPortalSession().catch(() => null))?.user;
   const noPortal = !!contato && contato.clienteId === orcamento.clienteId && contato.empresaId === orcamento.empresaId;
-  const pagamento = aprovado ? await pagamentoParaQuemAbre(orcamento, noPortal ? contato : null) : null;
   // PC2-13: o cliente pediu ajuste e o orçamento voltou para a revisão da empresa
   const ajuste = orcamento.status === "RASCUNHO"
     ? ajusteEmAberto(orcamento.status, await prisma.orcamentoEvento.findMany({
@@ -146,7 +145,7 @@ export default async function OrcamentoPublicoPage({
               <p className="font-bold" data-aviso-aprovado>Orçamento aprovado.</p>
             </ResultadoDaResposta>
           )}
-          {pagamento && <PagamentoOrcamento pagamento={pagamento} />}
+          {aprovado && <PagamentoOrcamento pagamento={await pagamentoParaQuemAbre(orcamento, noPortal ? contato : null)} />}
 
           {recusado && (
             <ResultadoDaResposta className="bg-surface-alt border border-surface-border text-ink rounded-card px-5 py-4 flex items-center gap-3" data-aviso-recusado>

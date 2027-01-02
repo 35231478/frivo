@@ -12,7 +12,8 @@ const CODIGO = "font-mono text-ink break-all bg-surface-alt rounded-lg p-3";
  * pago, a primeira cobrança em aberto com o boleto ou o Pix da empresa, e as próximas só como lista. Vem pronto do
  * servidor (lib/orcamentos/pagamento-publico-server).
  */
-export function PagamentoOrcamento({ pagamento }: { pagamento: PagamentoDoOrcamento }) {
+export function PagamentoOrcamento({ pagamento }: { pagamento: PagamentoDoOrcamento | null }) {
+  if (!pagamento) return null;
   const { pagas, atual, proximas } = pagamento;
   const doBoleto = atual?.boleto?.pix ? { codigo: atual.boleto.pix, qr: atual.boleto.qrPix } : null;
   const pix = atual?.pix ?? doBoleto;

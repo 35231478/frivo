@@ -47,7 +47,7 @@ describe.skipIf(!URL_PG)("pagamento na página do orçamento aprovado (banco)", 
     return renderToStaticMarkup(await P({ params: Promise.resolve({ token }), searchParams: Promise.resolve({}) }));
   };
   /** Só o quadro; null quando não aparece */
-  const quadro = async (token: string) => /<section id="pagamento".*?<\/section>/s.exec(await pagina(token))?.[0] ?? null;
+  const quadro = async (token: string) => /<section id="pagamento"[\s\S]*?<\/section>/.exec(await pagina(token))?.[0] ?? null;
   const portal = async () => {
     const P = (await import("@/app/(portal)/portal/(protegido)/orcamentos/page")).default;
     return renderToStaticMarkup(await P({ searchParams: Promise.resolve({}) }));
