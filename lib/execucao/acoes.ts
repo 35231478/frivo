@@ -43,6 +43,7 @@ import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { marcarItensAoConcluirUltima } from "@/lib/execucao/itens-ao-concluir";
 import type { Execucao } from "@/lib/execucao/dados";
 import { conclusaoDoQueViu, registrarChecklistMudou } from "@/lib/execucao/checklist-mudou";
+import { registrarExigenciaNova } from "@/lib/execucao/exigencia-nova";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { semDerrubar, sincronizarOcorrenciaDaResposta } from "@/lib/pmoc-ocorrencias-auto-server";
 import { erroDaAssinatura } from "@/lib/formularios/assinatura-resposta";
@@ -904,14 +905,15 @@ export const concluirSchema = z.object({
  */
 export async function concluirAtividade(ctx: ContextoExecucao, d: z.infer<typeof concluirSchema>,
   /** `vistoEm`: só do app, a hora do servidor em que o retrato que o técnico viu foi lido (lib/execucao/checklist-mudou) */
-  relogio?: RelogioDaConclusao & { vistoEm?: string }) {
+  relogio?: RelogioDaConclusao & { vistoEm?: string; /** D-81: as perguntas que o aparelho cobrou e o que mais ficou sem preencher (lib/tecnico/exigencias-vistas) */ campos?: string[]; faltou?: string[] }) {
   const { atividade } = ctx;
   if (atividade.status === "CONCLUIDA") return ok({ status: "CONCLUIDA", jaEstava: true });
   if (atividade.status === "CANCELADA") return erro(409, "Atividade cancelada: não pode ser concluída. Fale com o escritório.");
   const exec = await carregarExecucao(ctx.empresaId, atividade.ordemServico.id, atividade.id);
   // Pelo app, só se cobra o checklist que o aparelho mostrou: o que mudou depois de a visita descer não segura a conclusão
   const vistoEm = ctx.canal === "app" && relogio?.vistoEm ? new Date(relogio.vistoEm) : null;
-  const visto = exec && vistoEm && !exec.conclusao.ok ? await conclusaoDoQueViu(ctx.empresaId, exec, vistoEm) : null;
+  const campos = ctx.canal === "app" ? relogio?.campos : undefined;
+  const visto = exec && (vistoEm || campos) && !exec.conclusao.ok ? await conclusaoDoQueViu(ctx.empresaId, exec, vistoEm, campos) : null;
   const trava = recusaDaConclusao(visto?.conclusao ?? exec?.conclusao);
   if (trava) return trava;
   const resumo = d.resumo === undefined ? undefined : d.resumo || null;
@@ -954,7 +956,9 @@ export async function concluirAtividade(ctx: ContextoExecucao, d: z.infer<typeof
     await prisma.osHistorico.create({ data: { ordemServicoId: atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Horário de término informado", detalhes: `"${atividade.titulo}": ${historicoTermino(concluidaEm, toque)}` } });
   }
   atividade.status = "CONCLUIDA";
-  if (visto && vistoEm) await registrarChecklistMudou({ id: atividade.id, titulo: atividade.titulo, ordemServicoId: atividade.ordemServico.id, usuarioId: ctx.usuarioId }, visto.itens, vistoEm, toque);
+  const daAtividade = { id: atividade.id, titulo: atividade.titulo, ordemServicoId: atividade.ordemServico.id, usuarioId: ctx.usuarioId };
+  if (visto && vistoEm) await registrarChecklistMudou(daAtividade, visto.itens, vistoEm, toque);
+  await registrarExigenciaNova(daAtividade, [...(visto?.formularios ?? []), ...(relogio?.faltou ?? [])], visto?.campos ?? [], toque);
   // F (Pronto pra janeiro 2): a última atividade aberta concluída marca os itens da OS como executados (o escritório desmarca)
   await marcarItensAoConcluirUltima(ctx.empresaId, atividade.ordemServico.id, ctx.usuarioId, concluidaEm);
   await sincronizarStatusOs(atividade.ordemServico.id, ctx.empresaId, ctx.usuarioId);

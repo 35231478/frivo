@@ -15,6 +15,7 @@ import { agoraMs, registrarHoraDoServidor } from "@/lib/tecnico/relogio";
 import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import type { NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { SEM_OS } from "@/lib/tecnico/despesas";
+import { exigenciasVistas } from "@/lib/tecnico/exigencias-vistas";
 import { CABECALHO_APARELHO, CABECALHO_FILA, comGravacaoNaFila } from "@/lib/tecnico/saiu-do-dia";
 import { FECHAM_ATIVIDADE, MAX_TENTATIVAS_SEGURANDO, NAO_TRAVAM, STATUS_JA_CONCLUIDA, STATUS_TECNICO_TROCADO, esperaRecusada, falhaPassageira, seguraOFechamento } from "@/lib/tecnico/offline/trava";
 import type { ConflitoNaFila } from "@/lib/tecnico/continuidade";
@@ -260,6 +261,9 @@ export class MotorSync {
   /** 24/12: a hora que vai em cada gravação e no envio, acertada pela do servidor (esperas e idades seguem o relógio do aparelho) */
   private horaCerta: () => number;
 
+  /** O resumo da conclusão é obrigatório, como a tela aberta cobra (components/tecnico/contexto); ausente = ainda não se sabe */
+  exigeResumo?: boolean;
+
   constructor(readonly banco: BancoTecnico, op: OpcoesMotor = {}) {
     this.fetch = op.fetch ?? ((...a) => globalThis.fetch(...a));
     this.online = op.online ?? (() => typeof navigator === "undefined" || navigator.onLine !== false);
@@ -393,9 +397,11 @@ export class MotorSync {
   async registrar(novas: NovaOperacao[]): Promise<OperacaoFila[]> {
     const feitas: OperacaoFila[] = [];
     for (let n of novas) {
-      // A conclusão leva a hora do retrato que o técnico viu: o checklist que mudou depois não a segura
-      const visto = n.tipo === "concluir" ? (await this.banco.retrato(n.atividadeId).catch(() => null))?.retrato.geradoEm : undefined;
-      if (visto && n.tipo === "concluir") n = { ...n, vistoEm: visto };
+      // A conclusão leva a hora do retrato que o técnico viu e o que ele cobrava: o que mudou depois não a segura
+      if (n.tipo === "concluir" || n.tipo === "naoConcluida") {
+        const r = (await this.banco.retrato(n.atividadeId).catch(() => null))?.retrato;
+        if (r?.geradoEm) n = { ...n, ...(n.tipo === "concluir" && { vistoEm: r.geradoEm }), visto: exigenciasVistas(r, n.tipo, this.exigeResumo) };
+      }
       const op = { ...n, id: novoId(), em: new Date(this.horaCerta()).toISOString(), criadoEm: new Date(this.horaCerta()).toISOString(), acertada: true, estado: "pendente", tentativas: 0 } as OperacaoFila;
       feitas.push(await this.banco.enfileirar(op));
     }

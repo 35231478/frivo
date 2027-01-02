@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { SELECT_CONDICOES } from "@/lib/formularios/condicoes-server";
 import { condicaoDoCampo, type CondicaoPergunta } from "@/lib/formularios/perguntas";
 import { SO_FORMULARIO } from "@/lib/formularios/modelo-novo";
-import { faltasDosFormularios, mensagemFaltaFormularios, type FormularioDaAtividade } from "@/lib/execucao/pendencias";
+import { faltasDosFormularios, mensagemFaltaFormularios, type FaltaFormulario, type FormularioDaAtividade } from "@/lib/execucao/pendencias";
 
 export interface VinculoTipoOs { formularioId: string; obrigatorioIniciar: boolean; obrigatorioConcluir: boolean; obrigatorioImpedir: boolean; criadoEm: Date }
 
@@ -103,10 +103,14 @@ function montarDaAtividade(a: AtividadeComFormularios, vinculos: VinculoTipoOs[]
 }
 
 /** O que falta nos formulários obrigatórios deste momento, pronto para a recusa; null = nada falta */
-export async function travaDosFormularios(empresaId: string, atividadeId: string, quando: "iniciar" | "impedir"): Promise<string | null> {
+export const travaDosFormularios = async (empresaId: string, atividadeId: string, quando: "iniciar" | "impedir") => mensagemFaltaFormularios(await faltamNosFormularios(empresaId, atividadeId, quando), quando);
+
+/** O mesmo, formulário por formulário */
+export async function faltamNosFormularios(empresaId: string, atividadeId: string, quando: "iniciar" | "impedir", /** Só estas perguntas (D-81) */ so?: (campoId: string) => boolean): Promise<FaltaFormulario[]> {
   const a = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: { id: true, tipoOsId: true, status: true, concluidaEm: true } });
-  if (!a?.tipoOsId) return null;
+  if (!a?.tipoOsId) return [];
   const chave = quando === "iniciar" ? "obrigatorioIniciar" : "obrigatorioImpedir";
-  if (!(await prisma.formularioVinculo.findFirst({ where: { empresaId, alvo: "TIPO_OS", tipoOsId: a.tipoOsId, [chave]: true }, select: { id: true } }))) return null;
-  return mensagemFaltaFormularios(faltasDosFormularios(await formulariosDaAtividade(empresaId, a), quando), quando);
+  if (!(await prisma.formularioVinculo.findFirst({ where: { empresaId, alvo: "TIPO_OS", tipoOsId: a.tipoOsId, [chave]: true }, select: { id: true } }))) return [];
+  const forms = await formulariosDaAtividade(empresaId, a);
+  return faltasDosFormularios(so ? forms.map((f) => ({ ...f, campos: f.campos.map((c) => (so(c.id) ? c : { ...c, obrigatorio: false })) })) : forms, quando);
 }
