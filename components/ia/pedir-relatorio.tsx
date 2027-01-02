@@ -36,14 +36,14 @@ export function PedirRelatorio() {
   }
 
   return (
-    <section className="rounded-card border border-surface-border bg-white p-4" data-pedir-relatorio aria-label="Pedir relatório por escrito">
-      <form onSubmit={procurar} className="flex flex-wrap items-end gap-2">
-        <div className="min-w-0 flex-1 basis-64">
-          <label htmlFor="pedido-relatorio" className="mb-1 block text-sm font-medium text-ink">Pedir relatório por escrito</label>
+    <section className="rounded-card border border-surface-border bg-white px-4 py-3 max-sm:px-3" data-pedir-relatorio aria-label="Pedir relatório por escrito">
+      <form onSubmit={procurar} className="flex items-end gap-2">
+        <div className="min-w-0 flex-1 md:flex md:items-center md:gap-3">
+          <label htmlFor="pedido-relatorio" className="max-md:mb-1 block shrink-0 text-sm font-medium text-ink">Pedir relatório por escrito</label>
           <Input id="pedido-relatorio" value={pedido} maxLength={MAX_PEDIDO_RELATORIO} autoComplete="off"
             onChange={(e) => { setPedido(e.target.value); setErro(""); }} placeholder="Ex.: contas a pagar por fornecedor em novembro" aria-invalid={!!erro} />
         </div>
-        <button type="submit" className="btn-secondary max-sm:w-full" disabled={lendo} data-procurar-relatorio><FileSearch className="w-4 h-4" aria-hidden /> {lendo ? "Pesquisando…" : "Pesquisar"}</button>
+        <button type="submit" className="btn-secondary shrink-0" disabled={lendo} data-procurar-relatorio><FileSearch className="w-4 h-4" aria-hidden /> <span className="max-sm:sr-only">{lendo ? "Pesquisando…" : "Pesquisar"}</span></button>
       </form>
       {erro && <p className="mt-2 text-sm text-atrasado" role="alert">{erro}</p>}
       {opcoes && opcoes.length === 0 && <p className="mt-3 text-sm text-ink-muted" role="status" data-pedido-vazio>Nenhum relatório corresponde ao pedido. Citar o assunto e o período ajuda.</p>}

@@ -104,6 +104,11 @@ describe("relatório pedido por escrito", () => {
     expect(q("[data-abrir-pedido]")!.getAttribute("href")).toBe("/financeiro/dre?ano=2025");
     expect(q("[data-salvar-pedido]")!.getAttribute("href")).toContain("personalizar=novo");
   });
+  it("o campo tem o rótulo visível e o botão mantém o nome, mesmo só com o ícone no celular", async () => {
+    await montar(PedirRelatorio);
+    expect(q("label[for=pedido-relatorio]")!.textContent).toBe("Pedir relatório por escrito");
+    expect(q("[data-procurar-relatorio]")!.textContent!.trim()).toBe("Pesquisar");
+  });
   it("nada encontrado e erro do servidor aparecem na tela", async () => {
     respostaRelatorio = { status: 200, corpo: { opcoes: [] } };
     await montar(PedirRelatorio);
