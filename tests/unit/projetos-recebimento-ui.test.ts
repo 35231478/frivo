@@ -168,6 +168,22 @@ describe("o plano de recebimento", () => {
     expect(texto($("[data-bloco-recebimento]"))).toContain("O percentual precisa ficar abaixo de 100%.");
   });
 
+  it("a entrada do orçamento aprovado vem pronta: só ela no Misto; com as parcelas do saldo no plano com parcelas; nada por cima do que já existe", async () => {
+    const doOrcamento = [{ vencimento: "2026-12-10", valor: 145950 }, { vencimento: "2027-01-10", valor: 340550 }];
+    respostas[`GET ${BASE}`] = { status: 200, corpo: PLANO({ doOrcamento }) };
+    await montar();
+    const linhas = () => $$("[data-linha]").map((_, k) => [campo(k, "vencimento")!.value, campo(k, "valor")!.value]);
+    await escolher($("[data-campo-plano]"), "MISTO");
+    expect(linhas()).toEqual([["10/12/2026", "145.950,00"]]);
+    await escolher($("[data-campo-plano]"), "MEDICAO");
+    expect($$("[data-linha]")).toHaveLength(0);
+    await escolher($("[data-campo-plano]"), "ENTRADA_PARCELAS");
+    expect(linhas()).toEqual([["10/12/2026", "145.950,00"], ["10/01/2027", "340.550,00"]]);
+    await digitar(campo(0, "valor"), "100.000,00");
+    await escolher($("[data-campo-plano]"), "MISTO");
+    expect(linhas()).toEqual([["10/12/2026", "100.000,00"]]);
+  });
+
   it("sem Projetos › Medições: só lê (sem salvar, sem mexer nas linhas)", async () => {
     respostas[`GET ${BASE}`] = { status: 200, corpo: PLANO({ plano: "ENTREGA", total: 486500, linhas: [{ id: "l1", tipo: "ENTREGA", vencimento: "2027-03-30", valor: 486500, contas: [CONTA("a", "CR-9", "PREVISTO", 486500)], travada: null }] }) };
     await montar(montarPermissoes({ projetos: ["visualizar", "editar"] }));
