@@ -76,7 +76,7 @@ const aprovar = (token: string, corpo: Record<string, unknown> = {}, cab: Record
   chamar("publico/orcamentos/[token]/aprovar", "POST", { nome: "Juliana Ramos", cpf: "123.456.789-09", assinaturaUrl: ASSINATURA, ...corpo }, { token }, cab);
 const recusar = (token: string, corpo: Record<string, unknown> = {}, cab: Record<string, string> = { "x-forwarded-for": "189.1.2.3" }) =>
   chamar("publico/orcamentos/[token]/recusar", "POST", { nome: "Juliana Ramos", motivo: "Preço acima do orçado", ...corpo }, { token }, cab);
-const enviar = (id: string, canal?: string) => chamar("orcamentos/[id]/enviar", "POST", canal ? { canal } : undefined, { id });
+const enviar = (id: string, canal?: string, confirmado?: boolean) => chamar("orcamentos/[id]/enviar", "POST", canal ? { canal, ...(confirmado && { confirmado }) } : undefined, { id });
 
 const AMANHA = hojeDiaCivil(new Date(), 1);
 const ONTEM = hojeDiaCivil(new Date(), -1);
@@ -378,22 +378,31 @@ describe.skipIf(!URL_PG)("Ciclo do orçamento: link público, aceite/recusa, env
     });
 
     it("falha do Resend: devolve o erro + mailto, sem evento de e-mail enviado", async () => {
-      const o = await criar({ contatoClienteId: "ct1" });
+      const o = await criar({ status: "RASCUNHO", enviadoEm: null, contatoClienteId: "ct1" });
       resend.falhar = true;
       const r = await enviar(o.id, "EMAIL");
+      // não saiu: continua rascunho, e a tela pergunta se foi pelo e-mail do aparelho
+      expect(r.json.confirmarEnvio).toBe(true);
+      expect(await prisma.orcamento.findUnique({ where: { id: o.id } })).toMatchObject({ status: "RASCUNHO", enviadoEm: null });
       expect(r.json).toMatchObject({ emailEnviado: false, erroEmail: "Domínio não verificado" });
       expect(r.json.mailtoUrl).toMatch(/^mailto:compras%40hsc\.com\.br\?subject=/);
       expect((await eventos(o.id)).some((e: any) => e.tipo === "ENVIADO_EMAIL")).toBe(false);
     });
 
-    it("sem Resend configurado: mailto do usuário + evento 'enviado'", async () => {
-      const o = await criar({ contatoClienteId: "ct1" });
+    it("sem Resend configurado: devolve o mailto sem marcar nada; só a confirmação marca Enviado e entra na linha do tempo", async () => {
+      const o = await criar({ status: "RASCUNHO", enviadoEm: null, contatoClienteId: "ct1" });
       await prisma.emailConfig.update({ where: { empresaId: "e1" }, data: { ativo: false } });
       try {
         const r = await enviar(o.id, "EMAIL");
         expect(r.json).toMatchObject({ emailEnviado: false, erroEmail: null });
         expect(r.json.mailtoUrl).toMatch(/^mailto:compras%40hsc\.com\.br\?subject=/);
         expect(resend.enviados).toHaveLength(0);
+        expect(r.json).toMatchObject({ confirmarEnvio: true, para: "compras@hsc.com.br" });
+        expect(await prisma.orcamento.findUnique({ where: { id: o.id } })).toMatchObject({ status: "RASCUNHO", enviadoEm: null });
+        expect((await eventos(o.id)).some((e: any) => e.tipo === "ENVIADO")).toBe(false);
+        expect((await enviar(o.id, "EMAIL", true)).status).toBe(200);
+        const db = await prisma.orcamento.findUnique({ where: { id: o.id } });
+        expect([db.status, !!db.enviadoEm]).toEqual(["ENVIADO", true]);
         expect((await eventos(o.id)).at(-1)).toMatchObject({ tipo: "ENVIADO", detalhe: "pelo e-mail do usuário, para compras@hsc.com.br" });
       } finally {
         await prisma.emailConfig.update({ where: { empresaId: "e1" }, data: { ativo: true } });

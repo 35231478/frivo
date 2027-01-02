@@ -15,12 +15,14 @@ import { ONDE_DESCONTO_LIVRE } from "@/lib/orcamentos/aprovacao-desconto";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 
 import { saudacao } from "@/lib/mensagens/saudacao";
-const corpoSchema = z.object({ canal: z.enum(["EMAIL", "WHATSAPP", "LINK"]).optional() }).nullable();
+/** `confirmado`: a pessoa disse que mandou pelo e-mail do aparelho (o servidor não tem como saber) */
+const corpoSchema = z.object({ canal: z.enum(["EMAIL", "WHATSAPP", "LINK"]).optional(), confirmado: z.boolean().optional() }).nullable();
 
 /**
  * Envia a proposta ao cliente e registra na linha do tempo (rastreável):
  *  - EMAIL: pelo e-mail da empresa (Resend) ao contato A/C (e os de comunicação em cópia); sem o
- *    Resend configurado, devolve o mailto para o e-mail do usuário;
+ *    Resend configurado (ou se ele falhar), devolve o mailto para o e-mail do usuário com `confirmarEnvio`, sem marcar
+ *    nada: só a confirmação da pessoa (`confirmado`) marca Enviado;
  *  - WHATSAPP: link wa.me para o contato A/C; sem número nele, o marcado em Orçamentos (aba Comunicação), o contato
  *    principal e o cadastro do cliente;
  *  - LINK: só o link (copiar).
@@ -79,6 +81,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (canal === "WHATSAPP" && !whatsappUrl)
     return NextResponse.json({ erro: "Cliente sem celular. Preencha o celular no cadastro para enviar o orçamento.", falta: "WHATSAPP" }, { status: 400 });
 
+  const confirmado = canal === "EMAIL" && !!corpo.data?.confirmado;
+  if (confirmado && !mailtoUrl) return NextResponse.json({ erro: "Cliente sem e-mail. Preencha o e-mail no cadastro para enviar o orçamento.", falta: "EMAIL" }, { status: 400 });
+  // Sem o e-mail da empresa, quem manda é a pessoa: abrir o e-mail do aparelho não é ter enviado
+  if (canal === "EMAIL" && !configAtiva && !confirmado)
+    return NextResponse.json({ orcamento, publicUrl, mailtoUrl, whatsappUrl, emailEnviado: false, para: emailDest, erroEmail: null, confirmarEnvio: true });
+
   const atualizado = await prisma.orcamento.update({
     // O desconto pode ter voltado a aguardar entre a leitura e aqui
     where: { id, ...(!venda && ONDE_DESCONTO_LIVRE) },
@@ -98,14 +106,25 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   let erroEmail: string | null = null;
 
   if (canal === "EMAIL") {
-    if (configAtiva) {
+    if (confirmado) {
+      await evento("ENVIADO", `pelo e-mail do usuário, para ${emailDest}`);
+    } else {
       const r = await enviarOrcamento(id).catch(() => ({ ok: false, erro: "E-mail não enviado. Tente de novo." } as { ok: boolean; erro?: string; para?: string; cc?: string[] }));
       emailEnviado = r.ok;
       para = r.para ?? null;
       if (r.ok) await evento("ENVIADO_EMAIL", [r.para, r.cc?.length ? `cópia: ${r.cc.join(", ")}` : null].filter(Boolean).join(" · "));
-      else erroEmail = r.erro ?? "Não foi possível enviar o e-mail. Tente de novo.";
-    } else if (mailtoUrl) {
-      await evento("ENVIADO", `pelo e-mail do usuário, para ${emailDest}`);
+      else {
+        erroEmail = r.erro ?? "Não foi possível enviar o e-mail. Tente de novo.";
+        // Não saiu: volta a situação de antes (se ninguém mexeu no orçamento enquanto o e-mail era tentado)
+        await prisma.orcamento.updateMany({
+          where: { id, empresaId, status: atualizado.status, atualizadoEm: atualizado.atualizadoEm },
+          data: {
+            status: orcamento.status, enviadoEm: orcamento.enviadoEm, visualizadoEm: orcamento.visualizadoEm, visualizacoes: orcamento.visualizacoes,
+            respostaVistaEm: orcamento.respostaVistaEm, totalLembretes: orcamento.totalLembretes, lembreteEnviadoEm: orcamento.lembreteEnviadoEm,
+          },
+        });
+        return NextResponse.json({ orcamento, publicUrl, mailtoUrl, whatsappUrl, emailEnviado, para: emailDest || null, erroEmail, confirmarEnvio: !!mailtoUrl });
+      }
     }
   } else if (canal === "WHATSAPP") {
     if (whatsappUrl) await evento("ENVIADO_WHATSAPP", quemRecebe ? `${quemRecebe} · ${telefone}` : telefone);
