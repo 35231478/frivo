@@ -46,12 +46,12 @@ function Cartao({ s, aberta, onAbrir }: { s: SolicitacaoDaLista; aberta: boolean
   return (
     <li>
       <button type="button" onClick={onAbrir} aria-current={aberta || undefined} data-solicitacao={s.id}
-        className={cn("w-full text-left rounded-card border bg-white p-3 transition-colors", aberta ? "border-acento ring-1 ring-acento" : "border-surface-border hover:border-acento/50")}>
+        className={cn("block w-full text-left rounded-card border bg-white px-3 py-2 transition-colors", aberta ? "border-acento ring-1 ring-acento" : "border-surface-border hover:border-acento/50")}>
         <span className="flex items-center justify-between gap-2 text-xs text-ink-muted tabular-nums"><span>{s.numero}</span><span>{formatarData(s.criadoEm, "dd/MM/yyyy HH:mm")}</span></span>
-        <span className="block mt-1 text-sm font-semibold text-ink break-words">{s.cliente}</span>
+        <span className="block mt-0.5 text-sm font-semibold text-ink break-words">{s.cliente}</span>
         {s.endereco && <span className="block text-sm text-ink-muted truncate">{s.endereco}</span>}
-        {s.situacao === "PENDENTE" && s.descricao && <span className="mt-1 text-sm text-ink break-words line-clamp-2" data-pedido-no-cartao>{s.descricao}</span>}
-        <span className="flex flex-wrap items-center gap-2 mt-2">
+        {s.situacao === "PENDENTE" && s.descricao && <span className="mt-0.5 text-sm text-ink break-words line-clamp-2" data-pedido-no-cartao>{s.descricao}</span>}
+        <span className="flex flex-wrap items-center gap-2 mt-1">
           <Selo s={s.situacao} />
           {s.urgenciaCliente && s.situacao === "PENDENTE" && <span className="text-xs text-atencao-texto break-words">{s.urgenciaCliente}</span>}
         </span>
@@ -84,7 +84,8 @@ function Detalhe({ s, veConversas, onAceitar, onTratada, onVoltar }: {
               <Selo s={s.situacao} /><span className="inline-flex items-center gap-1" data-canal={s.canal}><Icone className="w-3.5 h-3.5" aria-hidden /> {s.canal}</span>
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          {/* No celular, sem os ícones, as três ações cabem numa linha */}
+          <div className="flex flex-wrap items-center gap-2 max-sm:gap-1.5 max-sm:[&>*]:px-2.5 max-sm:[&>*>svg]:hidden" data-acoes-solicitacao>
             {aceita && <Button variant="secondary" onClick={() => onAceitar(null)} data-aceitar-solicitacao={s.id}><CalendarDays className="w-4 h-4" aria-hidden /> Escolher horário</Button>}
             {pendente && <OsInativarBotao osId={s.id} numero={s.numero} status="AGUARDANDO_ATENDIMENTO" modo="recusar" onAlterado={onTratada} />}
             <Link href={`/ordens/${s.id}`} prefetch={false} className="btn-secondary" data-abrir-os><ExternalLink className="w-4 h-4" aria-hidden /> Abrir a OS</Link>
@@ -191,16 +192,16 @@ export function SolicitacoesClient({ linhas, doLink, total, pendentes, pagina, p
       </div>
       <FiltrosAplicados filtros={filtros} navegar={setParams} onLimpar={limpar} />
 
-      <div className="card overflow-hidden lg:grid lg:grid-cols-[23rem_minmax(0,1fr)] lg:h-[calc(100dvh-15rem)] lg:min-h-[28rem]">
+      <div className="card overflow-hidden lg:grid lg:grid-cols-[23rem_minmax(0,1fr)] lg:h-[calc(100dvh-14.5rem)] lg:min-h-[28rem]">
         <section aria-label="Lista de solicitações" className={cn("flex flex-col min-h-0 lg:border-r border-surface-border", aberta && "max-lg:hidden")}>
           <div className={cn("flex-1 min-h-0 overflow-y-auto p-3 bg-surface-alt/40 transition-opacity", pendente && "opacity-60")} aria-busy={pendente}>
-            {linhas.length > 0 ? <ul className="space-y-2.5">{linhas.map((s) => <Cartao key={s.id} s={s} aberta={s.id === abertaId} onAbrir={() => abrir(s.id)} />)}</ul>
+            {linhas.length > 0 ? <ul className="space-y-2">{linhas.map((s) => <Cartao key={s.id} s={s} aberta={s.id === abertaId} onAbrir={() => abrir(s.id)} />)}</ul>
               : filtrado ? <SemResultado onLimpar={limpar} />
                 : <PrimeiraVez icone={Inbox} frase={VAZIO[situacao]} texto="Os pedidos do portal, do QR Code e do WhatsApp aparecem aqui." />}
           </div>
           {total > 0 && (
-            <div className="px-3 py-2.5 border-t border-surface-border">
-              <Paginacao total={total} pagina={pagina} porPagina={porPagina} rotulo={total === 1 ? "solicitação" : "solicitações"} onNavegar={setParams} estilo="field" padrao={TAMANHO_OPERACIONAL} />
+            <div className="px-3 py-2 border-t border-surface-border">
+              <Paginacao total={total} pagina={pagina} porPagina={porPagina} rotulo={total === 1 ? "solicitação" : "solicitações"} onNavegar={setParams} estilo="field" estreita padrao={TAMANHO_OPERACIONAL} />
             </div>
           )}
         </section>
