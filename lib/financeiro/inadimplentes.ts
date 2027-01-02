@@ -57,6 +57,8 @@ export interface ContaInadimplencia {
   boletoStatus?: string | null;
   /** Vem de uma fatura (contaDeFatura): vencida, entra mesmo sem a nota */
   faturada?: boolean;
+  /** Da obra (contaDeObra): vencida, entra como qualquer cobrança */
+  daObra?: boolean;
   /** Com pílula de categoria ou centro: a parte marcada de um valor da conta com rateio */
   parte?: (v: number, antes?: number) => number;
   semJuros?: string | null;
@@ -125,7 +127,7 @@ const cent = (v: number) => Math.round(v * 100);
 export function analisarInadimplentes(contas: ContaInadimplencia[], agora: Date = new Date()): AnaliseInadimplentes {
   const porCliente = new Map<string, { nome: string; parcelas: ParcelaVencida[]; centavos: number; whatsapp: string | null; email: string | null }>();
   for (const c of contas) {
-    if (c.status !== "A_RECEBER" && c.status !== "ATRASADO" && !(c.status === "PREVISTO" && c.faturada)) continue;
+    if (c.status !== "A_RECEBER" && c.status !== "ATRASADO" && !(c.status === "PREVISTO" && (c.faturada || c.daObra))) continue;
     const ate = diasAteVencimento(c.dataVencimento, agora);
     if (ate === null || ate >= 0) continue;
     const saldoConta = saldoDaConta({ status: c.status, valor: c.valor, valorRecebido: c.valorRecebido });
@@ -140,7 +142,7 @@ export function analisarInadimplentes(contas: ContaInadimplencia[], agora: Date 
       id: c.id, numero: c.numero, descricao: c.descricao, vencimento, dias, faixa: faixaDoAtraso(dias), saldo, ...(saldo !== saldoConta && { saldoConta }), valor: c.valor, valorRecebido: c.valorRecebido,
       ...(c.emailDevolvido && { emailDevolvido: true }),
       andamento: andamentoDaParcela({ vencimento, ultimaCobrancaEm: c.ultimaCobrancaEm, previsaoRecebimento: c.previsaoRecebimento }, agora),
-      boletoStatus: c.boletoStatus ?? null, ...(c.status === "PREVISTO" && { semNota: true }), ...(c.semJuros && { semJuros: c.semJuros }),
+      boletoStatus: c.boletoStatus ?? null, ...(c.status === "PREVISTO" && c.faturada && { semNota: true }), ...(c.semJuros && { semJuros: c.semJuros }),
     });
     g.centavos += cent(saldo);
     porCliente.set(c.clienteId, g);

@@ -10,7 +10,7 @@
  * do histórico de recebimentos): o saldo volta a ficar em aberto e o estorno fica na linha do tempo.
  */
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
-import { contaDeFatura } from "@/lib/financeiro-status";
+import { contaDeFatura, contaDeObra } from "@/lib/financeiro-status";
 
 /** O boleto pago não se estorna aqui: quem manda estornar uma conta paga por boleto usa esta frase no lugar */
 export const MSG_PAGO_PELO_BOLETO = "Pago pelo boleto no banco: o estorno é com o banco, não aqui.";
@@ -26,7 +26,8 @@ export interface ContaPerda {
   excluidaEm?: Date | string | null;
   /** A fatura de onde a conta vem (contaDeFatura): sem a nota, ainda não dá para dar como perda */
   medicaoId?: string | null;
-  lancamento?: { medicaoId?: string | null } | null;
+  projetoId?: string | null;
+  lancamento?: { medicaoId?: string | null; projetoId?: string | null } | null;
 }
 
 /** Marcar como perda: só a cobrança em aberto (liberada), com saldo e sem boleto que o cliente ainda paga */
@@ -37,7 +38,7 @@ export function motivoNaoMarcarPerda(c: ContaPerda): string | null {
   if (c.status === "RENEGOCIADO") return "Conta renegociada: marque a perda nas parcelas da renegociação.";
   if (c.status === "RECEBIDO") return "Conta recebida não vira perda.";
   if (c.status === "CANCELADO") return "Conta cancelada não vira perda.";
-  if (c.status === "PREVISTO") return contaDeFatura(c) ? "Fatura sem NFS-e: emita a nota antes de marcar como perda." : "Ainda é previsão: não é cobrança.";
+  if (c.status === "PREVISTO" && !contaDeObra(c)) return contaDeFatura(c) ? "Fatura sem NFS-e: emita a nota antes de marcar como perda." : "Ainda é previsão: não é cobrança.";
   if (c.boletoStatus === "EMITIDO") return "Cancele o boleto antes: o cliente ainda consegue pagá-lo.";
   if (!(saldoDaConta(c) > 0)) return "Não há nada em aberto nesta conta.";
   return null;

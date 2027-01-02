@@ -9,7 +9,7 @@ import { lerSituacoes, type ContaSituacao } from "@/lib/financeiro/vendas-leitur
 import type { Db } from "@/lib/financeiro/movimentos-server";
 import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
 import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
-import { contaDeFatura } from "@/lib/financeiro-status";
+import { cobrancaCombinada } from "@/lib/financeiro-status";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { repartir, type ValoresSituacao } from "@/lib/financeiro/vendas-detalhe";
 
@@ -21,7 +21,7 @@ function situacaoDaConta(c: ContaSituacao, hoje: string) {
   const aberto = cent(saldoDaConta(c));
   const venc = c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null;
   // A previsão de contrato ainda não é cobrança: fica só no em aberto, como na Relação e na Posição de contas. A de fatura é
-  const atrasada = !!venc && venc < hoje && aberto > 0 && (c.status !== "PREVISTO" || contaDeFatura(c));
+  const atrasada = !!venc && venc < hoje && aberto > 0 && (c.status !== "PREVISTO" || cobrancaCombinada(c));
   return {
     recebido, aberto, vencido: atrasada ? aberto : 0, perda: c.status === "PERDA" ? cent(Number(c.valorPerda ?? 0)) : 0,
     diasAtraso: atrasada ? diasEntre(venc, hoje) : 0, parcelasAtraso: atrasada ? 1 : 0,
