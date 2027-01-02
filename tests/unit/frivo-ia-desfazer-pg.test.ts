@@ -74,6 +74,7 @@ const OPERACAO: Caso[] = [
   { tipo: "trocar_tecnico", ferramenta: "preparar_troca_tecnico", entrada: { os: "OS-109", tecnico: "Bruno", sai: "Ana" }, volta: /^A visita da OS-109 volta com/, feito: /OS-109/ },
   { tipo: "nova_visita", ferramenta: "preparar_visita", entrada: { os: "OS-106", tecnico: "Bruno", data: "2026-12-18", hora: "10:00" }, volta: /^A visita de 18\/12 às 10:00 fica cancelada\.$/, feito: /cancelada\.$/ },
   { tipo: "cancelar_visita", ferramenta: "preparar_cancelamento_visita", entrada: { os: "OS-105", motivo: "A escola fecha" }, volta: /^A visita volta para a agenda, 16\/12 às 08:00\.$/, feito: /de volta na agenda, 16\/12 às 08:00\.$/, muda: [["Situação", "Agendada", "Cancelada"]] },
+  { tipo: "separar_material", ferramenta: "preparar_separacao", entrada: { os: "OS-106", itens: [{ peca: "rolamento" }] }, volta: /^Volta ao estoque, da OS-106: 1.un de Rolamento 6205\.$/, feito: /^Separação desfeita na OS-106/ },
   { tipo: "ajustar_os", ferramenta: "preparar_ajuste_os", entrada: { os: "OS-112", prioridade: "URGENTE", prazo: "2026-12-20" }, volta: /^A OS-112 volta para prioridade Normal e prazo /, feito: /^A OS-112 voltou para prioridade Normal/, muda: [["Prioridade", "Normal", "Urgente"]] },
   { tipo: "despesa_os", ferramenta: "preparar_despesa_os", entrada: { os: "OS-103", valor: 45, categoria: "ESTACIONAMENTO", quemPagou: "COLABORADOR" }, arquivo: PNG, volta: /^A despesa sai da OS\.$/, feito: /^Despesa excluída da OS\.$/ },
   { tipo: "novo_orcamento", ferramenta: "preparar_orcamento", entrada: { cliente: "Bom Preço", itens: [{ descricao: "Limpeza do self", valor: 1200 }] }, volta: /^O orçamento fica cancelado\.$/, feito: /^Orçamento cancelado\.$/ },
@@ -99,7 +100,15 @@ describe.skipIf(!URL_PG)("Frivo IA: a prévia do que muda e o Desfazer (PostgreS
       // A fatura já com a nota: é ela que deixa a conta em aberto como cobrança (sem a nota, a conta é previsão)
       await prisma.medicao.update({ where: { id: "med5" }, data: { status: "NF_EMITIDA", nfNumero: "88" } });
     }
-    else { await semearOperacao(prisma); await semearComercial(prisma); }
+    else {
+      await semearOperacao(prisma); await semearComercial(prisma);
+      // A OS-106 com uma peça prevista e em estoque: é o que a separação move
+      await (await import("@/lib/estoque/locais-server")).garantirLocalPrincipal("e1");
+      const peca = { ordemServicoId: "o106", produtoId: "pd-rol", descricao: "Rolamento 6205", quantidade: 1 };
+      await prisma.produto.create({ data: { id: "pd-rol", empresaId: "e1", codigo: 90, nome: peca.descricao, saldo: 8, unidade: "un" } });
+      await prisma.osItemOrcamento.create({ data: { id: "it-rol", ...peca, valorUnitario: 30, valorTotal: 30, ordem: 9 } });
+      await prisma.osMaterial.create({ data: { id: "om-rol", ...peca, osItemId: "it-rol", unidade: "un", comportamento: "VENDA_A_PARTE", valorVendaUnit: 30 } });
+    }
     entrar("dono");
   }
   /**
@@ -120,6 +129,7 @@ describe.skipIf(!URL_PG)("Frivo IA: a prévia do que muda e o Desfazer (PostgreS
       faturas: await prisma.medicao.findMany({ where: { status: { not: "CANCELADA" } }, orderBy: { id: "asc" }, select: { numero: true, status: true } }),
       despesas: await prisma.despesaCampo.findMany({ where: { status: { not: "EXCLUIDA" } }, orderBy: { id: "asc" }, select: { id: true, status: true, valor: true } }),
       transferencias: await prisma.transferenciaConta.findMany({ where: { excluidaEm: null }, orderBy: { id: "asc" }, select: { id: true, valor: true } }),
+      separado: (await prisma.osMaterial.findMany({ where: { quantidadeSeparada: { gt: 0 } }, orderBy: { id: "asc" }, select: { id: true, quantidadeSeparada: true } })),
       extrato: await prisma.extratoItem.findMany({ orderBy: { id: "asc" }, select: { id: true, situacao: true } }),
       cadastros: [await prisma.cliente.count({ where: { ativo: true } }), await prisma.unidade.count({ where: { ativo: true, cliente: { ativo: true } } }), await prisma.equipamento.count({ where: { ativo: true } })],
     }));
