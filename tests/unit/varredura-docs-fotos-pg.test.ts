@@ -70,7 +70,7 @@ describe.skipIf(!URL_PG)("Varredura PR 7b: fotos por referência e relatórios d
       await prisma.fotoAtendimento.create({ data: { id: `f-${e}`, empresaId: e, atividadeId: `a-${e}`, equipamentoId: `eq-${e}`, url: dataUrl(foto), momento: "ANTES" } });
     }
     await prisma.osAceite.create({ data: { empresaId: "e1", ordemServicoId: "os-e1", token: TK_ACEITE } });
-    await prisma.medicao.create({ data: { id: "m1", empresaId: "e1", clienteId: "c-e1", numero: "MED-1", tokenPublico: TK_MED, valorTotal: 100, valorLiquido: 100 } });
+    await prisma.medicao.create({ data: { id: "m1", empresaId: "e1", clienteId: "c-e1", numero: "MED-1", tokenPublico: TK_MED, status: "AGUARDANDO_APROVACAO", valorTotal: 100, valorLiquido: 100 } });
     await prisma.relatorioOs.create({ data: { id: "r1", empresaId: "e1", ordemServicoId: "os-e1", medicaoId: "m1", numero: "REL-1", mesReferencia: 12, anoReferencia: 2026, tokenPublico: TK_REL, escopo: "MEDICAO_COMPLETA" } });
     await Promise.all([
       import("@/app/(publico)/relatorio/aceite/[token]/foto/[ref]/route"), import("@/app/api/ordens/[id]/relatorio-foto/[ref]/route"),

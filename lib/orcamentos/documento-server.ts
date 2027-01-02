@@ -3,6 +3,7 @@ import { ordenarAnexos, SELECT_ANEXO_ORCAMENTO, type AnexoOrcamentoMeta } from "
 import type { AnexoDocumento } from "@/components/orcamento/orcamento-documento";
 import { tituloArquivoOrcamento } from "@/lib/orcamentos/proposta";
 import { prisma } from "@/lib/prisma";
+import { metadataDoRascunho } from "@/lib/publico/rascunho-server";
 import { orcamentoCancelado, TITULO_CANCELADO } from "@/lib/publico/cancelado";
 import { textoEmRevisao, textoLinkVencido } from "@/lib/publico/textos-do-link";
 import { orcamentoVencidoNoLink, SELECT_VALIDADE_ORCAMENTO } from "@/lib/publico/validade-server";
@@ -53,6 +54,7 @@ export async function metadataDocumentoOrcamento(token: string) {
   const o = await prisma.orcamento.findUnique({ where: { tokenPublico: token }, select: { ...SELECT_VALIDADE_ORCAMENTO, codigo: true, status: true, dataVenda: true, descontoAprovacao: true, cliente: { select: { nome: true } } } });
   // SEG-12: cancelado, nem o título da aba leva o nome do cliente
   if (o && orcamentoCancelado(o.status)) return { title: { absolute: TITULO_CANCELADO } };
+  if (await metadataDoRascunho("orcamento", token)) return { title: { absolute: textoEmRevisao().titulo } };
   if (o && travaDoDesconto(o)) return { title: { absolute: textoEmRevisao().titulo } };
   if (o && await orcamentoVencidoNoLink(o)) return { title: { absolute: textoLinkVencido().titulo } };
   // "absolute": sem o " | Frivo" do layout — o título vira o nome do arquivo como está

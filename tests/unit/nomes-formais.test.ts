@@ -55,6 +55,7 @@ const ARQUIVOS: Record<string, { n: number; motivo: string }> = {
   "lib/permissoes.ts": { n: 1, motivo: "rótulo da ação em Obras; no Financeiro vale rotuloDaAcao" },
   "lib/pmoc-relatorio-mensal-pdf.ts": { n: 1, motivo: "leitura do equipamento no relatório" },
   "lib/prazos/cumprimento.ts": { n: 2, motivo: "medida do prazo de atendimento" },
+  "lib/publico/textos-do-link.ts": { n: 2, motivo: "aviso do link da medição de Obras" },
   "lib/relatorios-operacional/formularios-server.ts": { n: 1, motivo: "leitura do equipamento no relatório" },
   "lib/whatsapp/comando/ja-feito.ts": { n: 1, motivo: "leitura do equipamento dita na conversa, no aviso do que não foi lançado" },
 };

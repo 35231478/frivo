@@ -8,8 +8,9 @@ import { comCpfMascarado } from "@/lib/publico/cpf-de-quem-assinou";
 import { PropostaDocumento } from "@/components/orcamento/proposta-documento";
 import { EstiloFolha } from "@/components/documento/estilo-documento";
 import { AutoPrint } from "@/components/orcamento/auto-print";
-import { DocumentoCancelado, OrcamentoEmRevisao } from "@/components/public/documento-cancelado";
+import { DocumentoCancelado, DocumentoEmRevisao, OrcamentoEmRevisao } from "@/components/public/documento-cancelado";
 import { orcamentoCancelado } from "@/lib/publico/cancelado";
+import { rascunhoParaQuemAbre } from "@/lib/publico/rascunho-server";
 import { travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
 import { enviosDoOrcamento, linkVencidoParaQuemAbre } from "@/lib/publico/validade-server";
 import { empresaDoLink } from "@/lib/publico/empresa-do-link";
@@ -41,6 +42,7 @@ async function ImprimirOrcamentoPage({
   if (orcamentoCancelado(orcamento.status)) return <DocumentoCancelado empresa={await empresaDoLink(orcamento.empresaId)} />;
   // Desconto acima do limite sem aprovação: nem o link nem o PDF saem, para ninguém
   if (travaDoDesconto(orcamento)) return <OrcamentoEmRevisao empresa={await empresaDoLink(orcamento.empresaId)} />;
+  if (await rascunhoParaQuemAbre(orcamento)) return <DocumentoEmRevisao empresa={await empresaDoLink(orcamento.empresaId)} tipo="orcamento" />;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
   if (await linkVencidoParaQuemAbre(orcamento, enviosDoOrcamento(orcamento))) return <LinkVencido empresa={await empresaDoLink(orcamento.empresaId)} />;
 

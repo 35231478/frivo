@@ -7,6 +7,7 @@ import { gerarPdfBoletim } from "@/lib/projetos/boletim-pdf";
 import { caminhoFotoClienteDiario } from "@/lib/projetos/diario";
 import { lerOpcoesDiario } from "@/lib/projetos/opcoes-link";
 import { medicaoObraVencidaNoLink } from "@/lib/publico/validade-server";
+import { rascunhoParaQuemAbre } from "@/lib/publico/rascunho-server";
 import { medicaoCancelada } from "@/lib/publico/cancelado";
 import { respostaPdfArquivo } from "@/lib/pdf/resposta";
 import { rotaDoLink } from "@/lib/publico/limite-do-link-server";
@@ -24,6 +25,7 @@ async function responder(req: NextRequest, { params }: { params: Promise<{ token
   const b = await carregarBoletim({ token }, url.origin, new Date(), { diario });
   if (!b) return NextResponse.json({ erro: "Medição não encontrada. Confira o link com a empresa." }, { status: 404 });
   if (medicaoCancelada(b.situacao)) return respostaPdfIndisponivel(req, "cancelado", () => empresaDoToken("medicaoObra", token));
+  if (await rascunhoParaQuemAbre({ status: b.situacao, empresaId: b.empresaId })) return respostaPdfIndisponivel(req, "medicao-em-revisao", () => empresaDoToken("medicaoObra", token));
   if (await medicaoObraVencidaNoLink(token)) return respostaPdfIndisponivel(req, "vencido", () => empresaDoToken("medicaoObra", token));
   return respostaPdfArquivo(await gerarPdfBoletim({ ...b, aprovacao: quemAssinouMascarado(b.aprovacao) }), !url.searchParams.get("baixar"));
 }

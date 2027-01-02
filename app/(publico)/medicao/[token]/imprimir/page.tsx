@@ -14,6 +14,8 @@ import { DocumentoCancelado } from "@/components/public/documento-cancelado";
 import { medicaoCancelada } from "@/lib/publico/cancelado";
 import { medicaoVencidaNoLink } from "@/lib/publico/validade-server";
 import { empresaDoLink } from "@/lib/publico/empresa-do-link";
+import { DocumentoEmRevisao } from "@/components/public/documento-cancelado";
+import { metadataDoRascunho, rascunhoParaQuemAbre } from "@/lib/publico/rascunho-server";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { paginaDoLink, tituloDoLimite } from "@/lib/publico/limite-do-link-server";
 
@@ -22,6 +24,8 @@ type Busca = Promise<Record<string, string | string[] | undefined>>;
 export const dynamic = "force-dynamic";
 /** O título é o nome do arquivo ao salvar em PDF */
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Busca }) {
+  const rascunho = await metadataDoRascunho("fatura", (await params).token);
+  if (rascunho) return rascunho;
   const [{ token }, sp] = await Promise.all([params, searchParams ?? Promise.resolve({})]);
   const limite = await tituloDoLimite();
   if (limite) return limite;
@@ -39,6 +43,7 @@ async function ImprimirMedicaoPage({ params, searchParams }: { params: Promise<{
   if (!medicao) notFound();
   // SEG-12: cancelada, a impressão também mostra só "cancelado"
   if (medicaoCancelada(medicao.status)) return <DocumentoCancelado empresa={await empresaDoLink(medicao.empresaId)} />;
+  if (await rascunhoParaQuemAbre(medicao)) return <DocumentoEmRevisao empresa={await empresaDoLink(medicao.empresaId)} tipo="fatura" />;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
   if (await medicaoVencidaNoLink(medicao)) return <LinkVencido empresa={await empresaDoLink(medicao.empresaId)} />;
 
