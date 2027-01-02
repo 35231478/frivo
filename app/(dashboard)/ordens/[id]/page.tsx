@@ -13,6 +13,8 @@ import { notFound } from "next/navigation";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import { fotosDosUsuarios } from "@/lib/usuario/foto-server";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
+import { equipamentosDasLinhas } from "@/lib/orcamentos/equipamentos-do-item";
+import { nomesDosEquipamentos } from "@/lib/orcamentos/equipamentos-do-item-server";
 import { prisma } from "@/lib/prisma";
 import { retomadaDaReabertura } from "@/lib/pausas/regras";
 import type { Prisma } from "@prisma/client";
@@ -285,10 +287,11 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
 
   // Custo na OS: sem permissão de ver custo (lib/estoque/custo-acesso), o custo dos materiais NÃO vai ao navegador
   const verCusto = usuarioVeCustoDeCompra(u);
+  const nomesEquipamentos = Object.fromEntries(await nomesDosEquipamentos(prisma, empresaId, equipamentosDasLinhas(os.itensOrcamento)));
   const itensOrcamento = verCusto ? os.itensOrcamento : semCustoNosItensOs(os.itensOrcamento);
   // Decimal não atravessa para a tela (lib/decimal): o item de orçamento e os materiais, o valor do serviço adicional,
   // o total do orçamento ligado e o da medição/conta vão como número. O corte do custo (verCusto) já foi feito acima
-  return <OsDetalhe versao={versao} verCusto={verCusto} os={semDecimal({ ...os, medicaoItens: undefined, orcamentos: orcamentosVisiveis(os.orcamentos, u), conversasWhatsapp, registroDepois, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento: veCobranca ? faturamento : null, nadaACobrar, precosAprovados: cobranca.precosAprovados, garantia, conferencia, notaEmitida, pmoc, desinstalados,
+  return <OsDetalhe versao={versao} verCusto={verCusto} os={semDecimal({ ...os, medicaoItens: undefined, orcamentos: orcamentosVisiveis(os.orcamentos, u), conversasWhatsapp, registroDepois, avisosChegada, nomesEquipamentos, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento: veCobranca ? faturamento : null, nadaACobrar, precosAprovados: cobranca.precosAprovados, garantia, conferencia, notaEmitida, pmoc, desinstalados,
     // O equipamento retirado não se oferece para o plano
     foraDoPlano: foraDoPlano.filter((f) => !desinstalados.some((d) => d.equipamentoId === f.equipamentoId)), obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
     // A26: a conversa da OS entre as equipes (Equipes › App do colaborador; padrão ligada)

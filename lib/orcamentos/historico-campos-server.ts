@@ -14,6 +14,8 @@ import { lerPlano, planoNoTotal } from "@/lib/orcamentos/venda";
 import { entradaDoPlano } from "@/lib/orcamentos/entrada";
 import { rotuloDaNegociacao, valeOValorMensal } from "@/lib/orcamentos/valor-da-negociacao";
 import { TIPO_CAMPOS, detalheDasMudancas, mudancasDoOrcamento, type ItemDoRetrato, type RetratoDoOrcamento } from "@/lib/orcamentos/historico-campos";
+import { equipamentosDasLinhas, listaDeNomes } from "@/lib/orcamentos/equipamentos-do-item";
+import { nomesDosEquipamentos } from "@/lib/orcamentos/equipamentos-do-item-server";
 import { rotuloDoGrupo } from "@/lib/orcamentos/grupos";
 import { totalDaConta } from "@/lib/arredondar";
 
@@ -39,18 +41,18 @@ const INCLUIR = {
   contaBancaria: { select: { nome: true } },
   natureza: { select: { nome: true } },
   ordensServico: { select: { ordemServico: { select: { numero: true } } } },
-  servicos: { orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, observacao: true, pavimento: true, ambiente: true, materiais: { orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, unidade: true } } } },
+  servicos: { orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, observacao: true, pavimento: true, ambiente: true, equipamentoIds: true, materiais: { orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, unidade: true } } } },
   // A peça que nasce do serviço já aparece nos materiais dele
-  produtos: { where: { materialId: null }, orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, observacao: true, pavimento: true, ambiente: true } },
+  produtos: { where: { materialId: null }, orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, observacao: true, pavimento: true, ambiente: true, equipamentoIds: true } },
   despesas: { orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, observacao: true } },
 } satisfies Prisma.OrcamentoInclude;
 
-type LinhaGravada = { descricao: string; quantidade: unknown; valorUnitario: unknown; valorTotal: unknown; observacao: string | null; pavimento?: string | null; ambiente?: string | null };
-function item(grupo: ItemDoRetrato["grupo"], l: LinhaGravada, materiais: string | null = null): ItemDoRetrato {
+type LinhaGravada = { descricao: string; quantidade: unknown; valorUnitario: unknown; valorTotal: unknown; observacao: string | null; pavimento?: string | null; ambiente?: string | null; equipamentoIds?: string[] };
+function item(grupo: ItemDoRetrato["grupo"], l: LinhaGravada, equipamentos: ReadonlyMap<string, string>, materiais: string | null = null): ItemDoRetrato {
   const conta = Math.round(totalDaConta(n(l.quantidade), n(l.valorUnitario)) * 100), total = Math.round(n(l.valorTotal) * 100);
   // O total digitado à mão não é a conta da linha: aparece junto
   const valor = `${qtd(l.quantidade)} × ${formatarMoeda(n(l.valorUnitario))}${Math.abs(conta - total) > 1 ? ` (total ${formatarMoeda(n(l.valorTotal))})` : ""}`;
-  return { grupo, descricao: l.descricao, valor, observacao: l.observacao, materiais, pavimento: rotuloDoGrupo(l) || null };
+  return { grupo, descricao: l.descricao, valor, observacao: l.observacao, materiais, pavimento: rotuloDoGrupo(l) || null, equipamentos: listaDeNomes((l.equipamentoIds ?? []).flatMap((id) => equipamentos.get(id) ?? []), Infinity) || null };
 }
 
 /** Tudo o que a pessoa edita no orçamento, com o nome do campo na tela. Sem custo */
@@ -58,6 +60,7 @@ export async function retratoDoOrcamento(tx: Tx, id: string): Promise<RetratoDoO
   const o = await tx.orcamento.findUniqueOrThrow({ where: { id }, include: INCLUIR });
   const equipamentos = o.equipamentosCobertos.length
     ? (await tx.equipamento.findMany({ where: { empresaId: o.empresaId, id: { in: o.equipamentosCobertos } }, orderBy: { nome: "asc" }, select: { nome: true } })).map((e) => e.nome) : [];
+  const daLinha = await nomesDosEquipamentos(tx, o.empresaId, equipamentosDasLinhas([...o.servicos, ...o.produtos]));
   const contrato = o.tipo === "PROPOSTA_CONTRATO";
   // A entrada refeita no total de agora, como o link e o PDF a mostram: o plano gravado pode ser o do total anterior
   const gravado = lerPlano(o.parcelasPlano), plano = gravado && entradaDoPlano(gravado) ? planoNoTotal(gravado, n(o.totalGeral)) : gravado;
@@ -119,9 +122,9 @@ export async function retratoDoOrcamento(tx: Tx, id: string): Promise<RetratoDoO
       ] as RetratoDoOrcamento["campos"]) : []),
     ],
     itens: [
-      ...o.produtos.map((p) => item("Produto", p)),
-      ...o.servicos.map((s) => item("Serviço", s, s.materiais.map((m) => `${m.descricao} ${qtd(m.quantidade)} ${m.unidade}`).join("; ") || null)),
-      ...o.despesas.map((d) => item("Despesa", d)),
+      ...o.produtos.map((p) => item("Produto", p, daLinha)),
+      ...o.servicos.map((s) => item("Serviço", s, daLinha, s.materiais.map((m) => `${m.descricao} ${qtd(m.quantidade)} ${m.unidade}`).join("; ") || null)),
+      ...o.despesas.map((d) => item("Despesa", d, daLinha)),
     ],
   };
 }

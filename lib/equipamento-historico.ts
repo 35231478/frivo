@@ -4,6 +4,7 @@ import { locaisNaData } from "@/lib/equipamento/local-na-data-server";
 import { comEscopo } from "@/lib/escopo/proprios";
 import type { Prisma } from "@prisma/client";
 import { donoDoMaterial, materialDoEquipamento } from "@/lib/equipamento/material-do-equipamento";
+import { partesItemDocumento } from "@/lib/orcamentos/proposta";
 import { linkRelatorioAtividade } from "@/lib/relatorio-atividade-link";
 
 /**
@@ -57,6 +58,8 @@ export interface EventoHistorico {
   adicionais: AdicionalHistorico[];
   /** Peças, fluido refrigerante e materiais usados neste equipamento na visita (os tirados não entram) */
   materiais?: MaterialHistorico[];
+  /** Serviços e peças da OS feitos para este equipamento (o vínculo da linha do orçamento), já executados */
+  itens?: string[];
   resumo: string | null;
   os: { id: string; numero: string; status: string };
   /** "Cliente · Local" em que a OS foi feita, quando não é o de hoje (o equipamento mudou de lugar) */
@@ -72,7 +75,7 @@ const SELECT_ONDE = { clienteId: true, cliente: { select: { nome: true, nomeFant
 /** `escopoOs`: COM-1 — com "Ver só os próprios" em OS, a linha do tempo só traz as OS do escopo de quem vê. */
 export async function carregarHistoricoEquipamento(empresaId: string, equipamentoId: string, escopoOs: Prisma.OrdemServicoWhereInput = {}): Promise<EventoHistorico[]> {
   const comOs = Object.keys(escopoOs).length ? { ordemServico: escopoOs } : {};
-  const [atividades, osSemAtividade, respostas, checklist, fotos, audios, adicionais, materiais] = await Promise.all([
+  const [atividades, osSemAtividade, respostas, checklist, fotos, audios, adicionais, materiais, itensDaOs] = await Promise.all([
     prisma.atividadeOs.findMany({
       where: {
         empresaId,
@@ -117,7 +120,21 @@ export async function carregarHistoricoEquipamento(empresaId: string, equipament
       orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
       select: { atividadeId: true, equipamentoId: true, descricao: true, quantidade: true, unidade: true, atividade: { select: { equipamentos: { select: { equipamentoId: true }, take: 2 } } } },
     }),
+    // O item que veio do material lançado em campo já aparece nos materiais
+    prisma.osItemOrcamento.findMany({
+      where: { equipamentoIds: { has: equipamentoId }, executado: true, materialCampoId: null, ordemServico: comEscopo({ empresaId, status: { not: "CANCELADA" } }, escopoOs) },
+      orderBy: [{ tipo: "asc" }, { ordem: "asc" }],
+      select: { descricao: true, servicoId: true, produtoId: true, ordemServico: { select: { id: true, numero: true, status: true, descricao: true, criadoEm: true, dataConclusao: true, ...SELECT_ONDE } } },
+    }),
   ]);
+  const itensPorOs = new Map<string, string[]>();
+  for (const i of itensDaOs) itensPorOs.set(i.ordemServico.id, [...(itensPorOs.get(i.ordemServico.id) ?? []), partesItemDocumento(i.descricao, { vinculado: !!(i.servicoId ?? i.produtoId) }).nome]);
+  // A OS em que o aparelho só aparece na linha vendida: entra como OS, sem visita
+  const comEvento = new Set([...atividades.map((a) => a.ordemServico.id), ...osSemAtividade.map((o) => o.id)]);
+  const soNaLinha = [...new Map(itensDaOs.filter((i) => !comEvento.has(i.ordemServico.id)).map((i) => [i.ordemServico.id, i.ordemServico])).values()];
+  // Uma vez por OS: na última visita concluída; sem nenhuma, na mais recente
+  const visitaDosItens = new Map<string, string>();
+  for (const a of [...atividades].sort((x, y) => Number(y.status === "CONCLUIDA") - Number(x.status === "CONCLUIDA"))) if (!visitaDosItens.has(a.ordemServico.id)) visitaDosItens.set(a.ordemServico.id, a.id);
 
   // Checklist do tipo por atividade: contagem e os itens em "Atenção" (o que pede acompanhamento)
   const checklistPorAtividade = new Map<string, ChecklistResumo>();
@@ -211,6 +228,7 @@ export async function carregarHistoricoEquipamento(empresaId: string, equipament
       audios: audiosPorAtividade.get(a.id) ?? [],
       adicionais: adicionaisPorAtividade.get(a.id) ?? [],
       materiais: materiaisPorAtividade.get(a.id) ?? [],
+      itens: visitaDosItens.get(a.ordemServico.id) === a.id ? itensPorOs.get(a.ordemServico.id) ?? [] : [],
       resumo: a.resumo ?? null,
       os: { id: a.ordemServico.id, numero: a.ordemServico.numero, status: a.ordemServico.status },
       onde: ondeFoi(a.ordemServico, data),
@@ -220,7 +238,7 @@ export async function carregarHistoricoEquipamento(empresaId: string, equipament
     };
   });
 
-  for (const o of osSemAtividade) {
+  for (const o of [...osSemAtividade, ...soNaLinha]) {
     eventos.push({
       chave: `os-${o.id}`,
       data: (o.dataConclusao ?? o.criadoEm).toISOString(),
@@ -236,6 +254,7 @@ export async function carregarHistoricoEquipamento(empresaId: string, equipament
       medicoes: [],
       audios: [],
       adicionais: [],
+      itens: itensPorOs.get(o.id) ?? [],
       resumo: null,
       os: { id: o.id, numero: o.numero, status: o.status },
       onde: ondeFoi(o, o.dataConclusao ?? o.criadoEm),

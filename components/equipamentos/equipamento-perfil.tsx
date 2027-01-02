@@ -608,6 +608,11 @@ function LinhaDoTempo({ eventos, onVerRespostas }: { eventos: EventoHistorico[];
                             </ul>
                           </div>
                         )}
+                        {(ev.itens ?? []).length > 0 && (
+                          <p className="text-xs text-ink mt-1.5 break-words" data-itens-historico>
+                            <span className="text-ink-muted">Serviços e peças: </span>{ev.itens!.join(" · ")}
+                          </p>
+                        )}
                         {(ev.materiais ?? []).length > 0 && (
                           <p className="text-xs text-ink mt-1.5 break-words" data-materiais-historico>
                             <span className="text-ink-muted">Materiais: </span>{ev.materiais!.map((m) => `${textoQuantidade(m)} ${m.descricao}`).join(" · ")}

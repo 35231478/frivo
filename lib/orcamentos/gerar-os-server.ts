@@ -11,6 +11,7 @@ import { prazoAoCriar } from "@/lib/os/prazo-execucao";
 import { criarPrimeiraAtividade, proximoNumeroOs, type ExecucaoPreparada } from "@/lib/os/abertura";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { descricaoDaOs, itensParaOs, motivoNaoGerarOs } from "@/lib/orcamentos/gerar-os";
+import { equipamentosDasLinhas } from "@/lib/orcamentos/equipamentos-do-item";
 import { ACAO_OS_SUBSTITUIDA } from "@/lib/os/substituida";
 import { acertarVendaDoOrcamento } from "@/lib/estoque/venda-server";
 import { materiaisDosProdutosAvulsos } from "@/lib/os/materiais-server";
@@ -89,18 +90,21 @@ const violouUnico = (e: unknown, campo: string) =>
 
 /**
  * O local e os aparelhos da OS, sem ninguém escolher de novo. Orçamento sem local: o único local ativo do cliente (com
- * mais de um, a OS nasce sem, como antes). Orçamento feito da vistoria: os aparelhos dela que ainda estão no local.
+ * mais de um, o local dos equipamentos das linhas, se for um só; senão a OS nasce sem, como antes). Os aparelhos são os das
+ * linhas e os da vistoria de onde o orçamento nasceu, os que ainda estão no local.
  */
-async function ondeNaOs(empresaId: string, o: { clienteId: string; unidadeId: string | null; osOrigemId: string | null }): Promise<{ unidadeId: string | null; equipamentoIds: string[] }> {
-  const [locais, daVistoria] = await Promise.all([
+async function ondeNaOs(empresaId: string, o: { clienteId: string; unidadeId: string | null; osOrigemId: string | null }, dasLinhas: string[]): Promise<{ unidadeId: string | null; equipamentoIds: string[] }> {
+  const [locais, daVistoria, ligados] = await Promise.all([
     o.unidadeId ? [] : prisma.unidade.findMany({ where: { empresaId, clienteId: o.clienteId, ativo: true }, take: 2, select: { id: true } }),
     o.osOrigemId ? prisma.equipamento.findMany({
       where: { empresaId, ativo: true, unidade: { clienteId: o.clienteId }, atividades: { some: { atividade: { empresaId, ordemServicoId: o.osOrigemId, status: { not: "CANCELADA" } } } } },
       select: { id: true, unidadeId: true },
     }) : [],
+    dasLinhas.length ? prisma.equipamento.findMany({ where: { empresaId, ativo: true, id: { in: dasLinhas }, unidade: { clienteId: o.clienteId } }, select: { id: true, unidadeId: true } }) : [],
   ]);
-  const unidadeId = o.unidadeId ?? (locais.length === 1 ? locais[0].id : null);
-  return { unidadeId, equipamentoIds: daVistoria.filter((e) => !unidadeId || e.unidadeId === unidadeId).map((e) => e.id) };
+  const doLocal = new Set(ligados.map((e) => e.unidadeId));
+  const unidadeId = o.unidadeId ?? (locais.length === 1 ? locais[0].id : doLocal.size === 1 ? ligados[0].unidadeId : null);
+  return { unidadeId, equipamentoIds: [...new Set([...daVistoria, ...ligados].filter((e) => !unidadeId || e.unidadeId === unidadeId).map((e) => e.id))] };
 }
 
 export async function gerarOsDoOrcamento(p: { empresaId: string; usuarioId: string; orcamentoId: string; execucao: ExecucaoPreparada }): Promise<ResultadoGerarOs> {
@@ -115,8 +119,8 @@ export async function gerarOsDoOrcamento(p: { empresaId: string; usuarioId: stri
         osOrigemId: true,
         pedidoClienteId: true, pedidoLiberadoEm: true, pedidoLiberadoPorId: true, pedidoLiberadoMotivo: true,
         // E3.3b: o snapshot dos materiais e a peça derivada (materialId) vão para a OS, com os mesmos valores
-        servicos: { select: { id: true, descricao: true, observacao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, pavimento: true, ambiente: true, servicoId: true, valorBase: true, ajusteMateriais: true, valorManual: true, metrosLinha: true, metrosPadrao: true, valorMetroAdicional: true, materiais: { orderBy: { ordem: "asc" } } } },
-        produtos: { select: { descricao: true, observacao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, pavimento: true, ambiente: true, produtoId: true, materialId: true } },
+        servicos: { select: { id: true, descricao: true, observacao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, pavimento: true, ambiente: true, equipamentoIds: true, servicoId: true, valorBase: true, ajusteMateriais: true, valorManual: true, metrosLinha: true, metrosPadrao: true, valorMetroAdicional: true, materiais: { orderBy: { ordem: "asc" } } } },
+        produtos: { select: { descricao: true, observacao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, pavimento: true, ambiente: true, equipamentoIds: true, produtoId: true, materialId: true } },
       },
     } satisfies Prisma.OrcamentoFindFirstArgs, (a) => prisma.orcamento.findFirst(a), 2),
     osDoOrcamento(empresaId, orcamentoId),
@@ -132,7 +136,7 @@ export async function gerarOsDoOrcamento(p: { empresaId: string; usuarioId: stri
   if (motivo) return { tipo: "bloqueado", erro: motivo };
 
   const itens = itensParaOs(orc.servicos, orc.produtos);
-  const { unidadeId, equipamentoIds } = await ondeNaOs(empresaId, orc);
+  const { unidadeId, equipamentoIds } = await ondeNaOs(empresaId, orc, equipamentosDasLinhas(itens));
   const quantidadePrevista = (cfg?.osPrevistoDoOrcamento ?? true) ? previstoDoOrcamento(orc) : null;
   try {
       const os = await prisma.$transaction(async (tx) => {

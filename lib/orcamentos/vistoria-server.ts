@@ -39,6 +39,7 @@ export async function vistoriaParaOrcamento(empresaId: string, os: { id: string;
     nome: medidos.length ? nomeDoOrcamentoDaOs({
       itens: medidos.slice(0, 1), equipamentos: [], cliente: cliente ? cliente.nomeFantasia || cliente.nome : null, numeroOs: os.numero,
     }) : undefined,
-    juntar: (daOs: readonly ItemSugeridoDaOs[]) => juntarItens(medidos, [...daOs, ...doResumo]),
+    /** `unico`: o equipamento da OS, quando é um só (o resumo fala dele). A medida é de aparelho novo: sem equipamento */
+    juntar: (daOs: readonly ItemSugeridoDaOs[], unico?: string) => juntarItens(medidos, [...daOs, ...doResumo.map((i) => (unico ? { ...i, equipamentoIds: [unico] } : i))]),
   };
 }

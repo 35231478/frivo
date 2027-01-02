@@ -10,16 +10,18 @@ export interface LinhaDaVersao {
   observacao: string | null;
   /** "Térreo · Recepção", quando a linha tem */
   grupo: string | null;
+  /** "Consultório 1 a 5", quando a linha tem equipamento */
+  equipamentos?: string | null;
 }
 export interface LadoDaVersao { linhas: LinhaDaVersao[]; resumo: { rotulo: string; valor: number }[]; total: number }
 
 export type Situacao = "IGUAL" | "MUDOU" | "ENTROU" | "SAIU";
-export type CampoDaLinha = "descricao" | "quantidade" | "valorUnitario" | "valorTotal" | "observacao" | "grupo";
+export type CampoDaLinha = "descricao" | "quantidade" | "valorUnitario" | "valorTotal" | "observacao" | "grupo" | "equipamentos";
 export interface ParDeLinhas { situacao: Situacao; de: LinhaDaVersao | null; para: LinhaDaVersao | null; mudou: CampoDaLinha[] }
 export interface Comparacao { pares: ParDeLinhas[]; resumo: { rotulo: string; de: number; para: number }[]; totalDe: number; totalPara: number; diferencas: number }
 
-const CAMPOS: CampoDaLinha[] = ["descricao", "quantidade", "valorUnitario", "valorTotal", "observacao", "grupo"];
-const texto = (v: string | null) => (v ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+const CAMPOS: CampoDaLinha[] = ["descricao", "quantidade", "valorUnitario", "valorTotal", "observacao", "grupo", "equipamentos"];
+const texto = (v: string | null | undefined) => (v ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 const igual = (a: LinhaDaVersao, b: LinhaDaVersao, c: CampoDaLinha) =>
   typeof a[c] === "number" || typeof b[c] === "number" ? round2(Number(a[c])) === round2(Number(b[c])) : texto(a[c] as string | null) === texto(b[c] as string | null);
 

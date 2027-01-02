@@ -252,6 +252,7 @@ function Lado({ rotulo, linha, mudou }: { rotulo: "De" | "Para"; linha: LinhaDaV
           <span className={cn("text-ink [overflow-wrap:anywhere]", forte("descricao"))}>{linha.descricao}</span>
           {linha.grupo && <span className={cn("block text-xs text-ink-muted [overflow-wrap:anywhere]", forte("grupo"))}>{linha.grupo}</span>}
           {linha.observacao && <span className={cn("block text-xs text-ink-muted [overflow-wrap:anywhere]", forte("observacao"))}>{linha.observacao}</span>}
+          {linha.equipamentos && <span className={cn("block text-xs text-ink-muted [overflow-wrap:anywhere]", forte("equipamentos"))}>{linha.equipamentos}</span>}
           <span className="block text-xs text-ink-muted tabular-nums">
             <span className={forte("quantidade")}>{linha.quantidade.toLocaleString("pt-BR")}</span> × <span className={forte("valorUnitario")}>{formatarMoeda(linha.valorUnitario)}</span>
             {" = "}<span className={forte("valorTotal")}>{formatarMoeda(linha.valorTotal)}</span>

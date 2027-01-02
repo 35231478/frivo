@@ -17,6 +17,7 @@ import { comissoesDaVendaEditada, travarComissaoDaVenda } from "@/lib/comissoes/
 import { copiarItensParaOs } from "@/lib/orcamentos/gerar-os-server";
 import { itensParaOs } from "@/lib/orcamentos/gerar-os";
 import { previstoDoOrcamento } from "@/lib/os/previsto-executado";
+import { equipamentosDasLinhas } from "@/lib/orcamentos/equipamentos-do-item";
 import { registrarEvento, registrarMudancaDeTotal } from "@/lib/orcamentos/ciclo-server";
 import { registrarCampos, retratoDoOrcamento } from "@/lib/orcamentos/historico-campos-server";
 import { faturarOrcamento } from "@/lib/faturamento/faturar-server";
@@ -186,12 +187,26 @@ export async function editarVendaAprovada(p: {
   }
 }
 
+/** O equipamento marcado agora numa linha entra na primeira atividade, se é do local e ainda não está na OS. Nenhum sai */
+async function levarEquipamentosParaOs(tx: Tx, empresaId: string, osId: string, ids: string[]) {
+  if (!ids.length) return;
+  const os = await tx.ordemServico.findFirstOrThrow({ where: { id: osId, empresaId }, select: { clienteId: true, unidadeId: true, atividades: { where: { status: { not: "CANCELADA" } }, orderBy: { criadoEm: "asc" }, select: { id: true } } } });
+  if (!os.atividades.length) return;
+  const novos = await tx.equipamento.findMany({
+    where: { empresaId, ativo: true, id: { in: ids }, unidade: { clienteId: os.clienteId }, ...(os.unidadeId && { unidadeId: os.unidadeId }), atividades: { none: { atividadeId: { in: os.atividades.map((a) => a.id) } } } },
+    select: { id: true },
+  });
+  if (novos.length) await tx.atividadeEquipamento.createMany({ data: novos.map((e) => ({ atividadeId: os.atividades[0].id, equipamentoId: e.id })), skipDuplicates: true });
+}
+
 /** A OS que ainda não começou fica com os itens novos da venda */
 async function refazerItensDaOs(tx: Tx, osId: string, orcamentoId: string, usuarioId: string, empresaId: string, codigo: string) {
   const orc = await tx.orcamento.findUniqueOrThrow({ where: { id: orcamentoId }, include: ITENS });
   const cfg = await tx.configuracao.findUnique({ where: { empresaId }, select: { osPrevistoDoOrcamento: true } });
   await tx.osItemOrcamento.deleteMany({ where: { ordemServicoId: osId } });
-  await copiarItensParaOs(tx, empresaId, osId, itensParaOs(orc.servicos, orc.produtos));
+  const itens = itensParaOs(orc.servicos, orc.produtos);
+  await copiarItensParaOs(tx, empresaId, osId, itens);
+  await levarEquipamentosParaOs(tx, empresaId, osId, equipamentosDasLinhas(itens));
   if (cfg?.osPrevistoDoOrcamento ?? true) await tx.ordemServico.update({ where: { id: osId }, data: { quantidadePrevista: previstoDoOrcamento(orc) } });
   await tx.osHistorico.create({ data: { ordemServicoId: osId, usuarioId, acao: "Itens atualizados", detalhes: `Itens refeitos: a venda ${codigo} foi editada.` } });
 }

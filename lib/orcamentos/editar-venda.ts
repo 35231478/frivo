@@ -2,6 +2,7 @@
  * Editar a venda já aprovada (Conta Azul, linhas 331 e 332): vale enquanto não saiu nota e nada foi recebido. As regras
  * puras; o servidor lê os fatos e aplica as mesmas (lib/orcamentos/editar-venda-server).
  */
+import { idsDeEquipamento } from "@/lib/orcamentos/equipamentos-do-item";
 
 export interface FatosDaVenda {
   status: string;
@@ -42,8 +43,8 @@ const t = (v: unknown) => (typeof v === "string" ? v.trim() : v) || null;
 /** O retrato das linhas para saber se os itens mudaram de verdade (os ids, a ordem de gravação e o custo não contam) */
 export function retratoDosItens(d: { servicos: Linha[]; produtos: Linha[] }): string {
   return JSON.stringify([
-    d.servicos.map((s) => [t(s.servicoId), t(s.descricao), n(s.quantidade), n(s.valorTotal), t(s.observacao), t(s.pavimento), t(s.ambiente), !!s.valorManual, n(s.metrosLinha),
+    d.servicos.map((s) => [t(s.servicoId), t(s.descricao), n(s.quantidade), n(s.valorTotal), t(s.observacao), t(s.pavimento), t(s.ambiente), idsDeEquipamento(s.equipamentoIds), !!s.valorManual, n(s.metrosLinha),
       ((s.materiais ?? []) as Linha[]).map((m) => [t(m.produtoId), t(m.descricao), n(m.quantidade), n(m.valorVendaUnit), m.comportamento])]),
-    d.produtos.map((p) => [t(p.produtoId), t(p.descricao), n(p.quantidade), n(p.valorTotal), t(p.observacao), t(p.pavimento), t(p.ambiente)]),
+    d.produtos.map((p) => [t(p.produtoId), t(p.descricao), n(p.quantidade), n(p.valorTotal), t(p.observacao), t(p.pavimento), t(p.ambiente), idsDeEquipamento(p.equipamentoIds)]),
   ]);
 }
