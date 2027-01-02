@@ -94,11 +94,13 @@ export function recalcular(x: ExecucaoTela): ExecucaoTela {
 /**
  * "Tudo normal" num equipamento: marca OK os itens ATIVOS de OK/Atenção/N.A. ainda sem resposta (a mesma regra do
  * servidor, lib/execucao/acoes › tudoOk). Devolve o equipamento como fica e os itens marcados (o "Desfazer" os volta).
+ * `vistos`: os que o toque já marcou; o item que entrou no checklist depois fica sem resposta.
  */
-export function tudoNormalNoEquipamento(e: EquipamentoTela): { e: EquipamentoTela; marcados: string[] } {
+export function tudoNormalNoEquipamento(e: EquipamentoTela, vistos?: readonly string[]): { e: EquipamentoTela; marcados: string[] } {
   const respostas = { ...e.respostas };
   const marcados: string[] = [];
   for (const i of e.itens) {
+    if (vistos && !vistos.includes(i.id)) continue;
     if (!i.ativo || i.tipoResposta !== "OK_ATENCAO_NA" || respostas[i.id]?.status) continue;
     respostas[i.id] = { ...(respostas[i.id] ?? VAZIA), status: "OK" as StatusItem };
     marcados.push(i.id);
@@ -224,7 +226,7 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
       });
 
     case "tudoOk":
-      return mudarEquip(op.equipamentoId, (e) => tudoNormalNoEquipamento(e).e);
+      return mudarEquip(op.equipamentoId, (e) => tudoNormalNoEquipamento(e, op.itens).e);
 
     // Item 9 (A33): o áudio do "O que está acontecendo" (null tira); vale já na tela, sem sinal também
     case "audioSituacao":

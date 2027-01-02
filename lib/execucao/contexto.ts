@@ -175,14 +175,15 @@ export async function marcarAtendido(vinculo: { id: string; feito: boolean }) {
 /**
  * O item pode ser respondido para este equipamento? Sim se é um item ATIVO do checklist do tipo dele,
  * ou se já foi respondido antes (item que saiu do checklist continua editável onde já tem resposta).
+ * Pelo app, também o que saiu do checklist com a visita já no celular: o técnico sem sinal respondeu o que a tela mostrava.
  */
-export async function itemDoEquipamento(empresaId: string, atividadeId: string, equipamento: { id: string; tipoEquipamentoId: string | null }, itemId: string) {
+export async function itemDoEquipamento(empresaId: string, atividadeId: string, equipamento: { id: string; tipoEquipamentoId: string | null }, itemId: string, canal: ContextoExecucao["canal"] = "escritorio") {
   const item = await prisma.checklistTipoItem.findFirst({
     where: { id: itemId, empresaId },
     select: { id: true, texto: true, ativo: true, tipoEquipamentoId: true, tipoResposta: true, formatoResposta: true, unidade: true, grandeza: true, valorMin: true, valorMax: true },
   });
   if (!item) return null;
-  if (item.ativo && item.tipoEquipamentoId === equipamento.tipoEquipamentoId) return item;
+  if ((item.ativo || canal === "app") && item.tipoEquipamentoId === equipamento.tipoEquipamentoId) return item;
   const ja = await prisma.checklistResposta.findFirst({ where: { atividadeId, equipamentoId: equipamento.id, itemId }, select: { id: true } });
   return ja ? item : null;
 }
