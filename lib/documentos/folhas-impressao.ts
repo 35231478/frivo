@@ -136,9 +136,10 @@ function medir(copia: HTMLElement, f: Folha): Medida {
 function pontos(copia: HTMLElement, m: Medida, f: Folha): Element[] {
   const visao = copia.ownerDocument.defaultView!;
   const evita = (el: Element | null, qual: "breakBefore" | "breakAfter" | "breakInside") => !!el && visao.getComputedStyle(el)[qual].startsWith("avoid");
-  return Array.from(copia.querySelectorAll("section, article, table, tbody > tr, p, dl, ul, li, [data-bloco]")).filter((el) => {
+  return Array.from(copia.querySelectorAll("section, article, table, tbody > tr, p, dl, ul, li, .orc-condicoes > dt, [data-bloco]")).filter((el) => {
     const r = partes(el)[0];
-    if (!r || el.hasAttribute(REPETIDO) || folhaDe(r, f) !== m.folhas - 2) return false;
+    // Entre uma condição e outra pode quebrar; no meio dela (duas parcelas, duas normas), não
+    if (!r || el.closest(".orc-condicoes > dd") || el.hasAttribute(REPETIDO) || folhaDe(r, f) !== m.folhas - 2) return false;
     const y = r.top / f.altura;
     if (y < MINIMO_QUE_CEDE) return false;
     for (let p: Element | null = el; p && p !== copia; p = p.parentElement) {

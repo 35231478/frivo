@@ -35,6 +35,9 @@
 .orc-quadro dd { min-width: 0; overflow-wrap: anywhere; }
 .orc-quadro .orc-inteiro { grid-column: 2 / -1; }
 
+/* No papel, a folha corta o último fio da direita */
+@media print { .orc-quadro, .orc-assinatura { margin-right: 1px; } }
+
 /* Itens */
 .orc-tabela { width: 100%; margin-top: calc(12px * var(--aperto, 1)); border-collapse: collapse; }
 .orc-tabela th, .orc-tabela td { padding: calc(5px * var(--aperto, 1)) 8px; text-align: left; vertical-align: top; font-weight: 400; overflow-wrap: anywhere; }
