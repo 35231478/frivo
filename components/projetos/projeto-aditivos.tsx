@@ -326,7 +326,7 @@ function AditivoAberto({ base, dados, aditivoId, etapas, podeEditar, verCusto, o
       )}
 
       {modal === "enviar" && url && <EnviarAditivo url={url} pdf={`${url}/pdf`} reenvio={s === "ENVIADO"} onFechar={() => setModal(null)} onEnviado={depois} />}
-      {modal === "aprovar" && url && <AprovarMedicao url={url} titulo={titulo} sucesso={`${titulo} aprovado.`} onFechar={() => setModal(null)} onAprovada={depois} />}
+      {modal === "aprovar" && url && <AprovarMedicao url={url} titulo={titulo} janela="Marcar como aprovado" sucesso={`${titulo} aprovado.`} onFechar={() => setModal(null)} onAprovada={depois} />}
       {modal === "recusar" && url && <MotivoMedicao url={`${url}/recusar`} titulo="Registrar recusa do cliente" botao="Registrar recusa" rotulo="Motivo da recusa" sucesso={`${titulo} recusado.`} onFechar={() => setModal(null)} onFeito={depois} />}
       {modal === "cancelar" && url && <MotivoMedicao url={`${url}/cancelar`} titulo={`Cancelar o ${titulo.toLowerCase()}`} botao="Cancelar aditivo" rotulo="Motivo do cancelamento" sucesso={`${titulo} cancelado.`} perigo onFechar={() => setModal(null)} onFeito={depois} />}
     </div>
