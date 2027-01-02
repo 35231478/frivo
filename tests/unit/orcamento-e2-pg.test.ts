@@ -214,11 +214,11 @@ describe.skipIf(!URL_PG)("Orçamento E2 — regra de materiais por empresa (Post
     expect(aParte).not.toContain("data-materiais-servico");
     expect(t).toMatch(/Tubo de cobre 1\/4 .*100,00/);
     // (a última edição deste orçamento tirou a Fita: 800 + 100 + 35 + 60 + 80)
-    expect(t).toMatch(/Total geral R\$ 1\.075,00/);
+    expect(t).toMatch(/Valor total R\$ 1\.075,00/);
     const tokenIncluso = (await prisma.orcamento.findUnique({ where: { id: ids.orcIncluso }, select: { tokenPublico: true } })).tokenPublico;
     const incluso = await imprimir(tokenIncluso);
     expect(incluso).toContain("data-materiais-servico");
-    expect(texto(incluso)).toMatch(/Total geral R\$ 935,00/);
+    expect(texto(incluso)).toMatch(/Valor total R\$ 935,00/);
     expect(texto(incluso)).not.toMatch(/Tubo de cobre 1\/4 .*100,00/);
   });
 });

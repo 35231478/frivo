@@ -67,7 +67,7 @@ describe.skipIf(!URL_PG)("Orçamento, leva D — impressão do orçamento (Postg
     const el = await Pagina({ params: Promise.resolve({ token }) });
     return renderToStaticMarkup(el as any);
   }
-  const materiaisDoHtml = (html: string) => (html.match(/data-materiais-servico[^>]*>([\s\S]*?)<\/ul>/)?.[1] ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  const materiaisDoHtml = (html: string) => (html.match(/data-materiais-servico[^>]*>([\s\S]*?)\.<\/span>/)?.[1] ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
   beforeAll(async () => {
     const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=10`;
@@ -157,7 +157,7 @@ describe.skipIf(!URL_PG)("Orçamento, leva D — impressão do orçamento (Postg
     expect(await gravado()).toEqual({ mostrarMateriais: true, mostrarValoresMateriais: false });
     const html = await impressao();
     expect(html).toContain("Limpeza de split");
-    expect(materiaisDoHtml(html)).toBe("Materiais inclusos Filtro G4 · 2 un Fita isolante · 1 rolo");
+    expect(materiaisDoHtml(html)).toBe("Materiais inclusos: Filtro G4 (2 un) , Fita isolante (1 rolo)");
     expect(html).not.toContain("data-valor-material");
     // OS: a da empresa com versão do cliente = link público; sem ela = texto; a de outra empresa nem aparece
     expect(html).toContain(`href="/relatorio/os/${TK_REL}"`);
@@ -205,7 +205,7 @@ describe.skipIf(!URL_PG)("Orçamento, leva D — impressão do orçamento (Postg
     await prisma.orcamento.update({ where: { id: orc }, data: { mostrarValoresMateriais: true } });
     try {
       let html = await impressao();
-      expect(materiaisDoHtml(html)).toBe("Materiais inclusos Filtro G4 · 2 un Fita isolante · 1 rolo");
+      expect(materiaisDoHtml(html)).toBe("Materiais inclusos: Filtro G4 (2 un) , Fita isolante (1 rolo)");
       expect(html).not.toContain("data-valor-material");
       // o custo gravado no material (38,50 / 6,90 do último custo; 1234 que o navegador tentou mandar) não sai
       const gravados = await prisma.orcamentoMaterial.findMany({ where: { orcamentoId: orc }, select: { custoUnit: true } });

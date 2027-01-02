@@ -357,23 +357,22 @@ describe.skipIf(!URL_PG)("Proposta corporativa: numeração, padrões, destinat�
     const h = await imprimir(token);
     const t = texto(h);
     expect(t).toContain("Clima Total");
-    expect(t).toContain("CNPJ 12.345.678/0001-90 · IE 123.456.789.110");
-    expect(t).toContain(`Orçamento Nº ${o.codigo.replace("ORC-", "")}`);
-    expect(t).toContain("Para Hospital Santa Clara S/A");
-    expect(t).toContain("CNPJ 22.101.333/0001-11 · IE ISENTO");
-    expect(t).toContain("A/C Juliana Ramos (Compras)");
-    expect(t).toContain("Local Matriz Av. Afonso Pena, 2300 — Belo Horizonte/MG");
-    // Hierarquia do "Para:": razão social em destaque, documentos numa linha, A/C e local alinhados
+    expect(t).toContain("CNPJ 12.345.678/0001-90, IE 123.456.789.110");
+    expect(t).toContain(`Orçamento ${o.codigo.replace("ORC-", "")}`);
+    expect(t).toContain("Cliente Hospital Santa Clara S/A");
+    expect(t).toContain("CNPJ 22.101.333/0001-11, IE ISENTO");
+    expect(t).toContain("Contato Juliana Ramos (Compras)");
+    expect(t).toContain("Local Matriz, Av. Afonso Pena, 2300, Belo Horizonte/MG");
+    // Hierarquia do "Para:": razão social em destaque, documentos numa linha, contato e local no mesmo quadro
     expect(h).toMatch(/data-para-razao="true"[^>]*>Hospital Santa Clara S\/A</);
-    expect(h).toMatch(/data-para-documentos="true"[^>]*>CNPJ 22\.101\.333\/0001-11 · IE ISENTO</);
-    expect(t).toContain("Garantia dos serviços 120 dias");
-    expect(t).toContain("Garantia das peças 12 meses");
-    expect(t).toContain("Prazo de execução dos serviços 5 dias úteis");
+    expect(h).toMatch(/data-para-documentos="[^"]*"[^>]*>22\.101\.333\/0001-11, IE ISENTO</);
+    expect(t).toContain("Garantia Serviços, 120 dias; peças, 12 meses");
+    expect(t).toContain("Prazo 5 dias úteis");
     expect(h).toContain("data-nao-incluso-documento");
-    expect(t).toContain("Não incluso Obra civil Andaimes");
-    expect(t).toContain("Responsável técnico Eng. Roberto Mendes CREA 5012345-D/SP ART emitida após aprovação");
+    expect(t).toContain("Não incluso Obra civil, andaimes");
+    expect(t).toContain("Resp. técnico Eng. Roberto Mendes, CREA 5012345-D/SP ART emitida após aprovação");
     expect(t).toContain("ABNT NBR 16401");
-    expect(t).toContain("PMOC — Lei nº 13.589/2018");
+    expect(t).toContain("PMOC, Lei nº 13.589/2018");
     expect(h).not.toContain('data-norma-documento="NBR_13971"');
     expect((h.match(/data-foto-documento=/g) ?? []).length).toBe(3);
     expect(h).toContain(`/api/publico/orcamentos/${token}/anexos/`);
@@ -400,11 +399,11 @@ describe.skipIf(!URL_PG)("Proposta corporativa: numeração, padrões, destinat�
       servicos: { create: [{ descricao: "Serviço antigo", quantidade: 1, valorUnitario: 100, valorTotal: 100, ordem: 0 }] },
     });
     const h = await imprimir(antigo.tokenPublico);
-    for (const bloco of ["data-condicoes-documento", "data-nao-incluso-documento", "data-rt-documento", "data-normas-documento", "data-fotos-documento", "data-arquivos-documento", "data-para-ac"]) {
+    for (const bloco of ["data-condicoes-documento", "data-nao-incluso-documento", "data-rt-documento", "data-normas-documento", "data-fotos-documento", "data-arquivos-documento", "data-para-contato"]) {
       expect(h, bloco).not.toContain(bloco);
     }
     const t = texto(h);
-    expect(t).toContain("Orçamento Nº 2025-0001");
+    expect(t).toContain("Orçamento 2025-0001");
     expect(t).toContain("Serviço antigo");
     expect(t).toContain("R$ 100,00");
     expect(t).toContain("Belo Horizonte/MG"); // endereço do cadastro do cliente

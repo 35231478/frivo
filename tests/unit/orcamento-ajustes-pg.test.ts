@@ -138,14 +138,14 @@ describe.skipIf(!URL_PG)("Orçamento: nome automático, condições e dados banc
     await chamar("orcamentos/[id]", "PUT", { clienteId: "c1", ordensServicoIds: ["os1"], servicos: [ITEM], produtos: [], prazoExecucao: "5 dias úteis", formaPagamento: "PIX à vista" }, { id: orcId });
     const h = await imprimir(orcId);
     expect(h).toContain("data-condicoes-documento");
-    expect(texto(h)).toContain("Prazo de execução dos serviços 5 dias úteis");
-    expect(texto(h)).toContain("Forma de pagamento PIX à vista");
+    expect(texto(h)).toContain("Prazo 5 dias úteis");
+    expect(texto(h)).toContain("Pagamento PIX à vista");
     // DOC-51: a validade fica só no cabeçalho ("Válido até"), sem repetir em Condições
     expect(texto(h)).not.toContain("Validade da proposta");
-    expect(texto(h)).toContain("Banco Banco Inter (077) Agência 0001 Conta corrente 12345-6");
-    expect(texto(h)).toContain("Titular Clima Total Ltda CNPJ 12.345.678/0001-90 Chave PIX 12.345.678/0001-90");
-    // Duas colunas: conta à esquerda, favorecido à direita
-    expect(h).toMatch(/data-coluna-banco="conta"[\s\S]*Conta corrente[\s\S]*data-coluna-banco="favorecido"[\s\S]*Chave PIX/);
+    expect(texto(h)).toContain("Dados bancários Banco Inter (077), Agência 0001, Conta corrente 12345-6");
+    expect(texto(h)).toContain("Titular Clima Total Ltda, CNPJ 12.345.678/0001-90, Chave PIX 12.345.678/0001-90");
+    // Duas linhas: a conta na primeira, o favorecido na segunda
+    expect(h).toMatch(/data-dados-bancarios[^>]*><p>[^<]*Conta corrente[^<]*<\/p><p>[^<]*Chave PIX[^<]*<\/p>/);
   });
 
   it("sem dados bancários e sem condições: nenhum bloco (nem campo vazio); orçamento antigo segue igual", async () => {

@@ -62,7 +62,8 @@ describe("condição de pagamento da venda", () => {
 
   it("o documento passa as parcelas para as condições", () => {
     const d = ler("components/orcamento/orcamento-documento.tsx");
-    expect(d).toContain("formaPagamentoDoDocumento(orcamento.formaPagamento, orcamento.parcelas, comEntrada)");
+    // Com entrada, a tabela das parcelas já diz a condição: a frase não se repete
+    expect(d).toContain('comEntrada ? "" : formaPagamentoDoDocumento(o.formaPagamento, o.parcelas)');
   });
 });
 

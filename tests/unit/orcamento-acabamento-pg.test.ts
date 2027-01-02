@@ -151,19 +151,19 @@ describe.skipIf(!URL_PG)("Acabamento: ações da lista, forma de pagamento e doc
     expect(r.json.nome).toBe("Instalação de condensadora com suporte de piso e interligação elétrica completa +1 — Hospital Santa Clara");
     const { default: Imprimir } = await import("@/app/(publico)/orcamento/[token]/imprimir/page");
     const h = renderToStaticMarkup(await Imprimir({ params: Promise.resolve({ token: r.json.tokenPublico }) }));
-    expect(texto(h)).toContain("Forma de pagamento Parcelado no boleto em 6x");
-    expect(h).toContain("data-tabela-planilha");
-    expect(texto(h)).toContain("Valor total (R$)");
-    expect(texto(h)).toMatch(/Total geral R\$ 1\.050,00/);
+    expect(texto(h)).toContain("Pagamento Parcelado no boleto em 6x");
+    expect(h).toContain("data-itens-documento");
+    expect(texto(h)).toContain("Unitário (R$) Total (R$)");
+    expect(texto(h)).toMatch(/Valor total R\$ 1\.050,00/);
   });
 
   it("orçamento antigo (forma de pagamento livre, nome longo) abre igual no documento", async () => {
     const { default: Imprimir } = await import("@/app/(publico)/orcamento/[token]/imprimir/page");
     const h = renderToStaticMarkup(await Imprimir({ params: Promise.resolve({ token: "tok-oRasc" }) }));
     const t = texto(h);
-    expect(t).toContain("Forma de pagamento PIX à vista ou boleto em 2x");
+    expect(t).toContain("Pagamento PIX à vista ou boleto em 2x");
     expect(t).toContain(NOME_LONGO);
-    expect(t).toContain("Serviço antigo 1 × R$ 100,00 1 100,00 100,00");
+    expect(t).toContain("Serviço antigo 1 un × R$ 100,00 un 1 100,00 100,00");
     expect(t).not.toMatch(/ISS/);
     expect(h).not.toContain("data-dados-bancarios");
   });

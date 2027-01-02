@@ -26,7 +26,7 @@ vi.mock("@/lib/permissoes-server", async (orig) => ({ ...(await orig<typeof impo
 vi.mock("@/lib/push/eventos", () => ({ agendarPush: vi.fn(), notificarRespostaOrcamento: vi.fn() }));
 vi.mock("@/lib/orcamentos/ciclo-server", () => ({ registrarEvento: vi.fn(async () => {}), avisarResponsavel: vi.fn(async () => {}) }));
 vi.mock("@/lib/comissoes/servidor", () => ({ comissoesNaAprovacao: vi.fn(async () => {}) }));
-vi.mock("@/lib/orcamentos/aprovado-server", () => ({ aoAprovarOrcamento: vi.fn(async () => {}) }));
+vi.mock("@/lib/orcamentos/aprovado-server", () => ({ aoAprovarOrcamento: vi.fn(async () => ({ os: { feito: "nao" }, cobranca: { feito: "nao" } })) }));
 
 vi.setConfig({ testTimeout: 60_000 });
 
