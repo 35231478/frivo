@@ -25,18 +25,20 @@ export function SituacaoEmissao({ s }: { s: SituacaoEmissaoTela }) {
     );
   }
   const travada = s.nivel === "travada";
+  // Uma pendência só: no computador, o aviso inteiro cabe numa faixa
+  const numaLinha = s.pendencias.length === 1;
   return (
     <section role="alert" aria-label={s.titulo} data-situacao-emissao={s.nivel}
-      className={cn("rounded-card p-3 space-y-2", travada ? "bg-atrasado-claro" : "bg-atencao-claro")}>
-      <div className="flex items-center gap-2">
+      className={cn("rounded-card p-3", numaLinha ? "max-xl:space-y-2 xl:flex xl:items-center xl:gap-4 xl:py-2" : "space-y-2", travada ? "bg-atrasado-claro" : "bg-atencao-claro")}>
+      <div className={cn("flex items-center gap-2", numaLinha && "xl:shrink-0")}>
         {travada ? <AlertCircle className="w-4 h-4 shrink-0 text-atrasado-texto" aria-hidden /> : <AlertTriangle className="w-4 h-4 shrink-0 text-atencao-texto" aria-hidden />}
         <p className="text-sm font-semibold text-ink">{s.titulo}</p>
         {s.ambiente && <span className="text-xs text-ink-muted">{s.ambiente}</span>}
       </div>
-      <ul className="divide-y divide-surface-border rounded-lg bg-white">
+      <ul className={cn("divide-y divide-surface-border rounded-lg bg-white", numaLinha && "xl:min-w-0 xl:flex-1")}>
         {s.pendencias.map((p) => (
-          <li key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2 sm:flex" data-pendencia-emissao={p.id} data-trava={p.trava ? "sim" : "nao"}>
-            <div className="min-w-0 row-span-2 sm:flex-1">
+          <li key={p.id} className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2 sm:flex", numaLinha && "xl:py-1.5")} data-pendencia-emissao={p.id} data-trava={p.trava ? "sim" : "nao"}>
+            <div className={cn("min-w-0 row-span-2 sm:flex-1", numaLinha && "xl:flex xl:items-baseline xl:gap-3")}>
               <p className="text-sm text-ink">{p.titulo}</p>
               {p.detalhe && <p className="text-xs text-ink-muted">{p.detalhe}</p>}
             </div>

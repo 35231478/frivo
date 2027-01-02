@@ -37,7 +37,7 @@ export function BotoesTopoNotas() {
   return (
     <div className="ml-auto flex items-center gap-2 print:hidden" data-topo-notas>
       {pode("financeiro", "medicoes") && (
-        <Link href="/financeiro/faturas/nova" className="btn-primary shrink-0 h-9 py-0" data-nova-venda><Plus className="w-4 h-4" aria-hidden /> Nova venda</Link>
+        <Link href="/financeiro/faturas/nova" className="btn-primary shrink-0 h-9 py-0 max-sm:px-3" data-nova-venda><Plus className="w-4 h-4" aria-hidden /> <span className="max-[379px]:sr-only">Nova<span className="max-sm:sr-only"> venda</span></span></Link>
       )}
       <button type="button" onClick={exportar} className={cn(BOTAO_MAIS, "hidden md:inline-flex")} data-exportar><Download className="w-4 h-4" aria-hidden /> Exportar</button>
       <button type="button" onClick={imprimir} className={cn(BOTAO_MAIS, "hidden md:inline-flex")} data-imprimir><Printer className="w-4 h-4" aria-hidden /> Imprimir</button>
