@@ -1,5 +1,6 @@
 "use client";
 
+import { EscolherArquivo } from "@/components/ui/escolher-arquivo";
 import { aVista } from "@/components/ui/a-vista";
 import { useState } from "react";
 import { ExternalLink } from "lucide-react";
@@ -18,12 +19,12 @@ export interface ValoresDocumento {
 }
 export const documentoVazio = (tipo = ""): ValoresDocumento => ({ tipo, nome: "", numero: "", emitidoEm: "", validoAte: "", responsavelId: "", observacao: "" });
 
-const Campo = ({ rotulo, erro, children, className = "" }: { rotulo: string; erro?: string; children: React.ReactNode; className?: string }) => (
-  <label className={`flex flex-col gap-1 text-sm font-medium text-ink ${className}`}>
+const Campo = ({ rotulo, erro, bloco: Caixa = "label", children, className = "" }: { rotulo: string; erro?: string; /** "div" quando o campo já traz o próprio rótulo (EscolherArquivo) */ bloco?: "label" | "div"; children: React.ReactNode; className?: string }) => (
+  <Caixa className={`flex flex-col gap-1 text-sm font-medium text-ink ${className}`}>
     {rotulo}
     {children}
     {erro && <span role="alert" className="text-xs font-normal text-atrasado-texto">{erro}</span>}
-  </label>
+  </Caixa>
 );
 
 /**
@@ -96,9 +97,8 @@ export function FormDocumento({ inicial, pessoas, sites, onSalvo, onCancelar }: 
         <Campo rotulo="Válido até" erro={erros.validoAte}>
           <InputData value={v.validoAte} onChange={(x) => mudar("validoAte", x)} placeholder="Sem validade" aria-label="Válido até" />
         </Campo>
-        <Campo rotulo={v.arquivoNome ? `Arquivo (atual: ${v.arquivoNome})` : "Arquivo"} erro={erros.arquivo} className="sm:col-span-2">
-          <input type="file" accept="application/pdf,image/jpeg,image/png" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)}
-            className="text-sm file:mr-2 file:rounded file:border-0 file:bg-surface-alt file:px-2 file:py-1" data-campo-arquivo />
+        <Campo bloco="div" rotulo="Arquivo" erro={erros.arquivo} className="sm:col-span-2">
+          <EscolherArquivo arquivo={arquivo} onChange={setArquivo} atual={v.arquivoNome} data-arquivo="documento-empresa" />
         </Campo>
         <Campo rotulo="Observação" erro={erros.observacao} className="sm:col-span-2">
           <Input value={v.observacao} onChange={(e) => mudar("observacao", e.target.value)} maxLength={500} placeholder="Opcional" />

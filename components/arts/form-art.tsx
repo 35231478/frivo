@@ -1,5 +1,6 @@
 "use client";
 
+import { EscolherArquivo } from "@/components/ui/escolher-arquivo";
 import { aVista } from "@/components/ui/a-vista";
 import { prepararArquivoArt } from "@/lib/arts/arquivo-cliente";
 import { useState } from "react";
@@ -22,12 +23,12 @@ export const ART_VAZIA: ValoresArt = { clienteId: "", numero: "", tipo: "INDIVID
 
 const DICA_CLIENTE_PRINCIPAL = "Os outros clientes entram nos itens da ART, cada um com o próprio contrato, local e vigência.";
 
-const Campo = ({ rotulo, dica, erro, children, className = "" }: { rotulo: string; dica?: string; erro?: string; children: React.ReactNode; className?: string }) => (
-  <label className={`flex flex-col gap-1 text-sm font-medium text-ink ${className}`}>
+const Campo = ({ rotulo, dica, erro, bloco: Caixa = "label", children, className = "" }: { rotulo: string; dica?: string; erro?: string; /** "div" quando o campo já traz o próprio rótulo (EscolherArquivo) */ bloco?: "label" | "div"; children: React.ReactNode; className?: string }) => (
+  <Caixa className={`flex flex-col gap-1 text-sm font-medium text-ink ${className}`}>
     {dica ? <span className="flex items-center gap-1">{rotulo}<Dica texto={dica} rotulo={rotulo} /></span> : rotulo}
     {children}
     {erro && <span role="alert" className="text-xs font-normal text-atrasado-texto">{erro}</span>}
-  </label>
+  </Caixa>
 );
 
 /**
@@ -118,9 +119,8 @@ export function FormArt({ inicial, clientes, rts, clienteFixo, onSalvo, onCancel
         <Campo rotulo="Valor (R$)" erro={erros.valor}>
           <Input value={v.valor} onChange={(e) => mudar("valor", e.target.value)} inputMode="decimal" placeholder="Opcional" data-campo-valor-art />
         </Campo>
-        <Campo rotulo={v.arquivoNome ? `Arquivo (atual: ${v.arquivoNome})` : "Arquivo da ART (PDF)"} erro={erros.arquivo}>
-          <input type="file" accept="application/pdf,image/jpeg,image/png" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)}
-            className="text-sm file:mr-2 file:rounded file:border-0 file:bg-surface-alt file:px-2 file:py-1" data-campo-arquivo-art />
+        <Campo bloco="div" rotulo="Arquivo da ART (PDF ou foto)" erro={erros.arquivo}>
+          <EscolherArquivo arquivo={arquivo} onChange={setArquivo} atual={v.arquivoNome} data-arquivo="art" />
         </Campo>
         <Campo rotulo="Observação" erro={erros.observacao} className="sm:col-span-2">
           <Input value={v.observacao} onChange={(e) => mudar("observacao", e.target.value)} maxLength={500} placeholder="Opcional" />

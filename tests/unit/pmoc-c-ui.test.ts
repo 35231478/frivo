@@ -172,7 +172,7 @@ describe("decisão 6 — alterar o laudo, com a trilha", () => {
     respostas["PATCH /api/pmocs/laudos/l2"] = { status: 200, corpo: { mudou: false, detalhes: [] } };
     respostas["PUT /api/pmocs/laudos/l2/arquivo"] = { status: 400, corpo: { erro: "Envie um PDF, JPG ou PNG.", campos: { arquivo: "Envie um PDF, JPG ou PNG." } } };
     await clicar($("[data-laudo='l2'] [data-editar-laudo]"));
-    const input = $("[data-arquivo-laudo]") as HTMLInputElement;
+    const input = $("[data-arquivo=\"laudo\"]") as HTMLInputElement;
     const arq = new File([new Uint8Array([1, 2, 3])], "novo.pdf", { type: "application/pdf" });
     Object.defineProperty(input, "files", { value: [arq], configurable: true });
     await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });

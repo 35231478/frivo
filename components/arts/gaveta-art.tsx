@@ -1,5 +1,6 @@
 "use client";
 
+import { EscolherArquivo } from "@/components/ui/escolher-arquivo";
 import { aVista } from "@/components/ui/a-vista";
 import { prepararArquivoArt } from "@/lib/arts/arquivo-cliente";
 import { useCallback, useEffect, useState } from "react";
@@ -250,10 +251,10 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
                         <label className="flex flex-col gap-1 text-sm font-medium">Término
                           <InputData value={item.termino} onChange={(x) => setItem({ ...item, termino: x })} aria-label="Término do item" />
                         </label>
-                        <label className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">
-                          <span className="flex items-center gap-1">{item.arquivoNome ? `PDF do item (atual: ${item.arquivoNome})` : "PDF do item"}<Dica texto={DICA_PDF_DO_ITEM} rotulo="PDF do item" /></span>
-                          <input type="file" accept="application/pdf,image/jpeg,image/png" onChange={(e) => setArquivoItem(e.target.files?.[0] ?? null)} className="text-sm" data-campo-arquivo-item />
-                        </label>
+                        <div className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">
+                          <span className="flex items-center gap-1">PDF do item<Dica texto={DICA_PDF_DO_ITEM} rotulo="PDF do item" /></span>
+                          <EscolherArquivo arquivo={arquivoItem} onChange={setArquivoItem} atual={item.arquivoNome} data-arquivo="item-art" />
+                        </div>
                       </>
                     )}
                   </div>
