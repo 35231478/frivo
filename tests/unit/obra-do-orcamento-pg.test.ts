@@ -115,6 +115,42 @@ describe.skipIf(!URL_PG)("PRJ-09: Gerar obra do orçamento aprovado (PostgreSQL 
     expect(t.json.os).toBeUndefined();
   });
 
+  it("a OS gerada depois de a obra existir também se liga a ela; a refeita também; a que já está em outra obra fica", async () => {
+    como();
+    const orc = (id: string) => ({ id, empresaId: "e1", clienteId: "c1", codigo: `ORC-${id}`, nome: "Obra antes da OS (fictícia)", criadoPorId: "uA", status: "APROVADO", tokenPublico: `tok-${id}`, unidadeId: "u1", totalGeral: 900 });
+    await prisma.orcamento.createMany({ data: [orc("oObraAntes"), orc("oSemObra"), orc("oObraInativa")] });
+    const [{ gerarOsDoOrcamento }, { ligarObraDoOrcamento }, { resolverTecnicos }] = await Promise.all([import("@/lib/orcamentos/gerar-os-server"), import("@/lib/projetos/servidor"), import("@/lib/atividade-tecnicos")]);
+    const gerar = async (orcamentoId: string): Promise<any> => {
+      // Sem técnico, como a OS da aprovação
+      const tecnicos = await resolverTecnicos("e1", { tecnicoIds: [], responsavelId: null, equipeId: null }, null, { exigir: false });
+      const r: any = await gerarOsDoOrcamento({ empresaId: "e1", usuarioId: "uA", orcamentoId, execucao: { titulo: "Atendimento", tipoOsId: null, prazoExecucaoDias: null, dataAgendada: null, semHorario: false, duracaoMin: null, tecnicos, veiculoId: null } });
+      expect(r.tipo).toBe("criada");
+      return r.os;
+    };
+    const obra = (await criarObra(corpo({ orcamentoId: "oObraAntes" }))).json;
+    expect(obra.os).toBeUndefined();
+    const os = await gerar("oObraAntes");
+    expect(os.obra).toBe(obra.numero);
+    expect(await prisma.projetoOs.findMany({ where: { ordemServicoId: os.id }, select: { projetoId: true, origem: true, etapaId: true } })).toEqual([{ projetoId: obra.id, origem: "VINCULADA", etapaId: null }]);
+    expect(await prisma.osHistorico.count({ where: { ordemServicoId: os.id, acao: "OS ligada à obra" } })).toBe(1);
+    expect(await prisma.projetoHistorico.findMany({ where: { projetoId: obra.id, acao: "OS_VINCULADA" }, select: { usuarioNome: true } })).toEqual([{ usuarioNome: "Gabriela (fictícia)" }]);
+    // Cancelada e gerada outra: a nova também entra na obra, e a cancelada fica onde estava
+    await prisma.ordemServico.update({ where: { id: os.id }, data: { status: "CANCELADA" } });
+    const nova = await gerar("oObraAntes");
+    expect(nova.obra).toBe(obra.numero);
+    expect(await prisma.projetoOs.count({ where: { projetoId: obra.id } })).toBe(2);
+    // Sem obra, ou com a obra inativada, a OS nasce avulsa
+    expect((await gerar("oSemObra")).obra).toBeUndefined();
+    const inativa = (await criarObra(corpo({ orcamentoId: "oObraInativa" }))).json;
+    await prisma.projeto.update({ where: { id: inativa.id }, data: { ativo: false } });
+    expect((await gerar("oObraInativa")).obra).toBeUndefined();
+    // Nunca tira de outra obra
+    const outra = (await criarObra(corpo({ orcamentoId: null }))).json;
+    await prisma.projetoOs.update({ where: { ordemServicoId: nova.id }, data: { projetoId: outra.id } });
+    expect(await prisma.$transaction((tx: any) => ligarObraDoOrcamento(tx, "e1", nova, "oObraAntes", "uA"))).toBeNull();
+    expect((await prisma.projetoOs.findUnique({ where: { ordemServicoId: nova.id } })).projetoId).toBe(outra.id);
+  });
+
   it("o mesmo orçamento não gera outra obra", async () => {
     como();
     const primeira = await criarObra(corpo({ orcamentoId: "oDuplo" }));

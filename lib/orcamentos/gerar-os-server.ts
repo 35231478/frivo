@@ -17,6 +17,7 @@ import { materiaisDosProdutosAvulsos } from "@/lib/os/materiais-server";
 import { osJaFaturada } from "@/lib/faturamento-os";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { previstoDoOrcamento } from "@/lib/os/previsto-executado";
+import { ligarObraDoOrcamento } from "@/lib/projetos/servidor";
 
 export interface OsResumo { id: string; numero: string }
 
@@ -82,7 +83,8 @@ export type ResultadoGerarOs =
   | { tipo: "nao-encontrado" }
   | { tipo: "bloqueado"; erro: string }
   | { tipo: "existente"; os: OsResumo }
-  | { tipo: "criada"; os: OsResumo };
+  // `obra`: o número da obra deste orçamento, quando a OS nasceu ligada a ela
+  | { tipo: "criada"; os: OsResumo & { obra?: string } };
 
 const violouUnico = (e: unknown, campo: string) =>
   e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002" && JSON.stringify(e.meta?.target ?? "").includes(campo);
@@ -165,7 +167,9 @@ export async function gerarOsDoOrcamento(p: { empresaId: string; usuarioId: stri
         await registrarEvento({ empresaId, orcamentoId: orc.id, tipo: "OS_GERADA", detalhe: numero, usuarioId }, tx);
         // Já faturado sem OS: o que a venda tinha baixado volta, e daqui em diante sai pelo consumo da OS
         await acertarVendaDoOrcamento(tx, { empresaId, usuarioId }, orc.id);
-        return criada;
+        // A obra deste orçamento já existe: a OS nasce dentro dela
+        const obra = await ligarObraDoOrcamento(tx, empresaId, criada, orc.id, usuarioId);
+        return obra ? { ...criada, obra } : criada;
       });
       return { tipo: "criada", os };
     } catch (e) {
