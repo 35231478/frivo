@@ -13,7 +13,7 @@ export function AnoComSetas({ ano, ir }: { ano: number; ir: (ano: number) => voi
   const seta = "h-9 px-2 max-lg:min-w-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center text-primary-700 hover:bg-surface-alt disabled:opacity-40";
   return (
     <div className="text-xs text-ink-muted space-y-1" role="group" aria-label="Ano">
-      <span className="block">Ano</span>
+      <span className="block" data-rotulo-ano>Ano</span>
       <div className="flex w-fit items-center h-9 rounded-lg border border-surface-border bg-white overflow-hidden" data-ano-relatorio>
         <button type="button" onClick={() => ir(ano - 1)} disabled={ano <= 2000} className={seta} aria-label="Ano anterior" data-ano-anterior><ChevronLeft className="w-4 h-4" /></button>
         <span className="px-6 max-md:px-2.5 text-sm font-semibold text-ink tabular-nums border-x border-surface-border leading-9" data-ano-rotulo>{ano}</span>
@@ -41,7 +41,7 @@ export function MesOuAnoComSetas({ ano, mes, ir }: { ano: number; mes?: string |
   const seta = "h-9 px-2 max-lg:min-w-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center text-primary-700 hover:bg-surface-alt disabled:opacity-40";
   return (
     <div className="text-xs text-ink-muted space-y-1" role="group" aria-label="Período">
-      <span className="block">Período</span>
+      <span className="block" data-rotulo-ano>Período</span>
       <div className="flex w-fit items-center h-9 rounded-lg border border-surface-border bg-white" data-periodo-dre={mes ? "mes" : "ano"}>
         <button type="button" onClick={() => andar(-1)} disabled={mes ? mes <= "2000-01" : ano <= 2000} className={cn(seta, "rounded-l-lg")} aria-label={mes ? "Mês anterior" : "Ano anterior"} data-periodo-anterior><ChevronLeft className="w-4 h-4" /></button>
         <MenuAcoes rotulo="Escolher o período" largura="min-w-44" semIcones dadosGatilho={{ "data-escolher-periodo": "" }}
