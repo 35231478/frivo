@@ -24,6 +24,7 @@ const TIPOS = [
   "avisar_atraso",
   "aceitar_chamado",
   "separar_material",
+  "enviar_orcamento",
 ] as const;
 export type TipoAcaoTela = (typeof TIPOS)[number];
 

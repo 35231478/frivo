@@ -27,6 +27,7 @@ export const REQUISITOS_ACAO: Record<TipoAcao, { exige: Requisito[]; exigeUma?: 
   avisar_atraso: { exige: [["ordens", "editar"]] },
   aceitar_chamado: { exige: [["ordens", "editar"]] },
   separar_material: { exige: [["estoque", "separar"]] },
+  enviar_orcamento: { exige: [["orcamentos", "editar"]], mostraValores: true },
   comentar_os: { exige: [["ordens", "editar"]] },
   despesa_os: { exige: [["ordens", "editar"]] },
   novo_orcamento: { exige: [["orcamentos", "criar"]], mostraValores: true },

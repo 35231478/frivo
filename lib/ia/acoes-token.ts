@@ -30,6 +30,7 @@ export const TIPOS_ACAO = [
   "aceitar_chamado",
   // Separar o material da OS
   "separar_material",
+  "enviar_orcamento",
 ] as const;
 export type TipoAcao = (typeof TIPOS_ACAO)[number];
 
