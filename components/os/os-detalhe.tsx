@@ -21,6 +21,7 @@ import { EditarAtividadePagina, TrilhaEditarAtividade } from "@/components/os/fi
 import { toast } from "@/components/ui/avisos";
 import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
+import { diasParaAgendar } from "@/lib/orcamentos/dias-do-cliente";
 import type { DestinoAcao } from "@/lib/os/ficha/proxima-acao";
 import { AtendimentoOs, visitaComAtendimento } from "@/components/os/ficha/atendimento";
 import { FichaOs } from "@/components/os/ficha/ficha-os";
@@ -45,7 +46,7 @@ import {
 } from "@/lib/os/abas";
 import { resumoDosPrazos } from "@/lib/os/ficha/secoes";
 import { autorDoRegistro } from "@/lib/os/quem-abriu";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { AlertTriangle, CalendarPlus, RefreshCw } from "lucide-react";
 import { horaBR } from "@/lib/fuso";
 import { useOsViva } from "@/components/os/ficha/usar-os-viva";
 import { cn } from "@/lib/utils";
@@ -129,6 +130,7 @@ export function OsDetalhe({ os: initialOs, versao = "", abaInicial, conferirInic
   const [despesasQtd, setDespesasQtd] = useState<number | null>(typeof os.despesasQtd === "number" ? os.despesasQtd : null);
   const [vinculosQtd, setVinculosQtd] = useState<number>(() => vinculosDaOs(os).length + (typeof os.vinculosQtd === "number" ? os.vinculosQtd : 0));
   /** Parte 2: a atividade aberta em "Editar atividade" (no lugar da Geral) */
+  const diasDoCliente = diasParaAgendar(os.orcamentoOrigem, os);
   const [editandoAtividade, setEditandoAtividade] = useState<any | null>(null);
   /** "Agendar visita": a data já vem com o próximo horário; editar a atividade por outro motivo não marca nada */
   const [sugerirData, setSugerirData] = useState(false);
@@ -453,7 +455,7 @@ export function OsDetalhe({ os: initialOs, versao = "", abaInicial, conferirInic
       {editandoAtividade ? (
         /* Parte 2: Editar atividade toma o lugar da Geral, como no Field ("‹ Geral › Editar atividade" no lugar das abas) */
         <div className="os-central">
-          <EditarAtividadePagina key={editandoAtividade.id} osId={os.id} atividade={editandoAtividade} sugerirData={sugerirData}
+          <EditarAtividadePagina key={editandoAtividade.id} osId={os.id} atividade={editandoAtividade} sugerirData={sugerirData} diasDoCliente={diasDoCliente}
             onSalvo={() => { setEditandoAtividade(null); toast("Atividade salva."); router.refresh(); }} />
         </div>
       ) : aba === "geral" ? (
@@ -495,6 +497,11 @@ export function OsDetalhe({ os: initialOs, versao = "", abaInicial, conferirInic
 
         <div className="os-col-atendimento space-y-4 min-w-0" data-coluna-atendimento>
           {/* O ATENDIMENTO NA FRENTE (parte 2): as visitas, com os equipamentos atendidos */}
+          {diasDoCliente && (
+            <p className="flex items-start gap-2 rounded-card border border-surface-border bg-white px-4 py-3 text-sm text-ink shadow-card" data-dias-do-cliente>
+              <CalendarPlus className="mt-0.5 h-4 w-4 shrink-0 text-acento" aria-hidden /> <span>Dias indicados pelo cliente: <strong className="font-semibold">{diasDoCliente}</strong></span>
+            </p>
+          )}
           <AtendimentoOs ref={painelRef} os={os} versao={versao} destacado={painelDestacado} onMudou={() => router.refresh()} onVerRelatorio={() => irPara("relatorios")} abrirVisita={abrirVisita} abrirNova={pedirNova}
             onEditarAtividade={(a) => { setSugerirData(false); setEditandoAtividade(a); document.querySelector("[data-os-central]")?.scrollIntoView?.({ block: "start" }); }}
             rodape={

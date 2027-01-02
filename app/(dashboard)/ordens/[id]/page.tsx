@@ -85,7 +85,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
       contrato: { select: { id: true, numero: true, materiaisCampo: true } },
       // Orçamento aprovado que gerou a OS ("Gerar OS"): vira um atalho no cabeçalho
       // Previsto x executado (Resumo): o que o orçamento previa (quantidade dos serviços e equipamentos cobertos)
-      orcamentoOrigem: { select: { id: true, codigo: true, servicos: { select: { quantidade: true } }, equipamentosCobertos: true,
+      orcamentoOrigem: { select: { id: true, codigo: true, status: true, diasIndicados: true, periodoIndicado: true, servicos: { select: { quantidade: true } }, equipamentosCobertos: true,
         // As linhas do orçamento na ficha (components/os/ficha/dados-ficha): com quem falar, o prazo e as observações internas
         prazoExecucao: true, observacao: true, vendedorId: true, contatoCliente: { select: { nome: true, cargo: true, telefone: true } } } },
       // O equipamento principal da OS: entra no previsto mesmo sem vínculo em visita

@@ -5755,6 +5755,10 @@ model Orcamento {
   /// Acessos por local (#607, item f): o contato do portal que estava logado quando o orçamento foi aprovado
   /// (contatos_cliente.id; sem vínculo, para o contato apagado não levar o histórico). Vazio = aprovado sem login.
   aprovadoPorContatoId String?   @map("aprovado_por_contato_id")
+  /// Até três dias ("AAAA-MM-DD") e o período (MANHA, TARDE) que o cliente prefere, indicados ao aprovar pelo link
+  /// (lib/orcamentos/dias-do-cliente). Só preferência: a agenda é marcada pelo escritório
+  diasIndicados        String[]  @default([]) @map("dias_indicados")
+  periodoIndicado      String?   @map("periodo_indicado")
   /// Recusa pelo cliente no link público (status REPROVADO = "Recusado")
   recusadoEm           DateTime? @map("recusado_em")
   recusadoPor          String?   @map("recusado_por")
