@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { EquipamentosEmQuantidade } from "@/components/orcamento/equipamentos-em-quantidade";
 
-export interface EquipamentoDaProposta { id: string; rotulo: string; localId?: string; local?: string; detalhe?: string | null }
+export interface EquipamentoDaProposta { id: string; rotulo: string; /** O nome cadastrado ou a sala, para a linha do item */ curto?: string; localId?: string; local?: string; detalhe?: string | null }
 export interface LocalDaProposta { id: string; nome: string; cidade?: string | null }
 
 const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");

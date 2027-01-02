@@ -1,5 +1,6 @@
 import { precosDosItens } from "@/lib/precos/tabela-vigente-server";
 import type { Prisma } from "@prisma/client";
+import { soEquipamentosDoCliente } from "@/lib/orcamentos/equipamentos-do-item-server";
 import { prisma } from "@/lib/prisma";
 import { expandirComposicao } from "@/lib/estoque/composicao";
 import { custosMedios } from "@/lib/estoque/custo";
@@ -68,7 +69,7 @@ export async function produtoComoMaterial(empresaId: string, produtoId: string, 
 }
 
 type Tx = Prisma.TransactionClient;
-export interface ItemParaGravar { servicoId?: string | null; produtoId?: string | null; descricao: string; quantidade: number; valorUnitario: number; valorTotal: number; observacao: string | null; ordem: number; pavimento?: string | null; ambiente?: string | null }
+export interface ItemParaGravar { servicoId?: string | null; produtoId?: string | null; descricao: string; quantidade: number; valorUnitario: number; valorTotal: number; observacao: string | null; ordem: number; pavimento?: string | null; ambiente?: string | null; equipamentoIds?: string[] }
 export interface ServicoParaGravar extends ItemParaGravar {
   valorBase: number | null; ajusteMateriais: number; valorManual: boolean;
   materiais: (MaterialOrcamento & { ordem: number })[];
@@ -92,6 +93,7 @@ export async function validarMateriaisDoOrcamento(empresaId: string, servicos: {
  * mais lento, e nada era salvo. A posição (`ordem`) liga cada linha gravada à de origem.
  */
 export async function gravarItensOrcamento(tx: Tx, orcamentoId: string, v: ItensParaGravar) {
+  await soEquipamentosDoCliente(tx, orcamentoId, [...v.servicos, ...v.produtos, ...v.pecas]);
   const servicos = v.servicos.length ? await tx.orcamentoServico.createManyAndReturn({
     data: v.servicos.map(({ materiais: _m, ...linha }) => ({ ...linha, orcamentoId })), select: { id: true, ordem: true },
   }) : [];

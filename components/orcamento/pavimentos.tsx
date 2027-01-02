@@ -22,7 +22,7 @@ import type { DescontoDoPavimento, ParteDoDesconto } from "@/lib/orcamentos/desc
  * botão "Adicionar pavimento" aparece. A ordem das linhas (arrastar ou setas) vale com e sem pavimento.
  */
 type Destino = { pavimento: string | null; ambiente: string | null };
-interface LinhaDaTabela extends DoGrupo { id: string; derivada?: unknown; grupo?: string | null; materiais?: { id?: string | null }[] | null; daLista?: unknown; sugeridaDaOs?: unknown }
+interface LinhaDaTabela extends DoGrupo { id: string; derivada?: unknown; grupo?: string | null; materiais?: { id?: string | null }[] | null; daLista?: unknown; sugeridaDaOs?: unknown; equipamentoIds?: string[] }
 const novoId = () => Math.random().toString(36).slice(2);
 
 interface Pavimentos {
@@ -175,7 +175,7 @@ export function usePavimentos<T extends LinhaDaTabela>(servicos: T[], produtos: 
       },
       copiar: (de, para) => {
         const nome = para ?? proximoPavimento(destinos.map((d) => d.pavimento!));
-        const copias = copiarPavimento(linhas, de, nome, novoId).map((l) => ({ ...l, daLista: undefined, sugeridaDaOs: undefined }));
+        const copias = copiarPavimento(linhas, de, nome, novoId).map((l) => ({ ...l, daLista: undefined, sugeridaDaOs: undefined, equipamentoIds: undefined }));
         if (!copias.length) return;
         const d: Destino = { pavimento: nome, ambiente: null }, ids = new Set(copias.map((l) => l.id));
         setDestino(d); if (!para) setNovo(chaveDe(d));

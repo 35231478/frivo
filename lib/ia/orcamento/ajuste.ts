@@ -28,6 +28,8 @@ export interface LinhaRetrato {
   metrosLinha?: number | null; metrosPadrao?: number | null; valorMetroAdicional?: number | null;
   /** Só com pavimento (lib/orcamentos/grupos) */
   pavimento?: string | null; ambiente?: string | null; ordem?: number;
+  /** Só com equipamento na linha (lib/orcamentos/equipamentos-do-item) */
+  equipamentoIds?: string[];
 }
 export interface RetratoOrcamento {
   /** Só com desconto por pavimento (lib/orcamentos/desconto-pavimento) */

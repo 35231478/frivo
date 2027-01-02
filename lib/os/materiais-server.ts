@@ -212,7 +212,7 @@ export async function regravarItemOs(tx: Tx, osId: string, itemId: string, p: It
   // As peças derivadas caem com os materiais (FK CASCADE)
   await tx.osMaterial.deleteMany({ where: { osItemId: itemId } });
   const item = await tx.osItemOrcamento.update({ where: { id: itemId }, data: linha(p) });
-  await gravarFilhos(tx, osId, itemId, p, atual?.ordem ?? 0);
+  await gravarFilhos(tx, osId, itemId, p, atual?.ordem ?? 0, { equipamentoIds: item.equipamentoIds });
   await materialDoProdutoAvulso(tx, itemId);
   return item;
 }

@@ -83,7 +83,9 @@ import { FotosDasMedidas, MedirAmbiente, type AmbienteMedido, type FotoDoAmbient
 import { FaixaEsperandoSinal, useSalvarComSinal } from "@/components/orcamento/salvar-com-sinal";
 import { ItensDosDocumentos } from "@/components/orcamento/itens-dos-documentos";
 import { linhasDosDocumentos, type LinhaDosDocumentos } from "@/lib/ia/orcamento/itens";
-import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
+import { nomeNoPortal, rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
+import { equipamentosDasLinhas, idsDeEquipamento } from "@/lib/orcamentos/equipamentos-do-item";
+import { EquipamentosDaLinhaProvider } from "@/components/orcamento/equipamentos-da-linha";
 import type { EquipamentoDaProposta } from "@/components/orcamento/equipamentos-cobertos";
 import {
   FormaPagamentoCampo, GARANTIAS_PECAS_SUGERIDAS, GARANTIAS_SERVICO_SUGERIDAS, NaoInclusoCampo, NormasCampo,
@@ -471,6 +473,9 @@ function Formulario({
     clienteDaArt.current = clienteId;
     // Os equipamentos cobertos também eram do outro cliente (o clone que troca de cliente começa sem eles)
     setProposta((p) => (p.artId || p.equipamentosCobertos?.length ? { ...p, artId: "", artNumero: "", equipamentosCobertos: [] } : p));
+    const semEquipamento = (l: ItemTabela[]) => (l.some((i) => i.equipamentoIds?.length) ? l.map((i) => ({ ...i, equipamentoIds: [] })) : l);
+    setServicos(semEquipamento);
+    setProdutos(semEquipamento);
   }, [clienteId]);
   const [descricao, setDescricao] = useState(r ? r.descricao : inicial ? inicial.descricao ?? "" : descricaoInicial ?? "");
   const [prazoExecucao, setPrazoExecucao] = useState(r?.prazoExecucao ?? inicial?.prazoExecucao ?? "");
@@ -515,7 +520,7 @@ function Formulario({
     const c = s.tipo === tipo ? catalogo.find((x) => x.id === s.catalogoId) : undefined;
     if (!c) return [];
     const padrao = c.valorPadrao == null ? 0 : Number(c.valorPadrao);
-    return [{ id: novoId(), catalogoId: c.id, descricao: descricaoDoCatalogo(c.nome, c.descricao), quantidade: s.quantidade, valorUnitario: padrao, valorPadraoCadastro: padrao, sugeridaDaOs: s.motivo, observacao: s.observacao ?? null, metrosMedidos: s.metros ?? null }];
+    return [{ id: novoId(), catalogoId: c.id, descricao: descricaoDoCatalogo(c.nome, c.descricao), quantidade: s.quantidade, valorUnitario: padrao, valorPadraoCadastro: padrao, sugeridaDaOs: s.motivo, observacao: s.observacao ?? null, metrosMedidos: s.metros ?? null, equipamentoIds: s.equipamentoIds }];
   }));
   const [servicos, setServicos] = useState<ItemTabela[]>(
     r ? r.servicos :
@@ -576,11 +581,12 @@ function Formulario({
     if (seguirRegraIss && (destinosLidos || !clienteId)) setIssAliquota(issHoje.aliquota);
   }, [seguirRegraIss, destinosLidos, clienteId, issHoje.aliquota]);
 
-  // Carrega equipamentos do cliente para o escopo da proposta
+  // Os equipamentos do cliente, para o escopo da proposta e para as linhas (o que a linha já tem vem mesmo inativo)
+  const [daLinhaAoAbrir] = useState(() => equipamentosDasLinhas([...servicos, ...produtos]));
   useEffect(() => {
     if (!clienteId) { setEquipamentos([]); return; }
     let ativo = true;
-    fetch(comManter(`/api/equipamentos?resumo=1&clienteId=${clienteId}`, inicial?.proposta?.equipamentosCobertos ?? []))
+    fetch(comManter(`/api/equipamentos?resumo=1&clienteId=${clienteId}`, [...(inicial?.proposta?.equipamentosCobertos ?? []), ...daLinhaAoAbrir]))
       .then((r) => r.json())
       .then((d: any[]) => {
         if (!ativo) return;
@@ -588,6 +594,7 @@ function Formulario({
           (Array.isArray(d) ? d : []).map((e) => ({
             id: e.id,
             rotulo: `${rotuloEquipamentoCoberto({ ...e, unidade: null })}${e.ativo === false ? " (inativo)" : ""}`,
+            curto: nomeNoPortal(e),
             localId: e.unidadeId,
             local: e.unidade?.nome,
             detalhe: [e.patrimonio, e.localizacao || e.setor].filter(Boolean).join(" · ") || null,
@@ -596,7 +603,7 @@ function Formulario({
       })
       .catch(() => { if (ativo) setEquipamentos([]); });
     return () => { ativo = false; };
-  }, [clienteId, versaoEquipamentos]);
+  }, [clienteId, versaoEquipamentos, daLinhaAoAbrir]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // O mesmo cálculo que o servidor grava (lib/orcamentos/calculo.ts)
   // E3.3: as peças (venda à parte) dos materiais de cada serviço viram linhas de produto derivadas (só leitura)
@@ -622,7 +629,7 @@ function Formulario({
   const regraMateriais = useMemo(() => regraDeCobranca(inicial ? inicial.cobrancaMateriais : padroes?.cobrancaMateriais), [inicial, padroes?.cobrancaMateriais]);
   const pecasDerivadas = useMemo<ItemTabela[]>(() => servicos.flatMap((s) => pecasDosMateriais(s.materiais, regraMateriais).map((p, i) => ({
     id: `peca:${s.id}:${i}`, catalogoId: p.material.produtoId ?? null, descricao: p.descricao, quantidade: p.quantidade,
-    valorUnitario: p.valorUnitario, valorTotal: p.valorTotal, pavimento: s.pavimento, ambiente: s.ambiente, derivada: { deServico: s.descricao || "serviço", material: p.ehMaterial },
+    valorUnitario: p.valorUnitario, valorTotal: p.valorTotal, pavimento: s.pavimento, ambiente: s.ambiente, equipamentoIds: s.equipamentoIds, derivada: { deServico: s.descricao || "serviço", material: p.ehMaterial },
     ...("custoUnit" in p.material ? { custoUnit: p.material.custoUnit } : {}),
   }))), [servicos, regraMateriais]);
 
@@ -960,6 +967,7 @@ function Formulario({
       // O total que vale para a linha (o digitado manda; o servidor confere com unitário × qtd)
       valorTotal: totalDoItem(it),
       observacao: it.observacao?.trim() || null,
+      equipamentoIds: idsDeEquipamento(it.equipamentoIds),
       ...(posicoes && { ...grupoDaLinha(it), ordem: posicoes.get(it.id) }),
     });
     // E3.3: o serviço leva o snapshot dos materiais (unitário = base; o servidor recalcula o total = base + ajuste, ou o manual)
@@ -1473,6 +1481,7 @@ function Formulario({
               pavimentos={() => ({ lista: pavimentosAtuais.current, atual: destinoAtual.current?.pavimento ?? null, ambiente: destinoAtual.current?.ambiente ?? null })} />
           </div>
         )}
+        <EquipamentosDaLinhaProvider clienteId={clienteId} equipamentos={equipamentos} localId={unidadeId || null}>
         <DescontosDosPavimentosProvider value={descontosDosPavimentos}>
         <ItensUnicos
           titulo={tipo === "PROPOSTA_CONTRATO" ? "Itens inclusos no contrato" : "Itens"}
@@ -1507,6 +1516,7 @@ function Formulario({
           )}
         />
         </DescontosDosPavimentosProvider>
+        </EquipamentosDaLinhaProvider>
         <FotosDasMedidas fotos={fotosMedidas} onFotos={setFotosMedidas} />
       </fieldset>}
 

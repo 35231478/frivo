@@ -85,7 +85,7 @@ export async function dadosNovoOrcamento(empresaId: string, { clienteId, osId, o
     // Da vistoria: os ambientes medidos no app, os itens que eles pedem e as fotos que vão na proposta
     origem ? vistoriaParaOrcamento(empresaId, origem, { servicos: valor(servicos), produtos: valor(produtos) }) : Promise.resolve(null),
   ]);
-  const itensDaOrigem = vistoria ? vistoria.juntar(daOrigem?.itens ?? []) : daOrigem?.itens;
+  const itensDaOrigem = vistoria ? vistoria.juntar(daOrigem?.itens ?? [], equipamentosOrigem.length === 1 ? equipamentosOrigem[0].id : undefined) : daOrigem?.itens;
   // O local das ocorrências manda no "Para:"
   const destinatarioInicial = sugerido && daOcorrencias?.unidadeId ? { ...sugerido, unidadeId: daOcorrencias.unidadeId } : sugerido;
 

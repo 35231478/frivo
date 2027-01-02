@@ -7,6 +7,7 @@ import { prepararServicosComMateriais, type CobrancaMateriais } from "./orcament
 import { camposMetrosDoMaterial, camposMetrosParaGravar } from "./orcamentos/metros-linha";
 import { lerDescontosPorPavimento, repartirPorPavimento } from "./orcamentos/desconto-pavimento";
 import { grupoDaLinha, posicoesValidas } from "./orcamentos/grupos";
+import { idsDeEquipamento } from "./orcamentos/equipamentos-do-item";
 import { linhasNaoIncluso, normasValidas } from "./orcamentos/proposta";
 import { repeticaoDoPasso } from "@/lib/financeiro/contrato-previsao";
 
@@ -52,6 +53,7 @@ export function montarValoresOrcamento(data: OrcamentoInput, issAliquota: number
     observacao: it.observacao?.trim() || null,
     ordem: comPosicao ? it.ordem! : idx,
     ...grupoDaLinha(it),
+    equipamentoIds: idsDeEquipamento(it.equipamentoIds),
   });
   return {
     totais,
@@ -86,7 +88,7 @@ export function montarValoresOrcamento(data: OrcamentoInput, issAliquota: number
     // Peças (venda à parte) das linhas de serviço: linhas de produto derivadas, depois dos produtos do usuário
     pecas: prep.pecas.map((p, i) => ({
       produtoId: p.material.produtoId ?? null, descricao: p.descricao, quantidade: p.quantidade, valorUnitario: p.valorUnitario, valorTotal: p.valorTotal,
-      observacao: null, ordem: depoisDeTodas + i, ...grupoDaLinha(prep.linhas[p.idxServico].linha), idxServico: p.idxServico, idxMaterial: prep.linhas[p.idxServico].materiais.indexOf(p.material as never),
+      observacao: null, ordem: depoisDeTodas + i, ...grupoDaLinha(prep.linhas[p.idxServico].linha), equipamentoIds: idsDeEquipamento(prep.linhas[p.idxServico].linha.equipamentoIds), idxServico: p.idxServico, idxMaterial: prep.linhas[p.idxServico].materiais.indexOf(p.material as never),
     })),
   };
 }

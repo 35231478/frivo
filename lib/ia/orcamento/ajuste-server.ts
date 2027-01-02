@@ -74,7 +74,9 @@ export async function lerOrcamento(empresaId: string, orcamentoId: string, db: P
 /** As linhas gravadas como o formulário as mandaria (o mesmo do "Editar este item": lib/orcamentos/editar-linha-server) */
 export function retratoDe(o: OrcamentoLido): RetratoOrcamento {
   const agrupado = temGrupos([...o.servicos, ...o.produtos]), descontosPavimento = lerDescontosPorPavimento(o.descontosPavimento);
-  const grupo = (l: { pavimento: string | null; ambiente: string | null; ordem: number }) => (agrupado ? { pavimento: l.pavimento, ambiente: l.ambiente, ordem: l.ordem } : {});
+  const grupo = (l: { pavimento: string | null; ambiente: string | null; ordem: number; equipamentoIds: string[] }) => ({
+    ...(agrupado && { pavimento: l.pavimento, ambiente: l.ambiente, ordem: l.ordem }), ...(l.equipamentoIds.length > 0 && { equipamentoIds: l.equipamentoIds }),
+  });
   return {
     ...(descontosPavimento && { descontosPavimento }),
     servicos: o.servicos.map((s) => {
