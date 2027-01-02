@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FileText, Loader2, Pencil, Plus, Trash2, Wind } from "lucide-react";
+import { EscolherArquivo } from "@/components/ui/escolher-arquivo";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { FormField } from "@/components/ui/form-field";
@@ -336,8 +337,7 @@ function FormLaudo({ aberto, unidadeId, laudo = null, onFechar, aoSalvar }: { ab
           </FormField>
           <FormField name="arquivo" label={editar ? "Trocar o arquivo" : "Arquivo do laudo"} required={!editar}
             hint={editar ? `Opcional. Sem escolher, fica o atual (${laudo!.arquivoNome}). PDF, JPG ou PNG, até 4 MB.` : "PDF, JPG ou PNG, até 4 MB."}>
-            <Input type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" aria-label="Arquivo do laudo"
-              onChange={(e) => { setArquivo(e.target.files?.[0] ?? null); f.limpar("arquivo"); }} data-arquivo-laudo />
+            <EscolherArquivo arquivo={arquivo} onChange={(a) => { setArquivo(a); f.limpar("arquivo"); }} atual={editar ? laudo!.arquivoNome : null} aceita="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" data-arquivo="laudo" />
           </FormField>
           <div className="flex justify-end gap-2 pt-1">
             <Button type="button" variant="secondary" onClick={onFechar} disabled={enviando}>Cancelar</Button>

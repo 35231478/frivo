@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { EscolherArquivo } from "@/components/ui/escolher-arquivo";
 import { FormField } from "@/components/ui/form-field";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -659,7 +660,7 @@ export function AprovarMedicao({ url, titulo, sucesso, aviso, onFechar, onAprova
             <Input value={nome} onChange={(e) => { setNome(e.target.value); erros.limpar("nome"); }} maxLength={120} data-campo-aprovado-por />
           </FormField>
           <FormField label="Documento de aprovação do cliente" required name="arquivo" valor={arquivo?.name}>
-            <input type="file" accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx" onChange={(e) => { setArquivo(e.target.files?.[0] ?? null); erros.limpar("arquivo"); }} className="block w-full text-sm" data-campo-arquivo-aprovacao />
+            <EscolherArquivo arquivo={arquivo} onChange={(f) => { setArquivo(f); erros.limpar("arquivo"); }} aceita="application/pdf,image/*,.doc,.docx,.xls,.xlsx" data-arquivo="aprovacao" />
           </FormField>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onFechar}>Cancelar</Button>

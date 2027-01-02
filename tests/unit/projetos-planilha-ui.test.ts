@@ -274,7 +274,7 @@ describe("importar e copiar", () => {
     ignoradas: 3, total: 58800, itens: 1,
   };
   const escolherArquivo = async (nome: string) => {
-    const input = $<HTMLInputElement>("[data-arquivo-planilha]")!;
+    const input = $<HTMLInputElement>("[data-arquivo='planilha']")!;
     await act(async () => { Object.defineProperty(input, "files", { configurable: true, value: [new File(["x"], nome)] }); input.dispatchEvent(new Event("change", { bubbles: true })); });
     await esperar();
   };
