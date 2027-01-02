@@ -315,7 +315,7 @@ export default async function OrcamentoDetalhePage({
         {obraDoOrcamento.mostrar && (
           <div className="card-padded" data-secao-gerar-obra>
             <GerarObra
-              obra={obraDoOrcamento.obra} usuarios={obraDoOrcamento.usuarios}
+              obra={obraDoOrcamento.obra} usuarios={obraDoOrcamento.usuarios} cobranca={obraDoOrcamento.cobranca}
               podeCriar={obraDoOrcamento.podeCriar} podeVer={pode(u.permissoes, "projetos", "visualizar", u.role)}
               inicial={{
                 titulo: orcamento.nome ?? "", descricao: null, clienteId: orcamento.clienteId,

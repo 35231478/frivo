@@ -5,8 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { registrarPedido } from "@/lib/pedido-cliente/server";
 import { acaoMedicaoSchema } from "@/lib/validations";
 import { buildMedicaoPublicUrl } from "@/lib/medicao-helpers";
-import { ErroCobrancaMedicao, desfazerContasDaMedicao } from "@/lib/financeiro-server";
-import { acertarVendaDaFatura } from "@/lib/estoque/venda-server";
+import { ErroCobrancaMedicao } from "@/lib/financeiro-server";
+import { cancelarFatura } from "@/lib/faturamento/cancelar-fatura-server";
 import { aprovarMedicao, marcarEnviada } from "@/lib/faturamento/aprovar-medicao-server";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { motivoNaoEnviar, motivoNaoRegistrarPagamento, numeroFatura, referenciaNota, rotuloMedicao } from "@/lib/faturamento/fatura";
@@ -16,7 +16,7 @@ import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 import { MEDICAO_APROVADA } from "@/lib/faturamento/rotina-contratos";
 import { formatarMoeda, LABELS_STATUS_MEDICAO, whatsappLink } from "@/lib/utils";
 import { destinoFinanceiro, paraDoMailto } from "@/lib/cliente/contato-marcado";
-import { ErroConta, cobrancasDaMedicao, cobrancasQueTravamMedicao, liberarCobrancasDaMedicao, registrarRecebimento, travarMedicaoComCobrancas } from "@/lib/financeiro/parcelas-server";
+import { ErroConta, cobrancasDaMedicao, liberarCobrancasDaMedicao, registrarRecebimento, travarMedicaoComCobrancas } from "@/lib/financeiro/parcelas-server";
 
 import { agendarPush } from "@/lib/push/eventos";
 import { confirmarQuitadas } from "@/lib/financeiro/confirmacao-pagamento";
@@ -238,32 +238,10 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
 
     case "CANCELAR": {
-      // O dinheiro já se mexeu numa parcela (ou parte da conta entrou): resolver no Contas a Receber antes
-      // Tudo numa transação, com a fatura e as cobranças trancadas: a baixa ou o boleto que chega no mesmo instante
-      // espera, e uma falha no meio não deixa a fatura cancelada com as contas de pé
       const recusa = await prisma.$transaction(async (tx) => {
-        await travarMedicaoComCobrancas(tx, id);
-        const agora = await tx.medicao.findUniqueOrThrow({ where: { id }, select: { status: true } });
-        if (agora.status === "CANCELADA") return { erro: "Esta fatura já está cancelada. Atualize a página." };
-        const travam = await cobrancasQueTravamMedicao(id, tx);
-        if (travam.length) return { erro: `Há recebimento ou boleto emitido em ${travam.map((t) => t.numero).join(", ")}. Resolva no Contas a Receber antes de cancelar.` };
-        if (agora.status === "PAGO") return { erro: "Fatura paga não pode ser cancelada. Estorne o recebimento no Contas a Receber antes." };
-        // A NFS-e continua valendo na prefeitura depois que a fatura sai: a que está a caminho espera a resposta; a
-        // autorizada pede a confirmação de que foi cancelada lá (pelo Frivo, a nota cancelada já não entra nesta lista)
-        const notas = await tx.notaFiscal.findMany({ where: { medicaoId: id, status: { in: ["ENVIANDO", "PROCESSANDO", "CONCLUIDO"] } }, select: { id: true, numero: true, status: true } });
-        if (notas.some((n) => n.status !== "CONCLUIDO")) return { erro: "Há NFS-e em processamento na prefeitura. Aguarde a resposta antes de cancelar a fatura." };
-        if (notas.length && !a.notaCancelada) {
-          const quais = notas.map((n) => n.numero ?? "sem número").join(", ");
-          return { erro: `NFS-e autorizada nesta fatura: ${quais}. Cancele a nota no quadro Notas fiscais antes de cancelar a fatura.`, codigo: "NOTA_AUTORIZADA" };
-        }
-        for (const n of notas) {
-          await tx.notaFiscalEvento.create({ data: { notaId: n.id, tipo: "FATURA_CANCELADA", status: n.status, mensagem: `${rotuloMedicao(medicao)} cancelada, com a confirmação de que a nota foi cancelada na prefeitura.`, usuarioId: session.user!.id } });
-        }
-        await tx.medicao.update({ where: { id }, data: { status: "CANCELADA" } });
-        await desfazerContasDaMedicao({ id, numero: medicao.numero, empresaId }, session.user!.id, tx);
-        // QA-38: o que a venda sem OS tinha baixado volta ao estoque
-        await acertarVendaDaFatura(tx, { empresaId, usuarioId: session.user!.id }, id);
-        await trilha(`Cancelou a ${rotuloMedicao(medicao)}`, [`Situação anterior: ${LABELS_STATUS_MEDICAO[agora.status] ?? agora.status}`], tx);
+        const r = await cancelarFatura(tx, { empresaId, usuarioId: session.user!.id, medicao, notaCancelada: a.notaCancelada });
+        if (r.recusa) return r.recusa;
+        await trilha(`Cancelou a ${rotuloMedicao(medicao)}`, [`Situação anterior: ${LABELS_STATUS_MEDICAO[r.statusAnterior] ?? r.statusAnterior}`], tx);
         return null;
       }, { timeout: 20_000 }).catch((e) => { if (e instanceof ErroConta) return { erro: e.message }; throw e; });
       if (recusa) return NextResponse.json(recusa, { status: 409 });
