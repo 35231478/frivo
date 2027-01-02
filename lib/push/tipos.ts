@@ -381,6 +381,13 @@ export function msgImpedimento(a: { osNumero: string; tecnico?: string | null; m
 }
 
 /** O serviço feito sem sinal que voltou recusado: o escritório decide o que fazer com ele */
+/** D-80: a OS foi cancelada, e o técnico já tinha feito a visita, ou parte dela, sem sinal */
+export function msgFeitoAntesDoCancelamento(a: { osNumero: string; osId: string; quem?: string | null; desde?: string | null }): MensagemPush {
+  return {
+    titulo: `${rotuloDaOs(a.osNumero)} cancelada já tinha serviço feito`, corpo: juntar(curto(a.quem, 40), a.desde ? `iniciado ${a.desde}` : null, "reabrir ou manter cancelada"),
+    url: urlOs(a.osId), tag: `antes-do-cancelamento-${a.osId}`, acao: "Ver a OS",
+  };
+}
 export function msgNaoEntrou(a: { osNumero: string; osId: string; quem?: string | null; motivo: string }): MensagemPush {
   return { titulo: `Registro do app não entrou: ${rotuloDaOs(a.osNumero)}`, corpo: juntar(curto(a.quem, 40), curto(a.motivo, 120)), url: urlOs(a.osId), tag: `nao-entrou-${a.osId}`, acao: "Ver a OS" };
 }

@@ -64,6 +64,7 @@ const SELECT_LINHA = {
 const qtdNoEstoque = (doCliente: boolean, qtd: number) => (doCliente ? 0 : qtd);
 
 interface Acerto { avisos: string[]; mexeuNaSeparacao: boolean }
+const SEM_ACERTO: Acerto = { avisos: [], mexeuNaSeparacao: false };
 
 /**
  * Leva o estoque da linha ao que ela vale agora (`novaQtd`; 0 = removida/estornada), lançando só a diferença.
@@ -208,7 +209,8 @@ export async function gravarMaterial(ctx: ContextoExecucao, d: DadosMaterial): P
   // A17: "Do cliente" — o material era do cliente: não baixa estoque nem é cobrado à parte (ausente = fica como está)
   const doCliente = d.doCliente ?? existe?.doCliente ?? false;
   // "Cobrado à parte": a regra da OS e o preço de venda, lidos antes (quem decide se o item nasce é a cobrança)
-  const cobranca = doCliente ? null : await prepararCobrancaCampo(empresaId, osId, d.produtoId ?? existe?.produtoId ?? null);
+  // D-80: feito antes de a OS ser cancelada, o uso fica registrado sem baixar estoque nem cobrar; só o que diminui volta
+  const cobranca = doCliente || ctx.osCancelada ? null : await prepararCobrancaCampo(empresaId, osId, d.produtoId ?? existe?.produtoId ?? null);
   // Com o estoque do veículo, o uso sai dele e o app avisa o saldo; sem, sai do estoque principal e o aviso é do escritório
   const controla = await controlaEstoqueDoVeiculo(empresaId);
   let mexeu = false;
@@ -220,14 +222,15 @@ export async function gravarMaterial(ctx: ContextoExecucao, d: DadosMaterial): P
       if (existe.removidoEm) throw new ErroMaterial(409, MSG_MATERIAL_REMOVIDO);
       const mesmo = Number(existe.quantidade) === qtd && (d.equipamentoId === undefined || (d.equipamentoId ?? null) === existe.equipamentoId) && doCliente === existe.doCliente;
       if (mesmo) return { material: apresentar(existe, usuarioId), avisos: [] as string[] };
-      const acerto = await acertarEstoque(tx, existe, qtdNoEstoque(doCliente, qtd), usuarioId, osNumero);
+      const soRegistra = ctx.osCancelada && qtd > Number(existe.quantidade);
+      const acerto = soRegistra ? SEM_ACERTO : await acertarEstoque(tx, existe, qtdNoEstoque(doCliente, qtd), usuarioId, osNumero);
       mexeu = acerto.mexeuNaSeparacao;
       const nova = await tx.atividadeMaterial.update({
         where: { id: existe.id },
         data: { quantidade: qtd, doCliente, ...(d.equipamentoId !== undefined && { equipamentoId: d.equipamentoId ?? null }) },
         select: SELECT_LINHA,
       });
-      await acompanharCobranca(tx, nova, qtdNoEstoque(existe.doCliente, Number(existe.quantidade)), qtd, doCliente, cobranca);
+      if (!soRegistra) await acompanharCobranca(tx, nova, qtdNoEstoque(existe.doCliente, Number(existe.quantidade)), qtd, doCliente, cobranca);
       return { material: apresentar(nova, usuarioId), avisos: controla ? acerto.avisos : [] };
     }
     let produto: { id: string; nome: string; unidade: string; controlaEstoque: boolean } | null = null;
@@ -237,7 +240,7 @@ export async function gravarMaterial(ctx: ContextoExecucao, d: DadosMaterial): P
     }
     // Material desta OS que o uso consome (mesmo produto: separado, consumido pelo próprio campo ou ainda sem separação)
     let osMaterialId: string | null = null;
-    if (produto && !doCliente) {
+    if (produto && !doCliente && !ctx.osCancelada) {
       await travarMateriais(tx, osId);
       const separacoes = await tx.osMaterial.findMany({
         where: { ordemServicoId: osId, produtoId: produto.id },
@@ -262,9 +265,9 @@ export async function gravarMaterial(ctx: ContextoExecucao, d: DadosMaterial): P
       },
       select: SELECT_LINHA,
     });
-    const acerto = await acertarEstoque(tx, { ...criada, quantidade: criada.quantidade }, qtdNoEstoque(doCliente, qtd), usuarioId, osNumero, true);
+    const acerto = ctx.osCancelada ? SEM_ACERTO : await acertarEstoque(tx, { ...criada, quantidade: criada.quantidade }, qtdNoEstoque(doCliente, qtd), usuarioId, osNumero, true);
     mexeu = acerto.mexeuNaSeparacao;
-    await acompanharCobranca(tx, criada, 0, qtd, doCliente, cobranca);
+    if (!ctx.osCancelada) await acompanharCobranca(tx, criada, 0, qtd, doCliente, cobranca);
     // A17: lançou material — o "Não usei material" da atividade deixa de valer
     await tx.atividadeOs.updateMany({ where: { id: atividadeId, empresaId, semMaterialEm: { not: null } }, data: { semMaterialEm: null, semMaterialPorId: null } });
     return { material: apresentar(criada, usuarioId), avisos: controla ? acerto.avisos : [] };

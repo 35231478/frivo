@@ -951,7 +951,8 @@ export async function concluirAtividade(ctx: ContextoExecucao, d: z.infer<typeof
   await sincronizarStatusOs(atividade.ordemServico.id, ctx.empresaId, ctx.usuarioId);
   // Projetos (O-2): a quantidade executada que o técnico informou ao concluir vai para a obra (a trilha diz que veio do
   // campo). Depois da conclusão e sem travá-la: obra inativa, módulo desligado ou OS fora de obra só não registram.
-  if (d.quantidadeObra !== undefined && d.quantidadeObra !== null) {
+  // D-80: a da OS cancelada não vai para a medição da obra
+  if (d.quantidadeObra !== undefined && d.quantidadeObra !== null && !ctx.osCancelada) {
     await quantidadeDoCampo(ctx.empresaId, atividade.ordemServico.id, d.quantidadeObra, ctx.usuarioId)
       .catch((e) => { console.error("[projetos] quantidade do campo não registrada", e); return false; });
   }
