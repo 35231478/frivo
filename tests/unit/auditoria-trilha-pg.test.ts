@@ -310,8 +310,9 @@ describe.skipIf(!URL_PG)("a trilha das ações sensíveis (PostgreSQL real)", ()
     await cancelarOrcamento("o1", ctx); await cancelarOrcamento("o1", ctx);
     await reativarOrcamento("o1", ctx);
     const { registrarMudancaDeTotal } = await import("@/lib/orcamentos/ciclo-server");
-    await registrarMudancaDeTotal({ empresaId: "e1", orcamentoId: "o1", usuarioId: "uA", antes: 100, depois: "100.00" });
-    await registrarMudancaDeTotal({ empresaId: "e1", orcamentoId: "o1", usuarioId: "uA", antes: 100, depois: 90 });
+    const comum = (totalGeral: unknown) => ({ tipo: "COMUM", valorMensal: null, totalGeral });
+    await registrarMudancaDeTotal({ empresaId: "e1", orcamentoId: "o1", usuarioId: "uA", antes: comum(100), depois: comum("100.00") });
+    await registrarMudancaDeTotal({ empresaId: "e1", orcamentoId: "o1", usuarioId: "uA", antes: comum(100), depois: comum(90) });
     const ev = await prisma.orcamentoEvento.findMany({ where: { orcamentoId: "o1" }, orderBy: { criadoEm: "asc" } });
     expect(ev.map((e: any) => [e.tipo, plano(e.detalhe), e.usuarioId])).toEqual([
       ["STATUS", "Cancelado", "uA"], ["STATUS", "Reaberto", "uA"], ["VALOR", "Total: R$ 100,00 → R$ 90,00", "uA"],

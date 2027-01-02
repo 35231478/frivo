@@ -43,7 +43,7 @@ export async function alterarDespesa(empresaId: string, orcamentoId: string, aca
   return prisma.$transaction(async (tx) => {
     // Trava a linha do orçamento: duas despesas lançadas ao mesmo tempo não perdem a soma uma da outra
     await tx.$queryRaw`SELECT 1 FROM "orcamentos" WHERE "id" = ${orcamentoId} FOR UPDATE`;
-    const antes = await tx.orcamento.findUniqueOrThrow({ where: { id: orcamentoId }, select: { totalGeral: true, totalDespesas: true } });
+    const antes = await tx.orcamento.findUniqueOrThrow({ where: { id: orcamentoId }, select: { tipo: true, valorMensal: true, totalGeral: true, totalDespesas: true } });
     const retrato = await retratoDoOrcamento(tx, orcamentoId);
     let despesa: DespesaTela | null = null;
     if (acao.tipo === "criar") {
@@ -69,7 +69,7 @@ export async function alterarDespesa(empresaId: string, orcamentoId: string, aca
     // O total geral sem as despesas é o mesmo de antes; só a parte das despesas troca
     const totalGeral = round2(n(antes.totalGeral) - n(antes.totalDespesas) + totalDespesas);
     await tx.orcamento.update({ where: { id: orcamentoId }, data: { totalDespesas, totalGeral } });
-    await registrarMudancaDeTotal({ empresaId, orcamentoId, usuarioId, antes: antes.totalGeral, depois: totalGeral }, tx);
+    await registrarMudancaDeTotal({ empresaId, orcamentoId, usuarioId, antes, depois: { ...antes, totalGeral } }, tx);
     await registrarCampos(tx, { empresaId, orcamentoId, usuarioId, antes: retrato });
     return { ok: true as const, despesa, totalDespesas, totalGeral };
   });

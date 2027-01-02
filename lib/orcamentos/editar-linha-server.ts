@@ -125,7 +125,7 @@ export async function editarLinhaDoOrcamento(empresaId: string, orcamentoId: str
       await tx.orcamentoProduto.update({ where: { id: linhaId }, data: { descricao: novo.descricao, quantidade: novo.quantidade, valorUnitario: novo.valorUnitario, valorTotal: novo.valorTotal, observacao: novo.observacao } });
     }
     await tx.orcamento.update({ where: { id: orcamentoId }, data: valores.campos });
-    await registrarMudancaDeTotal({ empresaId, orcamentoId, usuarioId: quem?.id, antes: o.totalGeral, depois: valores.totais.totalGeral }, tx);
+    await registrarMudancaDeTotal({ empresaId, orcamentoId, usuarioId: quem?.id, antes: o, depois: { ...o, totalGeral: valores.totais.totalGeral } }, tx);
     await registrarCampos(tx, { empresaId, orcamentoId, usuarioId: quem?.id, antes: antesDaLinha });
     if (quem) await reavaliarDesconto(tx, { empresaId, orcamentoId, quem, antes: dinheiroAntes });
   });
