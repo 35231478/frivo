@@ -1,3 +1,4 @@
+import { condStatusVisualReceber } from "@/lib/listas/filtros";
 import { prisma } from "@/lib/prisma";
 import { hojeDiaCivil } from "@/lib/fuso";
 import { STATUS_EM_ABERTO, type StatusFinanceiroCalc } from "@/lib/clientes/status-financeiro-regra";
@@ -115,4 +116,13 @@ export async function calcularStatusFinanceiroEmLote(
   }
 
   return resultado;
+}
+
+/**
+ * Quanto falta receber das contas vencidas do cliente, pela mesma regra do "Vencido" de Contas a receber (a previsão que
+ * ninguém faturou fica fora): o aviso da Nova OS abre essa lista, e os dois precisam mostrar o mesmo.
+ */
+export async function valorVencidoDoCliente(clienteId: string, empresaId: string): Promise<number> {
+  const { _sum: s } = await prisma.contaReceber.aggregate({ _sum: { valor: true, valorRecebido: true }, where: { clienteId, empresaId, excluidaEm: null, AND: [condStatusVisualReceber("VENCIDO") as object] } });
+  return Math.round((Number(s.valor ?? 0) - Number(s.valorRecebido ?? 0)) * 100) / 100;
 }

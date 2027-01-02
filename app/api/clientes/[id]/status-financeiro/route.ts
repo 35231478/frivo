@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
-import { calcularStatusFinanceiroDetalhado } from "@/lib/status-financeiro";
+import { calcularStatusFinanceiroDetalhado, valorVencidoDoCliente } from "@/lib/status-financeiro";
 import { perdasRecentesDoCliente } from "@/lib/financeiro/perda-estorno-server";
 import { valoresDoCabecalho, veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -33,5 +33,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   // Perdas nos últimos 12 meses: alerta informativo (não bloqueia) no cadastro e antes de atender. Caçada FI-8: o valor
   // em R$ só para quem vê o financeiro (a mesma regra da FI-3); quem atende vê só que houve perda
   const perdas = perdas12m && !veFinanceiro ? { qtd: perdas12m.qtd, ultimaEm: perdas12m.ultimaEm } : perdas12m;
-  return NextResponse.json({ status: dados.status, ...valores, perdas12m: perdas });
+  // O aviso da Nova OS (conta vencida), só para quem vê o financeiro
+  const valorVencido = veFinanceiro ? await valorVencidoDoCliente(id, empresaId) : undefined;
+  return NextResponse.json({ status: dados.status, ...valores, valorVencido, perdas12m: perdas });
 }
