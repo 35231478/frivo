@@ -24,6 +24,7 @@ import { POST as desfazerConciliacao } from "@/app/api/financeiro/conciliacao/[i
 import { POST as desfazerAcordo } from "@/app/api/contas-receber/[id]/renegociacao/desfazer/route";
 import { POST as acaoFatura } from "@/app/api/medicoes/[id]/acao/route";
 import { POST as cancelarCompra } from "@/app/api/pedidos-compra/[id]/cancelar/route";
+import { POST as separarMaterial } from "@/app/api/ordens/[id]/separacao/route";
 import { POST as excluirDespesa } from "@/app/api/despesas-campo/[id]/excluir/route";
 import { POST as estornarPagamento } from "@/app/api/contas-pagar/[id]/pagamentos/estornar/route";
 import { POST as estornarRecebimento } from "@/app/api/contas-receber/[id]/recebimentos/estornar/route";
@@ -54,6 +55,7 @@ type Passo =
   | { op: "os"; id: string; corpo: Record<string, unknown> }
   | { op: "aceite"; osId: string; id: string; antes: CamposDoAceite }
   | { op: "cancelar_os" | "orcamento" | "cliente" | "local" | "equipamento" | "transferencia" | "acordo" | "fatura" | "despesa" | "compra"; id: string }
+  | { op: "separacao"; osId: string; materiais: { id: string; quantidade: number }[] }
   | { op: "conciliacao"; pares: [item: string, modo: "MANTER" | "ESTORNAR" | "EXCLUIR"][] };
 
 export interface Volta {
@@ -118,6 +120,7 @@ async function estadoDoPasso(p: Passo, empresaId: string): Promise<unknown> {
     case "despesa": return prisma.despesaCampo.findFirst({ where: { id: p.id, empresaId }, select: { status: true, valor: true } });
     // Editado, enviado ao fornecedor ou recebido: o pedido já andou
     case "compra": return prisma.pedidoCompraInterno.findFirst({ where: { id: p.id, empresaId }, select: { status: true, atualizadoEm: true } });
+    case "separacao": return prisma.osMaterial.findMany({ where: { id: { in: p.materiais.map((m) => m.id) }, ordemServico: { id: p.osId, empresaId } }, select: { id: true, quantidade: true, quantidadeSeparada: true, estadoSeparacao: true }, orderBy: { id: "asc" } });
     case "conciliacao": return prisma.extratoItem.findMany({ where: { empresaId, id: { in: p.pares.map(([i]) => i) } }, select: { id: true, situacao: true }, orderBy: { id: "asc" } });
   }
 }
@@ -286,6 +289,10 @@ async function planejar(c: ConteudoProposta, antes: Antes, registro: string, ids
         ...(equipamentos.length && { precisaTambem: ["equipamentos", "excluir"] as [string, Acao] }),
       };
     }
+    case "separar_material": return {
+      passos: [{ op: "separacao", osId: String(d.ordemServicoId), materiais: (d.linhas as { id: string; antes: number }[]).map((l) => ({ id: l.id, quantidade: l.antes })) }],
+      texto: `Volta ao estoque, da ${d.numero}: ${d.resumo}.`, feito: `Separação desfeita na ${d.numero}: ${d.resumo}.`,
+    };
     case "transferir": return { passos: [{ op: "transferencia", id: registro }], texto: "A transferência é excluída e sai do saldo das duas contas.", feito: "Transferência excluída." };
     case "renegociar": return { passos: [{ op: "acordo", id: registro }], texto: "O acordo é cancelado e as contas de antes voltam a receber.", feito: "Acordo desfeito. As contas de antes voltaram." };
     case "faturar_os": return { passos: [{ op: "fatura", id: registro }], texto: "A fatura e a conta a receber dela ficam canceladas.", feito: "Fatura cancelada." };
@@ -344,6 +351,7 @@ function chamadas(p: Passo, ctx: ContextoIA, a: Ajuda): (() => Promise<Response>
     case "fatura": return [() => acaoFatura(a.pedido(`/api/medicoes/${p.id}/acao`, "POST", { acao: "CANCELAR" }), comId(p.id))];
     case "despesa": return [() => excluirDespesa(a.pedido(`/api/despesas-campo/${p.id}/excluir`, "POST", { motivo: MOTIVO }), comId(p.id))];
     case "compra": return [() => cancelarCompra(a.pedido(`/api/pedidos-compra/${p.id}/cancelar`, "POST", { motivo: MOTIVO }), comId(p.id))];
+    case "separacao": return [() => separarMaterial(a.pedido(`/api/ordens/${p.osId}/separacao`, "POST", { materiais: p.materiais }), comId(p.osId))];
     case "conciliacao": return p.pares.map(([itemId, modo]) => () => desfazerConciliacao(a.pedido(`/api/financeiro/conciliacao/${itemId}/desfazer`, "POST", { modo, ...(modo !== "MANTER" && { motivo: MOTIVO }) }), { params: Promise.resolve({ itemId }) }));
   }
 }
@@ -371,7 +379,7 @@ export async function executarVolta(tipo: TipoAcao, v: Volta, ctx: ContextoIA, a
     // Parou no meio: diz o que ficou por fazer, sem fingir que voltou tudo
     return { ok: true as const, feito: { texto: `Desfeito em parte. Confira na tela: ${erro}`, ...(v.href && { href: v.href }) }, registro: tipo };
   }
-  const daOs = v.passos.find((p) => p.op === "visita" || p.op === "os" || p.op === "aceite");
+  const daOs = v.passos.find((p) => p.op === "visita" || p.op === "os" || p.op === "aceite" || p.op === "separacao");
   if (daOs) {
     await notaNoHistorico("osId" in daOs ? daOs.osId : (daOs as { id: string }).id, ctx, `Desfeito: ${v.feito} ${a.nota}`);
   }

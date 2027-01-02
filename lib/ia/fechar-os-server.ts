@@ -174,7 +174,7 @@ const peloComeco = (dito: string, nome: string) => {
   return ditas.length > 0 && ditas.every((p) => p.length >= 3 && doNome.some((n) => n.startsWith(p)));
 };
 /** Primeiro o nome igual, depois o que contém o que foi dito, depois o que se parece, depois o termo da tela ("gás" é fluido refrigerante) */
-const porNome = <T>(dito: string, l: T[], nome: (x: T) => string) => {
+export const porNome = <T>(dito: string, l: T[], nome: (x: T) => string) => {
   const certos = l.filter((x) => temAsMedidas(dito, nome(x)));
   const achar = (como: string) => { const achados = citados(como, certos, (x) => [nome(x)]); return achados.length ? achados : citados(termoDoMaterial(como), certos, (x) => [termoDoMaterial(nome(x)), nome(x)]); };
   const achados = achar(dito), noTermo = noTermoDaTela(dito);

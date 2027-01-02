@@ -27,6 +27,7 @@ import type { DadosDoConjunto } from "@/lib/ia/cadastro-conjunto-server";
 import { executarCobranca } from "@/app/api/ia/acoes/executar-cobranca";
 import { executarAceite } from "@/app/api/ia/acoes/aceitar-chamado";
 import { executarAvisoDeAtraso } from "@/app/api/ia/acoes/avisar-atraso";
+import { executarSeparacao } from "@/app/api/ia/acoes/separar-material";
 import { executarFecharOs, fechamentoSchema } from "@/app/api/ia/acoes/fechar-os";
 import { edicaoOrcarSchema, produtoConfirmado } from "@/app/api/ia/acoes/orcar";
 import { executarLembrete } from "@/app/api/ia/acoes/executar-lembrete";
@@ -109,6 +110,7 @@ const ROTULO: Record<TipoAcao, string> = {
   fechar_os: "Fechamento da OS",
   avisar_atraso: "Avisar o cliente do atraso",
   aceitar_chamado: "Aceitar solicitação",
+  separar_material: "Separar material",
 };
 /** Por onde a pessoa pediu e confirmou: o cartão da tela, a conversa do WhatsApp ou o link que ela mandou (lib/whatsapp/comando) */
 const notaHistorico = () => (canalDoServidor() === "whatsapp" ? "Pelo WhatsApp, com confirmação na conversa."
@@ -211,6 +213,7 @@ async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, { ca
   const d = c.dados as Record<string, any>;
   if (c.tipo === "aceitar_chamado") return executarAceite(c, ctx, !!caixa, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: notaHistorico() });
   if (c.tipo === "avisar_atraso") return executarAvisoDeAtraso(c, ctx, notaHistorico());
+  if (c.tipo === "separar_material") return executarSeparacao(c, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: notaHistorico() });
   if (c.tipo === "fechar_os") return executarFecharOs(d, fechamento, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), grupo4: ajuda, erroDa, nota: notaHistorico(), anotar });
   if (c.tipo === "criar_os") return executarAbrirOs(d, edicao, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: notaHistorico() });
   const r = await criarContaReceber(pedido(base, "/api/contas-receber", "POST", { ...d, observacao: observacao() }));
