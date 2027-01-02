@@ -137,6 +137,8 @@ export function ProvedorTecnico({ usuario, config = CONFIG_APP_PADRAO, children,
   const expediente = useRef(usuario.expediente);
   expediente.current = usuario.expediente;
   // P-01: só no "Acompanhar no mapa" (a página já desligou o rastrear sem o módulo Mapa)
+  // D-81: a conclusão leva o que a tela cobrava; o resumo é configuração da empresa, e não do retrato da visita
+  useEffect(() => { if (motor) motor.exigeResumo = config.conclusaoObrigatoria; }, [motor, config.conclusaoObrigatoria]);
   const acompanhar = modoNoAparelho(config) === "ACOMPANHAR";
   useEffect(() => {
     if (!motor || !conferido || travado) return;

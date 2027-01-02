@@ -11,7 +11,9 @@ import { prisma } from "@/lib/prisma";
 import { momentoDaConclusao, type RelogioDaConclusao } from "@/lib/os/conclusao-atividade";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
-import { travaDosFormularios } from "@/lib/formularios/tipo-os-server";
+import { registrarExigenciaNova } from "@/lib/execucao/exigencia-nova";
+import { mensagemFaltaFormularios, textoFaltaFormulario } from "@/lib/execucao/pendencias";
+import { faltamNosFormularios } from "@/lib/formularios/tipo-os-server";
 import {
   MOTIVOS_PADRAO, MSG_JA_PAUSADA, MSG_JA_RETOMADA, MSG_NAO_EM_ANDAMENTO, MSG_NAO_PAUSADA, MSG_SO_IMPEDIMENTO, MSG_TEXTO_OBRIGATORIO,
   textoNaoConcluida, type MotivoPausaTela, PREFIXO_REABERTURA, type TipoMotivo,
@@ -117,7 +119,7 @@ export async function retomarAtividade(ctx: ContextoExecucao, d: { pausaClientId
  * os equipamentos não feitos ficam "não atendidos" com o motivo (o mesmo "não atendido" de sempre, no relatório), e a
  * atividade volta a AGENDADA sem data — a reagendar, com o motivo no histórico da OS.
  */
-export async function naoConcluirAtividade(ctx: ContextoExecucao, d: { pausaClientId: string; observacao?: string | null }, relogio?: RelogioDaConclusao): Promise<Resultado> {
+export async function naoConcluirAtividade(ctx: ContextoExecucao, d: { pausaClientId: string; observacao?: string | null }, relogio?: RelogioDaConclusao & { /** D-81: as perguntas que o aparelho cobrou */ campos?: string[] }): Promise<Resultado> {
   const sel = { id: true, fim: true, inicio: true, motivo: true, impedimento: true, naoConcluida: true } as const;
   // A26: a pausa deste aparelho entrou como "já pausada": vale a aberta da atividade (se for impedimento)
   const p = await prisma.atividadePausa.findFirst({ where: { clientId: d.pausaClientId, atividadeId: ctx.atividade.id }, select: sel })
@@ -132,8 +134,10 @@ export async function naoConcluirAtividade(ctx: ContextoExecucao, d: { pausaClie
   }
   if (!p.impedimento) return erro(409, MSG_SO_IMPEDIMENTO);
   // O formulário do tipo de OS obrigatório ao impedir (o app cobra antes; aqui, de novo)
-  const semFormulario = await travaDosFormularios(ctx.empresaId, ctx.atividade.id, "impedir");
+  const vistos = ctx.canal === "app" && relogio?.campos ? new Set(relogio.campos) : null;
+  const semFormulario = mensagemFaltaFormularios(await faltamNosFormularios(ctx.empresaId, ctx.atividade.id, "impedir", vistos ? (c) => vistos.has(c) : undefined), "impedir");
   if (semFormulario) return erro(422, semFormulario);
+  const novos = vistos ? await faltamNosFormularios(ctx.empresaId, ctx.atividade.id, "impedir", (c) => !vistos.has(c)) : [];
   const fim = new Date(Math.max(momentoDaConclusao(relogio).getTime(), p.inicio.getTime()));
   const texto = textoNaoConcluida(p.motivo, d.observacao);
   const feito = await prisma.$transaction(async (tx) => {
@@ -154,6 +158,7 @@ export async function naoConcluirAtividade(ctx: ContextoExecucao, d: { pausaClie
     // Retomada (ou encerrada) pelo colega entre a leitura e a gravação
     return (await naoConcluidaParaRetrato(ctx.atividade.id)) ? ok({ pausaId: p.id, jaEstava: true }) : ok({ pausaId: p.id, jaRetomada: true, aviso: MSG_JA_RETOMADA });
   }
+  await registrarExigenciaNova({ id: ctx.atividade.id, titulo: ctx.atividade.titulo, ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId }, novos.map(textoFaltaFormulario), [], fim);
   await congelarNaoConcluida(ctx.empresaId, ctx.atividade.id, ctx.usuarioId)
     .catch((e) => console.error("[obra] custo da não concluída falhou:", e instanceof Error ? e.message : "erro"));
   ctx.atividade.status = "AGENDADA";

@@ -69,6 +69,8 @@ import { situacaoEquipamentoSchema } from "@/lib/tecnico/situacao-equipamento";
 import { gravarAudioSituacao, gravarSituacaoEquipamento } from "@/lib/execucao/situacao-equipamento";
 import { fotoMomentoSchema } from "@/lib/tecnico/camera-antes-depois";
 import { iniciarLimpeza, moverFotoDeGrupo } from "@/lib/execucao/antes-depois";
+import { exigenciasVistasSchema } from "@/lib/tecnico/exigencias-vistas";
+import { listaCurta } from "@/lib/execucao/pendencias";
 import { fotosFaltandoNaConclusao, recusaSemPermissao, registrarConclusaoSemFotos, resumo as resumoFotos } from "@/lib/execucao/fotos-minimas";
 import { gravarPresentes } from "@/lib/equipes/presentes-server";
 import { assumirVisita, devolverVisita } from "@/lib/tecnico/assumir-visita-server";
@@ -192,7 +194,7 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   // `clientId` da pausa gerado no aparelho: reenviar não cria outra pausa; retomar/encerrar apontam para ele
   z.object({ ...base, tipo: z.literal("pausar"), dados: pausarSchema.strict() }).strict(),
   z.object({ ...base, tipo: z.literal("retomar"), dados: retomarSchema.strict() }).strict(),
-  z.object({ ...base, tipo: z.literal("naoConcluida"), dados: naoConcluidaSchema.strict() }).strict(),
+  z.object({ ...base, tipo: z.literal("naoConcluida"), visto: exigenciasVistasSchema.optional(), dados: naoConcluidaSchema.strict() }).strict(),
   // Leva campo (item 23): "Precisa de orçamento" (marca ou desmarca, com observação curta) — conferido no servidor
   z.object({ ...base, tipo: z.literal("precisaOrcamento"), dados: precisaOrcamentoSchema }).strict(),
   // Item 15 (A26 no app): o "Recado para a próxima equipe" ao encerrar sem concluir (vazio apaga) — o mesmo gravarRecado
@@ -200,7 +202,7 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("recado"), dados: z.object({ texto: z.string().max(RECADO_MAX, `Recado com no máximo ${RECADO_MAX} caracteres.`).nullable() }).strict() }).strict(),
   // N13: OS sem equipamento quando o tipo exige — o motivo vai JUNTO da conclusão (sem sinal também; quem conclui OS)
   // Item 4 (2ª rodada): "Acompanhado por" confirmado ou digitado no Concluir vai JUNTO da conclusão (só do app)
-  z.object({ ...base, tipo: z.literal("concluir"), /** A hora do retrato que o técnico viu (ausente = versão anterior do app) */ vistoEm: z.string().datetime({ offset: true }).optional(), dados: concluirSchema.extend({ semEquipamentoMotivo: motivoSemEquipamentoSchema.optional(), acompanhante: acompanhanteSchema.optional() }).strict() }).strict(),
+  z.object({ ...base, tipo: z.literal("concluir"), /** A hora do retrato que o técnico viu (ausente = versão anterior do app) */ vistoEm: z.string().datetime({ offset: true }).optional(), /** D-81: o que o aparelho cobrou */ visto: exigenciasVistasSchema.optional(), dados: concluirSchema.extend({ semEquipamentoMotivo: motivoSemEquipamentoSchema.optional(), acompanhante: acompanhanteSchema.optional() }).strict() }).strict(),
   // Aceite do cliente no local: nome + assinatura desenhada no aparelho, depois de concluir
   z.object({ ...base, tipo: z.literal("aceite"), dados: aceiteLocalSchema }).strict(),
   // O cliente estava no local e não assinou: o motivo (o aceite segue pendente)
@@ -433,7 +435,7 @@ async function aplicar(ator: Ator, op: Operacao, lote: OpcoesLote, visto: { ctx?
     case "visualizada": return registrarVisualizacao(ctx, { em: op.em, agoraAparelho: lote.agoraAparelho });
     case "pausar": return pausarAtividade(ctx, op.dados, { em: op.em, agoraAparelho: lote.agoraAparelho });
     case "retomar": return retomarAtividade(ctx, op.dados, { em: op.em, agoraAparelho: lote.agoraAparelho });
-    case "naoConcluida": return naoConcluirAtividade(ctx, op.dados, { em: op.em, agoraAparelho: lote.agoraAparelho });
+    case "naoConcluida": return naoConcluirAtividade(ctx, op.dados, { em: op.em, agoraAparelho: lote.agoraAparelho, campos: op.visto?.campos });
     case "avisoCliente": return avisarCliente(ctx, op.dados, { em: op.em, agoraAparelho: lote.agoraAparelho });
     case "resposta": return responderItem(ctx, op.itemId, op.dados);
     case "audio": return gravarAudio(ctx, op.itemId, op.dataUrl);
@@ -501,8 +503,11 @@ async function aplicar(ator: Ator, op: Operacao, lote: OpcoesLote, visto: { ctx?
     case "precisaOrcamento": return marcarPrecisaOrcamento(ctx, op.dados, { em: op.em, agoraAparelho: lote.agoraAparelho });
     case "concluir": {
       // "Campo de conclusão obrigatório" (Configuracao.appConclusaoObrigatoria): sem resumo, não conclui.
+      // D-81: a exigência que entrou com a visita já no celular não segura a conclusão; `faltou` vai para o histórico da OS
+      const faltou: string[] = [];
       if (!(op.dados.resumo ?? "").trim() && await conclusaoExigeResumo(ator.empresaId)) {
-        return { ok: false, status: 422, erro: "Preencha o resumo da conclusão para concluir a atividade." };
+        if (op.visto?.resumo === false) faltou.push("resumo da conclusão");
+        else return { ok: false, status: 422, erro: "Preencha o resumo da conclusão para concluir a atividade." };
       }
       // A17: o passo Materiais do tipo de OS (OBRIGATORIO: material confirmado ou "Não usei material") — a mesma regra
       // do aparelho (lib/tecnico/materiais-concluir). A atividade já concluída (reenvio) segue para o "já estava"
@@ -512,19 +517,21 @@ async function aplicar(ator: Ator, op: Operacao, lote: OpcoesLote, visto: { ctx?
         // QA-22: no Opcional, só trava com material previsto (a conta só roda quando pode decidir)
         const previstos = previstosQueTravam(s.tipoOs, modo === "OPCIONAL" && !s.materiais && !s.semMaterial ? (await previstoDaAtividade(ctx)).length : 0);
         const trava = travaMateriais({ modo, materiais: s.materiais, semMaterial: s.semMaterial, previstos });
-        if (trava) return { ok: false, status: 422, erro: trava };
+        if (trava && op.visto?.materiais === false) faltou.push("materiais usados");
+        else if (trava) return { ok: false, status: 422, erro: trava };
       }
       // Item 16 (2ª rodada): as fotos mínimas do tipo de OS, conferidas de novo aqui (o aparelho avisou com o que sabia):
       // sem a permissão "Concluir sem as fotos mínimas", sala atendida sem foto recusa a conclusão; com ela, conclui e o
       // histórico diz quem pulou (abaixo)
-      const fotos = await fotosFaltandoNaConclusao(ctx);
+      const { fotos, novas } = await fotosFaltandoNaConclusao(ctx, op.visto?.fotos);
+      if (novas.length) faltou.push(`fotos mínimas em ${listaCurta(novas)}`);
       const recusaFotos = recusaSemPermissao(fotos, lote.podeConcluirSemFotos !== false);
       if (recusaFotos) return recusaFotos;
       const { semEquipamentoMotivo, acompanhante, ...dados } = op.dados;
       // Item 4 (2ª rodada): o "Acompanhado por" grava ANTES da conclusão (o que nasce ao concluir já o tem); a atividade
       // já concluída (reenvio) não regrava — depois da conclusão, quem corrige é o escritório (aba Relatórios)
       if (acompanhante && ctx.atividade.status !== "CONCLUIDA") await gravarAcompanhante(ctx, acompanhante);
-      const relogio = { em: op.em, agoraAparelho: lote.agoraAparelho, ...(op.vistoEm && { vistoEm: op.vistoEm }) };
+      const relogio = { em: op.em, agoraAparelho: lote.agoraAparelho, ...(op.vistoEm && { vistoEm: op.vistoEm }), ...(op.visto && { campos: op.visto.campos, faltou }) };
       let r: ResultadoAcao<unknown>;
       if (semEquipamentoMotivo === undefined) r = await concluirAtividade(ctx, dados, relogio);
       // N13: justificou a falta de equipamento no Concluir — o mesmo núcleo da rota da OS (grava o motivo e conclui)
