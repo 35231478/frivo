@@ -8,6 +8,7 @@ import { ChevronLeft, UserX, X } from "lucide-react";
 import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ContratosAntesDeInativar } from "@/components/equipes/passar-contratos";
+import { TrocarTecnicoDeQuemSai } from "@/components/atividades/trocar-tecnico-das-abertas";
 import { AvisosImpacto, InativarRegistro, OpcaoInativarLogin } from "@/components/ui/inativar-registro";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Modal } from "@/components/ui/modal";
@@ -83,7 +84,7 @@ function DemitirColaborador({ id, nome, aberto, onFechar }: { id: string; nome: 
   const [erro, setErro] = useState("");
   const [gravando, setGravando] = useState(false);
   // O mesmo impacto do Inativar: o que está com a pessoa e o login do escritório, que a demissão sozinha não bloqueia
-  const [impacto, setImpacto] = useState<{ bloqueio?: string | null; avisos: string[]; usuarioVinculado?: { email: string } | null; contratosDaEquipe?: string[] } | null>(null);
+  const [impacto, setImpacto] = useState<{ bloqueio?: string | null; avisos: string[]; usuarioVinculado?: { email: string } | null; contratosDaEquipe?: string[]; visitasAbertas?: number } | null>(null);
   const [falhaVinculos, setFalhaVinculos] = useState("");
   const [inativarUsuario, setInativarUsuario] = useState(false);
   const [terminouEmParte, setTerminouEmParte] = useState(false);
@@ -134,6 +135,7 @@ function DemitirColaborador({ id, nome, aberto, onFechar }: { id: string; nome: 
         {impacto?.bloqueio && <p className="rounded-lg border border-atrasado/20 bg-atrasado-claro px-3 py-2 text-sm text-atrasado-texto" data-bloqueio>{impacto.bloqueio}</p>}
         <ContratosAntesDeInativar ids={impacto?.contratosDaEquipe} de={`t:${id}`} aoPassar={() => { setImpacto(null); void lerImpacto(); router.refresh(); }} />
         {!impacto?.bloqueio && <AvisosImpacto avisos={impacto?.avisos} />}
+        {!impacto?.bloqueio && <TrocarTecnicoDeQuemSai tecnicoId={id} visitas={impacto?.visitasAbertas} aoTrocar={() => { void lerImpacto(); }} />}
         {!impacto?.bloqueio && impacto?.usuarioVinculado && <OpcaoInativarLogin email={impacto.usuarioVinculado.email} marcado={inativarUsuario} onMarcar={setInativarUsuario} />}
         {falhaVinculos && <ErroAoCarregar compacto oque="os vínculos" motivo={falhaVinculos} onTentar={() => void lerImpacto()} />}
         {erro && <p className="text-sm text-atrasado" role="alert" data-erro-demitir>{erro}</p>}
