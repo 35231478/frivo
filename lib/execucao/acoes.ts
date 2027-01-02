@@ -43,6 +43,8 @@ import { equipamentosDoCliente, nomeEquipamento } from "@/lib/execucao/vinculos"
 import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { marcarItensAoConcluirUltima } from "@/lib/execucao/itens-ao-concluir";
+import type { Execucao } from "@/lib/execucao/dados";
+import { conclusaoDoQueViu, registrarChecklistMudou } from "@/lib/execucao/checklist-mudou";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { semDerrubar, sincronizarOcorrenciaDaResposta } from "@/lib/pmoc-ocorrencias-auto-server";
 import { erroDaAssinatura } from "@/lib/formularios/assinatura-resposta";
@@ -104,7 +106,7 @@ export type RespostaEntrada = z.infer<typeof respostaSchema>;
  */
 export async function responderItem(ctx: ContextoExecucao, itemId: string, d: RespostaEntrada) {
   const vinculo = ctx.vinculo!;
-  const item = await itemDoEquipamento(ctx.empresaId, ctx.atividade.id, vinculo.equipamento, itemId);
+  const item = await itemDoEquipamento(ctx.empresaId, ctx.atividade.id, vinculo.equipamento, itemId, ctx.canal);
   if (!item) return erro(400, "Este item não é do checklist deste equipamento.");
 
   const medicao = item.tipoResposta === "MEDICAO";
@@ -188,7 +190,7 @@ export async function responderItem(ctx: ContextoExecucao, itemId: string, d: Re
 /** Observação em ÁUDIO de um item (null tira o áudio). Vale como a observação do item. */
 export async function gravarAudio(ctx: ContextoExecucao, itemId: string, dataUrl: string | null) {
   const vinculo = ctx.vinculo!;
-  const item = await itemDoEquipamento(ctx.empresaId, ctx.atividade.id, vinculo.equipamento, itemId);
+  const item = await itemDoEquipamento(ctx.empresaId, ctx.atividade.id, vinculo.equipamento, itemId, ctx.canal);
   if (!item) return erro(400, "Este item não é do checklist deste equipamento.");
   let audioUrl: string | null = null;
   if (dataUrl !== null) {
@@ -219,7 +221,7 @@ export async function gravarAudio(ctx: ContextoExecucao, itemId: string, dataUrl
  * estão SEM resposta. O que já foi respondido (inclusive Atenção) fica como está; medição não entra
  * (precisa do número).
  */
-export async function tudoOk(ctx: ContextoExecucao) {
+export async function tudoOk(ctx: ContextoExecucao, vistos?: readonly string[]) {
   const vinculo = ctx.vinculo!;
   const tipoId = vinculo.equipamento.tipoEquipamentoId;
   if (!tipoId) return erro(400, "Este equipamento não tem tipo: não há checklist para marcar.");
@@ -229,7 +231,9 @@ export async function tudoOk(ctx: ContextoExecucao) {
   const atividade = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId: ctx.empresaId }, select: { ...SELECT_ATIVIDADE_MODELO, tipoOs: { select: SELECT_PERFIL_TIPO_OS } } });
   const modelos = atividade ? await modelosDaAtividade(atividade, [tipoId]) : new Map([[tipoId, null]]);
   const [itensDosModelos, lados, respostas] = await Promise.all([
-    prisma.checklistTipoItem.findMany({ where: { ...filtroItensDosModelos(ctx.empresaId, modelos), tipoResposta: "OK_ATENCAO_NA" }, select: { id: true, texto: true, tipoResposta: true, formatoResposta: true } }),
+    // `vistos`: os itens que o toque marcou no aparelho. O que o escritório tirou depois entra (o técnico conferiu), e o
+    // que entrou depois fica sem resposta (ninguém olhou)
+    prisma.checklistTipoItem.findMany({ where: vistos ? { empresaId: ctx.empresaId, tipoEquipamentoId: tipoId, id: { in: [...vistos] }, tipoResposta: "OK_ATENCAO_NA" } : { ...filtroItensDosModelos(ctx.empresaId, modelos), tipoResposta: "OK_ATENCAO_NA" }, select: { id: true, texto: true, tipoResposta: true, formatoResposta: true } }),
     // VRF e multi-split: só os itens desta unidade (o que a tela mostra)
     ladosDosEquipamentos(ctx.empresaId, [equipamentoId]),
     prisma.checklistResposta.findMany({ where: { atividadeId, equipamentoId }, select: { itemId: true, status: true, respondidoPorId: true, primeiroPorId: true } }),
@@ -413,7 +417,7 @@ export async function adicionarFoto(ctx: ContextoExecucao, d: FotoEntrada) {
     }
   }
   const itemId = d.itemId ?? null;
-  if (itemId && !(await itemDoEquipamento(ctx.empresaId, atividadeId, vinculo.equipamento, itemId)))
+  if (itemId && !(await itemDoEquipamento(ctx.empresaId, atividadeId, vinculo.equipamento, itemId, ctx.canal)))
     return erro(400, "Este item não é do checklist deste equipamento.");
   const v = validarDataUrl(d.dataUrl, "foto.jpg", { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_FOTO, mensagemTipo: MSG_FOTO });
   if (!v.ok) return erro(400, v.erro);
@@ -880,13 +884,11 @@ export async function registrarVisualizacao(ctx: ContextoExecucao, relogio: Relo
 
 /** A trava da conclusão (Etapa 1): pelo menos 1 atendido e cada atendido completo. */
 export async function travaConclusao(empresaId: string, osId: string, atividadeId: string) {
-  const exec = await carregarExecucao(empresaId, osId, atividadeId);
-  if (exec && !exec.conclusao.ok) {
-    return erro(422, exec.conclusao.mensagem ?? "Execução incompleta.", {
-      pendencias: exec.conclusao.pendencias, semEquipamento: exec.conclusao.semEquipamento, ...(exec.conclusao.formularios && { formularios: exec.conclusao.formularios }),
-    });
-  }
-  return null;
+  return recusaDaConclusao((await carregarExecucao(empresaId, osId, atividadeId))?.conclusao);
+}
+function recusaDaConclusao(c: Execucao["conclusao"] | undefined) {
+  if (!c || c.ok) return null;
+  return erro(422, c.mensagem ?? "Execução incompleta.", { pendencias: c.pendencias, semEquipamento: c.semEquipamento, ...(c.formularios && { formularios: c.formularios }) });
 }
 
 export const concluirSchema = z.object({
@@ -903,11 +905,17 @@ export const concluirSchema = z.object({
  * Conclui a atividade com a trava da Etapa 1 (a mensagem diz o que falta, equipamento por
  * equipamento). Já concluída = nada a fazer (repetir não é erro); cancelada não conclui.
  */
-export async function concluirAtividade(ctx: ContextoExecucao, d: z.infer<typeof concluirSchema>, relogio?: RelogioDaConclusao) {
+export async function concluirAtividade(ctx: ContextoExecucao, d: z.infer<typeof concluirSchema>,
+  /** `vistoEm`: só do app, a hora do servidor em que o retrato que o técnico viu foi lido (lib/execucao/checklist-mudou) */
+  relogio?: RelogioDaConclusao & { vistoEm?: string }) {
   const { atividade } = ctx;
   if (atividade.status === "CONCLUIDA") return ok({ status: "CONCLUIDA", jaEstava: true });
   if (atividade.status === "CANCELADA") return erro(409, "Atividade cancelada: não pode ser concluída. Fale com o escritório.");
-  const trava = await travaConclusao(ctx.empresaId, atividade.ordemServico.id, atividade.id);
+  const exec = await carregarExecucao(ctx.empresaId, atividade.ordemServico.id, atividade.id);
+  // Pelo app, só se cobra o checklist que o aparelho mostrou: o que mudou depois de a visita descer não segura a conclusão
+  const vistoEm = ctx.canal === "app" && relogio?.vistoEm ? new Date(relogio.vistoEm) : null;
+  const visto = exec && vistoEm && !exec.conclusao.ok ? await conclusaoDoQueViu(ctx.empresaId, exec, vistoEm) : null;
+  const trava = recusaDaConclusao(visto?.conclusao ?? exec?.conclusao);
   if (trava) return trava;
   const resumo = d.resumo === undefined ? undefined : d.resumo || null;
   // A data da conclusão (Desempenho: "no prazo"): a hora do toque no aparelho, mesmo que a fila chegue depois
@@ -949,6 +957,7 @@ export async function concluirAtividade(ctx: ContextoExecucao, d: z.infer<typeof
     await prisma.osHistorico.create({ data: { ordemServicoId: atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Horário de término informado", detalhes: `"${atividade.titulo}": ${historicoTermino(concluidaEm, toque)}`, criadoEm: toque } });
   }
   atividade.status = "CONCLUIDA";
+  if (visto && vistoEm) await registrarChecklistMudou({ id: atividade.id, titulo: atividade.titulo, ordemServicoId: atividade.ordemServico.id, usuarioId: ctx.usuarioId }, visto.itens, vistoEm, toque);
   // F (Pronto pra janeiro 2): a última atividade aberta concluída marca os itens da OS como executados (o escritório desmarca)
   await marcarItensAoConcluirUltima(ctx.empresaId, atividade.ordemServico.id, ctx.usuarioId, concluidaEm);
   await sincronizarStatusOs(atividade.ordemServico.id, ctx.empresaId, ctx.usuarioId, toque);

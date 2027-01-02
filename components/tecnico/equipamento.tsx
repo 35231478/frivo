@@ -376,7 +376,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
     if (primeira && cameraAoVivoDisponivel()) void pedirMovimento();
     const { e: depois, marcados } = tudoNormalNoEquipamento(e);
     const normal = situacaoDoTudoNormal(depois, regras);
-    await registrar([op({ tipo: "tudoOk" })]);
+    await registrar([op({ tipo: "tudoOk", itens: marcados })]);
     if (normal) await mudarSituacao({ situacao: normal });
     if (marcados.length) {
       mostrarDesfazer(textoTudoNormal(marcados.length, !!normal), async () => {

@@ -109,7 +109,7 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("avisoCliente"), dados: avisoClienteSchema }).strict(),
   z.object({ ...base, tipo: z.literal("resposta"), equipamentoId: id, itemId: id, dados: respostaSchema }).strict(),
   z.object({ ...base, tipo: z.literal("audio"), equipamentoId: id, itemId: id, dataUrl: z.string().min(30).nullable() }).strict(),
-  z.object({ ...base, tipo: z.literal("tudoOk"), equipamentoId: id }).strict(),
+  z.object({ ...base, tipo: z.literal("tudoOk"), equipamentoId: id, /** Os itens que o toque marcou (ausente = versão anterior do app: os de hoje) */ itens: z.array(id).max(500).optional() }).strict(),
   z.object({ ...base, tipo: z.literal("foto"), equipamentoId: id, dados: fotoSchema }).strict(),
   z.object({ ...base, tipo: z.literal("fotoRemover"), dados: ref }).strict(),
   // A1: a foto do equipamento muda de grupo (ANTES ↔ DEPOIS), arrastando ou pelo menu; quem pode é quem pode excluir
@@ -199,7 +199,7 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("recado"), dados: z.object({ texto: z.string().max(RECADO_MAX, `Recado com no máximo ${RECADO_MAX} caracteres.`).nullable() }).strict() }).strict(),
   // N13: OS sem equipamento quando o tipo exige — o motivo vai JUNTO da conclusão (sem sinal também; quem conclui OS)
   // Item 4 (2ª rodada): "Acompanhado por" confirmado ou digitado no Concluir vai JUNTO da conclusão (só do app)
-  z.object({ ...base, tipo: z.literal("concluir"), dados: concluirSchema.extend({ semEquipamentoMotivo: motivoSemEquipamentoSchema.optional(), acompanhante: acompanhanteSchema.optional() }).strict() }).strict(),
+  z.object({ ...base, tipo: z.literal("concluir"), /** A hora do retrato que o técnico viu (ausente = versão anterior do app) */ vistoEm: z.string().datetime({ offset: true }).optional(), dados: concluirSchema.extend({ semEquipamentoMotivo: motivoSemEquipamentoSchema.optional(), acompanhante: acompanhanteSchema.optional() }).strict() }).strict(),
   // Aceite do cliente no local: nome + assinatura desenhada no aparelho, depois de concluir
   z.object({ ...base, tipo: z.literal("aceite"), dados: aceiteLocalSchema }).strict(),
   // O cliente estava no local e não assinou: o motivo (o aceite segue pendente)
@@ -422,7 +422,7 @@ async function aplicar(ator: Ator, op: Operacao, lote: OpcoesLote, visto: { ctx?
     case "avisoCliente": return avisarCliente(ctx, op.dados, { em: op.em, agoraAparelho: lote.agoraAparelho });
     case "resposta": return responderItem(ctx, op.itemId, op.dados);
     case "audio": return gravarAudio(ctx, op.itemId, op.dataUrl);
-    case "tudoOk": return tudoOk(ctx);
+    case "tudoOk": return tudoOk(ctx, op.itens);
     case "foto": return adicionarFoto(ctx, op.dados);
     case "fotoRemover": return removerFoto(ctx, { fotoId: op.dados.id, clientId: op.dados.clientId });
     case "fotoMomento": return moverFotoDeGrupo(ctx, op.dados);
@@ -509,7 +509,7 @@ async function aplicar(ator: Ator, op: Operacao, lote: OpcoesLote, visto: { ctx?
       // Item 4 (2ª rodada): o "Acompanhado por" grava ANTES da conclusão (o que nasce ao concluir já o tem); a atividade
       // já concluída (reenvio) não regrava — depois da conclusão, quem corrige é o escritório (aba Relatórios)
       if (acompanhante && ctx.atividade.status !== "CONCLUIDA") await gravarAcompanhante(ctx, acompanhante);
-      const relogio = { em: op.em, agoraAparelho: lote.agoraAparelho };
+      const relogio = { em: op.em, agoraAparelho: lote.agoraAparelho, ...(op.vistoEm && { vistoEm: op.vistoEm }) };
       let r: ResultadoAcao<unknown>;
       if (semEquipamentoMotivo === undefined) r = await concluirAtividade(ctx, dados, relogio);
       // N13: justificou a falta de equipamento no Concluir — o mesmo núcleo da rota da OS (grava o motivo e conclui)
