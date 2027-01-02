@@ -13,10 +13,11 @@ import { STATUS_BLOQUEADOS } from "@/lib/execucao/dados";
 import { MSG_FORA_DO_ESCOPO, escopoDaSessao, filtroEscopo, type EscopoTecnico } from "@/lib/tecnico/escopo";
 import { ehDiaFuturo, msgDiaFuturo } from "@/lib/tecnico/aviso-cliente";
 import { STATUS_JA_CONCLUIDA, STATUS_TECNICO_TROCADO } from "@/lib/tecnico/offline/trava";
-import { chaveDiaBR, horaBR } from "@/lib/fuso";
+import { chaveDiaBR, horaBR, meioDiaBR } from "@/lib/fuso";
 import { toqueSemSinal } from "@/lib/execucao/sem-sinal";
 import type { RelogioDaConclusao } from "@/lib/os/conclusao-atividade";
-import { formatarData, formatarInstante } from "@/lib/utils";
+import { ultimaVisita } from "@/lib/os/visitas";
+import { formatarDataHora, formatarInstante } from "@/lib/utils";
 
 export const MSG_BLOQUEADA = "Atividade concluída: reabra a atividade para alterar a execução.";
 export const MSG_CANCELADA = "Atividade cancelada: a execução não pode ser alterada. Atualize a tela.";
@@ -169,17 +170,30 @@ export async function travaDiaFuturo(ctx: ContextoExecucao, quando: Date, relogi
 }
 
 /**
- * A visita começou sem sinal num dia e, antes de subir, o escritório a remarcou para outro: o serviço entra, e o
- * histórico da OS diz que a data nova já não precisa de ninguém. A data agendada fica como o escritório deixou.
+ * A visita começou sem sinal num dia e, antes de subir, o escritório a remarcou para outro: a data agendada volta para o
+ * dia em que foi feita (a hora é a do início), e o histórico diz de onde e para onde. Sem isto, ela seguia na Agenda do
+ * dia novo, com ninguém para ir. A data prevista da OS acompanha, como ao reagendar.
  */
 export async function registrarFeitaAntesDaRemarcacao(ctx: ContextoExecucao, inicio: Date) {
-  const a = await prisma.atividadeOs.findFirst({ where: { id: ctx.atividade.id, empresaId: ctx.empresaId }, select: { dataAgendada: true } });
-  const dia = a?.dataAgendada ? chaveDiaBR(a.dataAgendada) : null;
-  if (!dia || !ehDiaFuturo(dia, inicio)) return;
-  await prisma.osHistorico.create({ data: {
-    ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Visita iniciada antes da data remarcada",
-    detalhes: `"${ctx.atividade.titulo}": iniciada sem sinal em ${formatarData(inicio)} às ${horaBR(inicio)}. A data agendada é ${formatarInstante(a!.dataAgendada)}.`,
-  } });
+  const { id, titulo, ordemServico: { id: ordemServicoId } } = ctx.atividade;
+  const a = await prisma.atividadeOs.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { dataAgendada: true, semHorario: true } });
+  const de = a?.dataAgendada;
+  if (!a || !de || !ehDiaFuturo(chaveDiaBR(de), inicio)) return;
+  // A visita só com o dia continua sem hora
+  const para = a.semHorario ? meioDiaBR(inicio) : inicio;
+  const texto = (d: Date) => (a.semHorario ? formatarInstante(d) : formatarDataHora(d));
+  await prisma.$transaction(async (tx) => {
+    // Só a partir da data lida: o escritório que mexeu de novo nesse instante não perde a alteração
+    const { count } = await tx.atividadeOs.updateMany({ where: { id, dataAgendada: de }, data: { dataAgendada: para } });
+    if (!count) return;
+    const visitas = await tx.atividadeOs.findMany({ where: { ordemServicoId }, select: { status: true, dataAgendada: true } });
+    await tx.ordemServico.update({ where: { id: ordemServicoId }, data: { previsaoConclusao: ultimaVisita(visitas) } });
+    await tx.osHistorico.create({ data: {
+      ordemServicoId, usuarioId: ctx.usuarioId, acao: "Data da visita voltou para o dia em que foi feita",
+      detalhes: `"${titulo}": de ${texto(de)} para ${texto(para)}. Iniciada sem sinal em ${formatarInstante(inicio)} às ${horaBR(inicio)}, antes da remarcação.`,
+      alteracoes: { atividadeId: id, mudancas: [{ campo: "Data agendada", antes: texto(de), depois: texto(para) }] },
+    } });
+  });
 }
 
 /** Rotas REST da OS: guarda de permissão + contexto. */
