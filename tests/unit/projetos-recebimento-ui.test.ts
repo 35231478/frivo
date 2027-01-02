@@ -86,6 +86,18 @@ describe("o plano de recebimento", () => {
     expect(texto($("[data-pelas-medicoes]"))).toBe("Pelas medições: R$ 486.500,00");
   });
 
+  it("com aditivo aprovado e a entrada do orçamento: as linhas vêm prontas e a conta é contra o valor vigente", async () => {
+    respostas[`GET ${BASE}`] = { status: 200, corpo: PLANO({ aditivos: { valor: 8000, vigente: 494500 }, doOrcamento: [{ vencimento: "2026-12-10", valor: 145950 }, { vencimento: "2027-01-10", valor: 340550 }] }) };
+    await montar();
+    await escolher($("[data-campo-plano]"), "MISTO");
+    expect($$("[data-linha]").map((_, k) => campo(k, "valor")!.value)).toEqual(["145.950,00"]);
+    expect(texto($("[data-pelas-medicoes]"))).toBe("Pelas medições: R$ 348.550,00");
+    await escolher($("[data-campo-plano]"), "MEDICAO");
+    await escolher($("[data-campo-plano]"), "ENTRADA_PARCELAS");
+    expect($$("[data-linha]").map((_, k) => campo(k, "valor")!.value)).toEqual(["145.950,00", "340.550,00"]);
+    expect(texto($("[data-aviso-plano]"))).toBe("O plano soma R$ 486.500,00: R$ 8.000,00 abaixo do valor vigente (contrato + aditivos).");
+  });
+
   it("com aditivo aprovado, o plano usa o valor vigente: o bloco, Pelas medições, Tudo na entrega, Gerar parcelas e o aviso", async () => {
     respostas[`GET ${BASE}`] = { status: 200, corpo: PLANO({ aditivos: { valor: 8000, vigente: 494500 } }) };
     await montar();

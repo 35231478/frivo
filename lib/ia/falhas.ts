@@ -21,7 +21,6 @@ import { PEDE_AVISO_DE_ATRASO } from "@/lib/ia/pedido-atraso";
 import { PEDE_ACEITE } from "@/lib/ia/pedido-chamado";
 import { PEDE_SEPARACAO } from "@/lib/ia/pedido-separacao";
 import { valoresFalados } from "@/lib/ia/valor-falado";
-import { PEDE_AVISO_DE_ATRASO } from "@/lib/ia/pedido-atraso";
 import { semCapacidade, semPrazoNemMedida } from "@/lib/ia/orcar-fala";
 import { PEDE_CADASTRO } from "@/lib/ia/pedido-cadastro";
 import { AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha } from "@/lib/ia/falhas-mensagens";

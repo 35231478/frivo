@@ -3,6 +3,8 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { chaveHojeBR } from "@/lib/fuso";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
 import { PRESETS, permissoesTotais } from "@/lib/permissoes";
 const URL_PG = process.env.PG_TESTE_URL, SCHEMA = `teste_cosd_${process.pid}`, RAIZ = path.resolve(__dirname, "../..");
@@ -10,6 +12,7 @@ vi.setConfig({ testTimeout: 90_000 });
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("next/server", async (o) => ({ ...(await o<typeof import("next/server")>()), after: () => {} }));
+vi.mock("next/navigation", async (o) => ({ ...(await o<typeof import("next/navigation")>()), useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {} }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/email", async (o) => ({ ...(await o<typeof import("@/lib/email")>()), enviarEmail: vi.fn(async () => ({ ok: true })) }));
 const esc = () => { sessao.atual = { user: { id: "uA", name: "Ana", email: "a@x.test", empresaId: "e1", role: "ADMIN", permissoes: permissoesTotais(), tecnicoId: null } }; };
 const tec = () => { sessao.atual = { user: { id: "uT", name: "João", email: "j@x.test", empresaId: "e1", role: "TECNICO", permissoes: PRESETS.TECNICO, tecnicoId: "t1" } }; };
@@ -95,6 +98,22 @@ describe.skipIf(!URL_PG)("A compra direta para a OS entra no custo dela (Postgre
     expect(await daOs(o.id)).toEqual([["terceiros", 250]]);
     await prisma.pedidoCompraRecebimentoItem.updateMany({ where: { recebimento: { pedido: { ordemServicoId: o.id } } }, data: { quantidadeDevolvida: 1 } });
     expect(await daOs(o.id)).toEqual([["terceiros", 125]]);
+  });
+
+  it("Terceiros sai com o mesmo valor na tela da Margem de lucro e no Exportar, pela OS e pelo cliente", async () => {
+    const o = await os("parceiro na margem");
+    await servico(o.id, "Parceiro da elétrica", 1, 321.5);
+    esc();
+    const { GET } = await import("@/app/api/financeiro/relatorios/margem/route"), { MargemView } = await import("@/components/financeiro/margem-view");
+    const mes = hojeIso.slice(0, 7), { numero } = await prisma.ordemServico.findUnique({ where: { id: o.id } });
+    for (const [visao, id, rotulo] of [["os", o.id, numero], ["cliente", "c1", "Hotel"]] as const) {
+      const csv = (await (await GET(new NextRequest(`http://localhost/x?formato=csv&mes=${mes}&visao=${visao}`))).text()).split(/\r?\n/).map((l) => l.split(";"));
+      const col = csv.find((l) => l.includes("Terceiros"))!.indexOf("Terceiros"), noArquivo = csv.find((l) => l[0].includes(rotulo))![col];
+      const html = renderToStaticMarkup(createElement(MargemView, await M.margemDaEmpresa("e1", { mes, visao }) as any));
+      const linha = html.slice(html.indexOf(`data-linha-margem="${id}"`)), naTela = /data-margem="terceiros"[^>]*>([^<]+)</.exec(linha)![1];
+      expect(naTela.replace(/\./g, ""), visao).toBe(noArquivo);
+      if (visao === "os") expect(noArquivo).toBe("-321,50"); else expect(Number(noArquivo.replace(",", "."))).toBeLessThan(-321.5); // com os outros do cliente
+    }
   });
 
   it("com a nota: conta o custo do item com frete, uma vez, e a nota sem pedido não entra", async () => {
