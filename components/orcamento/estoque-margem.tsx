@@ -69,13 +69,13 @@ export function Disponivel({ quantidade, situacao, compacto = false, mostrarFalt
 }
 
 /** Custo, lucro e margem de uma linha (só renderizado para quem tem a permissão). */
-export function CustoMargemLinha({ venda, custoUnit, quantidade }: { venda: number; custoUnit: number | null | undefined; quantidade: unknown }) {
+export function CustoMargemLinha({ venda, custoUnit, quantidade, doCadastro }: { venda: number; custoUnit: number | null | undefined; quantidade: unknown; doCadastro?: boolean }) {
   if (custoUnit === undefined) return null;
   const m = margemDoItem(venda, custoUnit, quantidade);
-  if (!m) return <span className="text-ink-subtle whitespace-nowrap" data-sem-custo>Sem custo de compra</span>;
+  if (!m) return <span className="text-ink-subtle whitespace-nowrap" data-sem-custo>Sem custo</span>;
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 tabular-nums" data-custo-linha={m.custo}>
-      <span className="text-ink-muted whitespace-nowrap">Custo {formatarMoeda(m.custo)}</span>
+      <span className="text-ink-muted whitespace-nowrap">Custo {formatarMoeda(m.custo)}{doCadastro && <span data-custo-do-cadastro> (informado no cadastro)</span>}</span>
       <span className="text-ink-muted whitespace-nowrap">Lucro <span className={COR_TOM[tomDaMargem(m.margem)]}>{formatarMoeda(m.lucro)}</span></span>
       <span className={cn("whitespace-nowrap font-semibold", COR_TOM[tomDaMargem(m.margem)])} data-margem-linha={m.margem == null ? "" : m.margem.toFixed(1)}>Margem {formatarPct(m.margem)}</span>
     </span>
@@ -97,7 +97,7 @@ export function InfoProduto({ quantidade, venda, situacao, custoUnit, verCusto, 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 pb-1.5 -mt-0.5 text-[11px]" data-info-produto>
       {disp}
-      {temCusto && <CustoMargemLinha venda={venda} custoUnit={custoUnit} quantidade={quantidade} />}
+      {temCusto && <CustoMargemLinha venda={venda} custoUnit={custoUnit} quantidade={quantidade} doCadastro={situacao?.custoDoCadastro && situacao.custo === custoUnit} />}
     </div>
   );
 }
@@ -111,14 +111,14 @@ export function ResumoCustoMargem({ resumo }: { resumo: ResumoMargem }) {
     <section className="space-y-2 pt-3 border-t border-surface-border" aria-label="Custo e margem" data-resumo-margem>
       <h4 className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
         Custo e margem
-        <Dica rotulo="Custo e margem" lado="direita" texto="Visível só com permissão, nunca ao cliente. Lucro bruto é o total sem ISS e sem frete, menos o custo médio dos produtos, sem mão de obra nem impostos." />
+        <Dica rotulo="Custo e margem" lado="direita" texto="Visível só com permissão, nunca ao cliente. Lucro bruto é o total sem ISS e sem frete, menos o custo dos produtos, sem mão de obra nem impostos. Produto sem compra usa o custo informado no cadastro." />
       </h4>
       <div className="flex justify-between gap-3 text-sm"><span className="text-ink-muted">Custo (produtos e materiais)</span><span className="tabular-nums" data-valor="custo-total">{formatarMoeda(resumo.custo)}</span></div>
       <div className="flex justify-between gap-3 text-sm"><span className="text-ink-muted">Lucro bruto</span><span className={cn("tabular-nums font-semibold", COR_TOM[tom])} data-valor="lucro-total">{formatarMoeda(resumo.lucro)}</span></div>
       <div className="flex justify-between gap-3 text-sm"><span className="text-ink-muted">Margem</span><span className={cn("tabular-nums font-bold", COR_TOM[tom])} data-valor="margem-total">{falta ? "—" : formatarPct(resumo.margem)}</span></div>
       {resumo.semCusto > 0 && (
         <p className="flex items-center gap-1 text-[11px] text-atencao-texto" data-itens-sem-custo={resumo.semCusto}>
-          <AlertTriangle className="w-3 h-3" aria-hidden /> {resumo.semCusto} {resumo.semCusto === 1 ? "item sem custo de compra (fora da conta)" : "itens sem custo de compra (fora da conta)"}
+          <AlertTriangle className="w-3 h-3" aria-hidden /> {resumo.semCusto} {resumo.semCusto === 1 ? "item sem custo (fora da conta)" : "itens sem custo (fora da conta)"}
         </p>
       )}
     </section>

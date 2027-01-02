@@ -108,6 +108,14 @@ describe("Editar orçamento — estoque e margem", () => {
     expect(decodeURIComponent(pedidos[0].url.split("ids=")[1]).split(",").sort()).toEqual(["cap", "filtro", "fita", "tubo"]);
   });
 
+  it("custo que veio do cadastro: a linha diz; sem custo nenhum, 'Sem custo'", async () => {
+    const produtos = { ...SITUACAO_ADMIN.produtos, filtro: { unidade: "un", disponivel: 4, custo: 38.5, custoDoCadastro: true }, cap: { unidade: "un", disponivel: 1, custo: null } };
+    await montar(permissoesTotais(), { ...SITUACAO_ADMIN, produtos }, []);
+    const linhas = $$("[data-info-produto]").map((e) => e.textContent!.replace(/\s+/g, " "));
+    expect(linhas[0]).toMatch(/Custo R\$\s?154,00 \(informado no cadastro\)/);
+    expect(linhas[1]).toMatch(/Sem custo$/);
+  });
+
   it("com a permissão: disponível, custo, lucro e margem por produto; 'faltam' no que passa do estoque; resumo no fim", async () => {
     await montar(permissoesTotais(), SITUACAO_ADMIN, MATERIAIS);
     const linhas = $$("[data-info-produto]").map((e) => e.textContent!.replace(/\s+/g, " "));

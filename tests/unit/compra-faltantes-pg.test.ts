@@ -169,6 +169,17 @@ describe.skipIf(!URL_PG)("Compra dos faltantes do orçamento (PostgreSQL real)",
     expect(itensDe(lista[2])).toEqual([["cap", 5, null], ["gas", 2, null], ["tubo", 3, null]]);
   });
 
+  it("quem vê o custo pede já com o estimado: o da última compra; sem compra, o informado no cadastro, e o histórico diz", async () => {
+    await prisma.pedidoCompraInterno.updateMany({ where: { orcamentoId: orc }, data: { status: "CANCELADO" } });
+    await prisma.produto.update({ where: { id: "tubo" }, data: { custoInformado: 12.345 } });
+    ADMIN();
+    await post();
+    const pc = (await pedidos()).at(-1);
+    expect(pc.itens.map((i: any) => [i.produtoId, i.valorEstimado === null ? null : Number(i.valorEstimado)])).toEqual([["cap", 21], ["gas", null], ["tubo", 12.35]]);
+    expect(pc.eventos[0].detalhe).toContain("estimado pelo custo informado no cadastro: Tubo de cobre");
+    expect(pc.eventos[0].detalhe).not.toContain("Capacitor");
+  });
+
   it("OS gerada do orçamento: o pedido nasce ligado também à OS", async () => {
     await prisma.pedidoCompraInterno.updateMany({ where: { orcamentoId: orc }, data: { status: "CANCELADO" } });
     await prisma.ordemServico.create({ data: { id: "osG", empresaId: "e1", numero: "OS-1", clienteId: "c1", criadoPorId: "u1", status: "ABERTA", origem: "MANUAL", descricao: "Gerada", orcamentoOrigemId: orc } });
