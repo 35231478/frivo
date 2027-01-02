@@ -25,7 +25,7 @@ const reais = (v: number) => Math.round(v * 100) / 100;
 
 async function contaDaEmpresa(tx: Tx, empresaId: string, id: string) {
   await travarConta(tx, id);
-  const c = await tx.contaReceber.findFirst({ where: { id, empresaId, excluidaEm: null } });
+  const c = await tx.contaReceber.findFirst({ where: { id, empresaId, excluidaEm: null }, include: { lancamento: { select: { medicaoId: true, projetoId: true } } } });
   if (!c) throw new ErroConta(404, "Conta não encontrada. Atualize a página.");
   return c;
 }

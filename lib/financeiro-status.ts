@@ -67,8 +67,18 @@ function badge(chave: StatusVisual["chave"], label: string, diasAtraso = 0): Sta
  */
 export const contaDeFatura = (c: { medicaoId?: string | null; lancamento?: { medicaoId?: string | null } | null }): boolean => !!(c.medicaoId ?? c.lancamento?.medicaoId);
 
-/** `faturada`: a conta vem de uma fatura (contaDeFatura) */
-export function statusVisualReceber(status: string, dataVencimento: Date | string | null, agora: Date = new Date(), faturada = false): StatusVisual {
+/** O que diz se a conta, mesmo PREVISTO no banco, vence como qualquer cobrança */
+export interface OrigemDaCobranca { medicaoId?: string | null; projetoId?: string | null; lancamento?: { medicaoId?: string | null; projetoId?: string | null } | null }
+/** A conta do plano de recebimento da obra (a dela ou, na parcela, a do lançamento) */
+export const contaDeObra = (c: OrigemDaCobranca): boolean => !!(c.projetoId ?? c.lancamento?.projetoId);
+/**
+ * A cobrança combinada com o cliente: a de fatura e a da obra (coordenação, 02/01/2027, como no Conta Azul). Passou da
+ * data, é vencida em todo lugar, com ou sem a nota. A previsão do contrato que ninguém faturou continua Previsto.
+ */
+export const cobrancaCombinada = (c: OrigemDaCobranca): boolean => contaDeFatura(c) || contaDeObra(c);
+
+/** `combinada`: a conta vem de uma fatura ou da obra (cobrancaCombinada) */
+export function statusVisualReceber(status: string, dataVencimento: Date | string | null, agora: Date = new Date(), combinada = false): StatusVisual {
   // Conta a receber quitada se diz "Recebido" (o mesmo do card "Recebidos" e do "Recebido em parte")
   if (status === "RECEBIDO") return badge("PAGO", "Recebido");
   if (status === "CANCELADO") return badge("CANCELADO", "Cancelado");
@@ -79,9 +89,9 @@ export function statusVisualReceber(status: string, dataVencimento: Date | strin
   // O saldo foi para uma renegociação (a cobrança nova está na lista): não é "vencido"
   if (status === "RENEGOCIADO") return badge("RENEGOCIADO", "Renegociada");
   // C6/F5: previsão de contrato ainda não faturada NÃO é cobrança vencida — o selo
-  // "Vencido" (e a linha vermelha) só valem para conta liberada (A_RECEBER/ATRASADO) ou de fatura.
+  // "Vencido" (e a linha vermelha) só valem para conta liberada (A_RECEBER/ATRASADO), de fatura ou da obra.
   const dias = diasAteVencimento(dataVencimento, agora);
-  if (status === "PREVISTO" && !(faturada && dias !== null && dias < 0)) return badge("PREVISTO", "Previsto");
+  if (status === "PREVISTO" && !(combinada && dias !== null && dias < 0)) return badge("PREVISTO", "Previsto");
   if (dias === null) return badge("PREVISTO", "Previsto");
   if (dias < 0) return badge("VENCIDO", `Vencido ${-dias} ${-dias === 1 ? "dia" : "dias"}`, -dias);
   if (dias === 0) return badge("VENCE_HOJE", "Vence hoje");
@@ -100,14 +110,14 @@ export type CardEmAberto = (typeof CARDS_EM_ABERTO)[number];
  * Contas a receber e do filtro que o card liga (no banco: lib/listas/filtros › condCardPeriodoReceber). Cada conta em
  * aberto cai em UM card só: ATRASADO e a liberada de vencimento passado em "Vencidos"; a que vence hoje, a previsão
  * inclusive, em "Vencem hoje"; o resto em "A vencer" (a sem data e a previsão de outro dia, que não é cobrança
- * vencida: C6/F5; a de fatura é, em "Vencidos"). null = não está em aberto.
+ * vencida: C6/F5; a de fatura e a da obra são, em "Vencidos"). null = não está em aberto.
  */
-export function cardEmAbertoReceber(status: string, dataVencimento: Date | string | null, agora: Date = new Date(), faturada = false): CardEmAberto | null {
+export function cardEmAbertoReceber(status: string, dataVencimento: Date | string | null, agora: Date = new Date(), combinada = false): CardEmAberto | null {
   if (!(STATUS_RECEBER_EM_ABERTO as readonly string[]).includes(status)) return null;
   if (status === "ATRASADO") return "VENCIDO";
   const dias = diasAteVencimento(dataVencimento, agora);
   if (dias === 0) return "VENCE_HOJE";
-  if ((status === "A_RECEBER" || faturada) && dias !== null && dias < 0) return "VENCIDO";
+  if ((status === "A_RECEBER" || combinada) && dias !== null && dias < 0) return "VENCIDO";
   return "A_VENCER";
 }
 
