@@ -24,6 +24,7 @@ import { executarBanco } from "@/app/api/ia/acoes/executar-banco";
 import { executarConjunto } from "@/app/api/ia/acoes/cadastro-conjunto";
 import type { DadosDoConjunto } from "@/lib/ia/cadastro-conjunto-server";
 import { executarCobranca } from "@/app/api/ia/acoes/executar-cobranca";
+import { executarEnvioDoOrcamento } from "@/app/api/ia/acoes/enviar-orcamento";
 import { executarAvisoDeAtraso } from "@/app/api/ia/acoes/avisar-atraso";
 import { executarFecharOs, fechamentoSchema } from "@/app/api/ia/acoes/fechar-os";
 import { edicaoOrcarSchema, produtoConfirmado } from "@/app/api/ia/acoes/orcar";
@@ -105,6 +106,7 @@ const ROTULO: Record<TipoAcao, string> = {
   enviar_contador: "Enviar o mês ao contador",
   fechar_os: "Fechamento da OS",
   avisar_atraso: "Avisar o cliente do atraso",
+  enviar_orcamento: "Enviar o orçamento ao cliente",
 };
 /** Por onde a pessoa pediu e confirmou: o cartão da tela, a conversa do WhatsApp ou o link que ela mandou (lib/whatsapp/comando) */
 const notaHistorico = () => (canalDoServidor() === "whatsapp" ? "Pelo WhatsApp, com confirmação na conversa."
@@ -214,6 +216,7 @@ async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string, { ca
   const grupo4 = (await executarBanco(c, ctx, ajuda)) ?? (await executarCobranca(c, ctx, ajuda));
   if (grupo4) return grupo4;
   const d = c.dados as Record<string, any>;
+  if (c.tipo === "enviar_orcamento") return executarEnvioDoOrcamento(c, ctx, base);
   if (c.tipo === "avisar_atraso") return executarAvisoDeAtraso(c, ctx, notaHistorico());
   if (c.tipo === "fechar_os") return executarFecharOs(d, fechamento, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), grupo4: ajuda, erroDa, nota: notaHistorico(), anotar });
   if (c.tipo === "criar_os") return executarAbrirOs(d, edicao, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: notaHistorico() });

@@ -16,6 +16,7 @@
 import { falaDespesa } from "@/lib/ia/pedido-despesa";
 import { normalizarFala } from "@/lib/ia/contar";
 import { semEntrada } from "@/lib/ia/entrada-da-fala";
+import { PEDE_ENVIO_DO_ORCAMENTO } from "@/lib/ia/pedido-envio";
 import { PEDE_AVISO_DE_ATRASO } from "@/lib/ia/pedido-atraso";
 import { valoresFalados } from "@/lib/ia/valor-falado";
 import { semCapacidade, semPrazoNemMedida } from "@/lib/ia/orcar-fala";
@@ -147,6 +148,7 @@ const PEDIDO: Record<string, Pick<RegExp, "test">> = {
     // Só o serviço e o aparelho ou a quantidade, sem verbo: "instalação de 3 splits de 12 mil na clínica". Pergunta não vale
     String.raw`^(?!.*\?)(?:.{0,60}\b(?:quer|pediu|pede|preciso de|precisa de) (?:a |uma? )?)?(?:\d+ )?(?:(?:des|re)?instala[crs]\w*|higieniza[crs]\w*|limpe[zs]a\w*|limpar|manuten[cs]\w*|troca)\b.{0,40}?(?:\b\d+\b|\bsplits?\b|\bcassetes?\b|\bar[- ]condicionado|\baparelhos?\b)`,
   ].join("|")),
+  preparar_envio_orcamento: PEDE_ENVIO_DO_ORCAMENTO,
   preparar_aprovacao: /\b(aprov(a|ar|e|ou|o|aram|ado)|aceit(a|ar|e|ou|aram|o)|autoriz(ou|aram|ado)|fechou|topou)\b/,
   preparar_os_orcamento: /\b([gj]er[ae]\w*|abr[aei]\w*|cri[ae]r?|fa[czs]\w*|vir[ae]r?|transform\w*)\b.{0,50}\bor[cs]\w*ment\w*/,
   preparar_faturamento_os: /\bfatur(a|ar|e|em)\b|\bcobr(a|ar|e)\b/,

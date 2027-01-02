@@ -25,6 +25,7 @@ export const TIPOS_ACAO = [
   "fechar_os",
   // O dia a dia pela conversa: avisar o cliente do atraso de hoje
   "avisar_atraso",
+  "enviar_orcamento",
 ] as const;
 export type TipoAcao = (typeof TIPOS_ACAO)[number];
 

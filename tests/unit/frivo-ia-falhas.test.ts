@@ -149,7 +149,7 @@ describe("ação que ninguém pediu", () => {
     for (const acao of ["preparar_despesa", "preparar_baixa", "preparar_estorno", "preparar_vencimento", "preparar_agendamento",
       "preparar_troca_tecnico", "preparar_os_pmoc", "preparar_visita", "preparar_cancelamento_visita", "preparar_ajuste_os", "preparar_comentario",
       "preparar_despesa_os", "preparar_orcamento", "preparar_aprovacao", "preparar_os_orcamento", "preparar_faturamento_os", "preparar_cliente", "preparar_local", "preparar_equipamento", "preparar_renovacao",
-      "preparar_transferencia", "preparar_extrato", "preparar_boleto", "preparar_nota", "preparar_acordo", "preparar_mudanca_conta", "preparar_contador"]) {
+      "preparar_transferencia", "preparar_extrato", "preparar_boleto", "preparar_nota", "preparar_acordo", "preparar_mudanca_conta", "preparar_contador", "preparar_envio_orcamento"]) {
       for (const f of ["Resumo da OS-108", "Quais contas a pagar vencem esta semana?", "o que tenho a receber este mês?", "ok"]) {
         expect(acaoSemPedido(acao, {}, [f]), `${acao}: ${f}`).toMatch(/não pediu/);
       }
