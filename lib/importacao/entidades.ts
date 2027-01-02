@@ -613,22 +613,22 @@ export function normalizarTensao(t: string | undefined): string | undefined {
 const formatarBtu = (n: number) => `${Math.round(n).toLocaleString("pt-BR")} BTU/h`;
 const formatarTr = (n: number) => `${String(Math.round(n * 100) / 100).replace(".", ",")} TR`;
 /**
- * Capacidade no formato do cadastro ("12.000 BTU/h", "5 TR"): "12000", "12.000 btu", "36.000 BTUs",
+ * Capacidade no formato do cadastro ("12.000 BTU/h", "5 TR", "10 HP", "28 kW"): "12000", "12.000 btu", "36.000 BTUs",
  * "5 TR", "7,5 tr". Número sem unidade: de 1.000 para cima é BTU/h; abaixo, não dá para saber → erro.
  */
 export function lerCapacidade(v: Celula): { valor?: string; erro?: string } {
   if (v == null || (typeof v === "string" && !v.trim())) return {};
-  if (typeof v === "number") return v >= 1000 ? { valor: formatarBtu(v) } : { erro: `capacidade: “${v}” sem unidade. Escreva BTU ou TR (ex.: 12.000 BTU, 5 TR).` };
+  if (typeof v === "number") return v >= 1000 ? { valor: formatarBtu(v) } : { erro: `capacidade: “${v}” sem unidade. Escreva BTU, TR, HP ou kW (ex.: 12.000 BTU, 5 TR, 10 HP).` };
   const t = String(v).trim();
-  const m = t.match(/^([\d.,\s]+?)\s*(btu\/?h?|btus|tr|ton|toneladas?|hp)?\.?$/i);
+  const m = t.match(/^([\d.,\s]+?)\s*(btu\/?h?|btus|tr|ton|toneladas?|hp|kw)?\.?$/i);
   const n = m ? numero(m[1].replace(/\s/g, "")) : undefined;
-  if (!m || n === undefined || Number.isNaN(n) || n <= 0) return { erro: `capacidade: “${t}” não é uma capacidade (ex.: 12.000 BTU, 5 TR).` };
+  if (!m || n === undefined || Number.isNaN(n) || n <= 0) return { erro: `capacidade: “${t}” não é uma capacidade (ex.: 12.000 BTU, 5 TR, 10 HP).` };
   const un = (m[2] ?? "").toLowerCase();
   if (un.startsWith("btu")) return { valor: formatarBtu(n) };
-  // VRF: a etiqueta traz a potência em HP, e o cadastro guarda como veio (não há conversão única para BTU)
-  if (un === "hp") return { valor: `${String(n).replace(".", ",")} HP` };
+  // VRF: a etiqueta traz HP ou kW, e o cadastro guarda como veio (não há conversão única para BTU)
+  if (un === "hp" || un === "kw") return { valor: `${String(n).replace(".", ",")} ${un === "hp" ? "HP" : "kW"}` };
   if (un) return { valor: formatarTr(n) };
-  return n >= 1000 ? { valor: formatarBtu(n) } : { erro: `capacidade: “${t}” sem unidade. Escreva BTU ou TR (ex.: 12.000 BTU, 5 TR).` };
+  return n >= 1000 ? { valor: formatarBtu(n) } : { erro: `capacidade: “${t}” sem unidade. Escreva BTU, TR, HP ou kW (ex.: 12.000 BTU, 5 TR, 10 HP).` };
 }
 /** Série e patrimônio/TAG comparados sem espaços, hífens, pontos, barras e maiúsculas ("LGX-0001" = "lgx 0001") */
 export const chaveCodigo = (t: string) => t.replace(/[\s\-./_]+/g, "").toUpperCase();
@@ -664,7 +664,7 @@ const equipamentos: DefImportacao = {
     { chave: "tipo", titulo: "tipo", ajuda: "Tipo do equipamento (split, cassete, piso-teto, VRF…). Vazio = Outro, ao criar.", exemplo: "Split Hi-Wall (parede)", apelidos: ["tipo_equipamento", "categoria", "tipo_de_equipamento", "tipo_do_equipamento"] },
     { chave: "marca", titulo: "marca", ajuda: "Marca / fabricante. Vazia no equipamento novo: completar na visita", exemplo: "LG", apelidos: ["fabricante"] },
     { chave: "modelo", titulo: "modelo", ajuda: "Modelo. Vazio no equipamento novo: completar na visita", exemplo: "S4-Q12JA3WF" },
-    { chave: "capacidade", titulo: "capacidade", ajuda: "Com a unidade: 12.000 BTU ou 5 TR (só o número, de 1.000 para cima, é BTU)", exemplo: "12.000 BTU", apelidos: ["btu", "btus", "capacidade_btu", "potencia_btu", "tr"] },
+    { chave: "capacidade", titulo: "capacidade", ajuda: "Com a unidade: 12.000 BTU, 5 TR, 10 HP ou 28 kW (só o número, de 1.000 para cima, é BTU)", exemplo: "12.000 BTU", apelidos: ["btu", "btus", "capacidade_btu", "potencia_btu", "tr"] },
     { chave: "fluido", titulo: "fluido", ajuda: "Fluido refrigerante (R410A, R32, R22…)", exemplo: "R410A", apelidos: ["gas", "gas_refrigerante", "refrigerante"] },
     { chave: "tensao", titulo: "tensao", ajuda: "Tensão (127V, 220V, 380V…)", exemplo: "220V", apelidos: ["voltagem", "tensao_v"] },
     { chave: "ambiente", titulo: "ambiente", ajuda: "Onde fica: sala, recepção, CPD…", exemplo: "Recepção", apelidos: ["sala", "localizacao", "local", "ambiente_local"] },

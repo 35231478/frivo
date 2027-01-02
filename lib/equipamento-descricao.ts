@@ -1,3 +1,4 @@
+import { lerNumeroEUnidade } from "@/lib/equipamento/capacidade";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 
 /**
@@ -7,16 +8,17 @@ import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
  * Arquivo puro: pode ser usado no servidor e no cliente.
  */
 
-/** "48000 BTU/h" → "48.000 BTU/h"; "48000" → "48.000 BTU/h"; "5 TR" fica igual. */
+/** "48000 BTU/h" → "48.000 BTU/h"; "48000" → "48.000 BTU/h"; "5 TR", "10 HP" e "28 kW" ficam iguais. */
 export function formatarCapacidade(cap: string | null | undefined): string | null {
   const txt = (cap ?? "").trim();
   if (!txt) return null;
-  const m = /^([\d.,]+)\s*(BTU\/h|BTU|TR)?$/i.exec(txt);
+  const m = lerNumeroEUnidade(txt);
   if (!m) return txt;
-  const unidade = (m[2] ?? "BTU/h").toUpperCase() === "TR" ? "TR" : "BTU/h";
-  const num = Number(m[1].replace(/\./g, "").replace(",", "."));
+  const { unidade } = m;
+  // Em TR, HP e kW o ponto pode ser a casa decimal ("7.5"); em BTU/h é sempre o milhar
+  const num = Number(unidade !== "BTU/h" && /^\d+\.\d{1,2}$/.test(m.numero) ? m.numero : m.numero.replace(/\./g, "").replace(",", "."));
   if (!Number.isFinite(num)) return txt;
-  const valor = unidade === "TR" ? num.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) : Math.round(num).toLocaleString("pt-BR");
+  const valor = unidade !== "BTU/h" ? num.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) : Math.round(num).toLocaleString("pt-BR");
   return `${valor} ${unidade}`;
 }
 

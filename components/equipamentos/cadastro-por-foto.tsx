@@ -20,6 +20,7 @@ import { AvisoSerieDuplicada, type ItemLeva } from "@/components/equipamentos/av
 import { SlotFoto } from "@/components/ui/slot-foto";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { toast } from "@/components/ui/avisos";
+import { exemploCapacidade, UNIDADES_CAPACIDADE } from "@/lib/equipamento/capacidade";
 import { urlQrDoEquipamento } from "@/lib/equipamento/qr";
 import { useModulos } from "@/components/providers/modulos-provider";
 
@@ -339,9 +340,9 @@ export function CadastroPorFoto() {
       return (
         <div className="flex gap-2">
           <Input aria-label="Capacidade" value={v} onChange={(e) => set("capacidade_valor", e.target.value)} inputMode="decimal"
-            placeholder={valores.capacidade_unidade === "TR" ? "Ex: 5" : "Ex: 12000"} className={cls} />
+            placeholder={exemploCapacidade(valores.capacidade_unidade)} className={cls} />
           <Select aria-label="Unidade da capacidade" value={valores.capacidade_unidade || "BTU/h"} onChange={(e) => set("capacidade_unidade", e.target.value)} className="w-28 shrink-0">
-            <option value="BTU/h">BTU/h</option><option value="TR">TR</option>
+            {UNIDADES_CAPACIDADE.map((u) => <option key={u} value={u}>{u}</option>)}
           </Select>
         </div>
       );

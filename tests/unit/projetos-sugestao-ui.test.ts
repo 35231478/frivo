@@ -143,7 +143,7 @@ describe("o PMOC obrigatório por lei no cartão", () => {
     expect(dica.getAttribute("aria-label")).toBe("Ajuda: PMOC obrigatório");
     expect(texto(document.getElementById(dica.getAttribute("aria-describedby")!))).toBe("Lei 13.589/2018 e Portaria 3.523/1998: sistemas a partir de 60.000 BTU/h precisam de PMOC.");
     expect(texto($("[data-total-local]"))).toBe("Total no local: 72.000 BTU/h");
-    expect(texto($("[data-sem-capacidade]"))).toBe("3 equipamentos sem capacidade cadastrada");
+    expect(texto($("[data-sem-capacidade]"))).toBe("3 equipamentos sem capacidade em BTU/h ou TR");
     // Os botões e o texto não mudam
     expect(texto($("[data-sugestao-texto]"))).toBe("3 equipamentos instalados sem contrato de manutenção nem plano PMOC");
     expect(botoesDoCartao().filter((b) => b !== "")).toEqual(["Criar contrato de manutenção", "Criar plano PMOC", "Agora não"]);
@@ -154,7 +154,7 @@ describe("o PMOC obrigatório por lei no cartão", () => {
     expect($("[data-selo-pmoc-obrigatorio]")).toBeTruthy();
     expect($("[data-sem-capacidade]")).toBeNull();
     await abrirObra(OBRIGATORIO({ semCapacidade: 1 }));
-    expect(texto($("[data-sem-capacidade]"))).toBe("1 equipamento sem capacidade cadastrada");
+    expect(texto($("[data-sem-capacidade]"))).toBe("1 equipamento sem capacidade em BTU/h ou TR");
   });
 
   it("abaixo do limite: sem selo nem total; o aviso dos sem capacidade aparece (pode ser o que falta para chegar ao limite)", async () => {
@@ -164,7 +164,7 @@ describe("o PMOC obrigatório por lei no cartão", () => {
     expect($("[data-selo-pmoc-obrigatorio]")).toBeNull();
     expect($("[data-sugestao-obra] [data-dica]")).toBeNull();
     expect($("[data-total-local]")).toBeNull();
-    expect(texto($("[data-sem-capacidade]"))).toBe("2 equipamentos sem capacidade cadastrada");
+    expect(texto($("[data-sem-capacidade]"))).toBe("2 equipamentos sem capacidade em BTU/h ou TR");
     // Sem nenhum sem capacidade, o cartão fica exatamente como antes
     await abrirObra(SUGESTAO({ semCapacidade: 0 }));
     expect($("[data-sem-capacidade]")).toBeNull();
