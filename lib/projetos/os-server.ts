@@ -148,6 +148,13 @@ export async function gerarOs(projetoId: string, ator: AtorObra, d: { etapas: Aj
     const { criar, previa } = planoDeGeracao(etapas, dias, o.existentes, hojeISO(agora));
     if (criar.length > MAX_OS_POR_GERACAO) throw new ErroProjeto(null, `São ${criar.length} OS de uma vez; o limite é ${MAX_OS_POR_GERACAO}. Gere por etapa.`, 409);
     const feriados = feriadosNasEtapas(etapas, dias, hojeISO(agora));
+    // Quem foi escolhido não pode executar: a prévia avisa antes (a OS nasceria sem técnico e o motivo ficaria só no histórico)
+    for (const p of previa) {
+      const e = etapas.find((x) => x.id === p.etapaId)!;
+      if (!p.novas || !e.tipoOsId || !(e.tecnicoId || e.equipeId)) continue;
+      const c = await composicaoParaGerar(tx, ator.empresaId, { tecnicoId: e.tecnicoId, equipeId: e.equipeId }, e.tipoOsId);
+      if ("motivo" in c) p.semTecnico = c.motivo;
+    }
     if (!d.confirmar) return { previa, total: criar.length, feriados, criadas: [] as { id: string; numero: string }[] };
     // Os ajustes feitos na tela ficam na etapa e na obra (com a trilha)
     for (const a of d.etapas) {

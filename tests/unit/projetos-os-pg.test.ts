@@ -125,6 +125,18 @@ describe.skipIf(!URL_PG)("Projetos O-1, PR B — as OS da obra (PostgreSQL real)
       expect(os.map((o: any) => o.prazoExecucao.toISOString().slice(0, 10))).toContain("2026-12-05");
       expect(await prisma.projeto.findUnique({ where: { id: obra }, select: { incluiSabado: true, incluiDomingo: true } })).toEqual({ incluiSabado: true, incluiDomingo: false });
     });
+    it("quem foi escolhido não pode fazer o tipo de OS: a prévia avisa antes de gerar (a OS nasceria sem técnico)", async () => {
+      await prisma.tipoOs.create({ data: { id: "toPressao", empresaId: "e1", nome: "Teste de pressão", exigeEquipamento: false } });
+      const e = await etapaDe();
+      const apta = await gerar([{ id: e }]);
+      expect(apta.json.previa[0].semTecnico ?? null).toBeNull();
+      const r = await gerar([{ id: e, tipoOsId: "toPressao" } as any]);
+      expect(r.json.previa[0]).toMatchObject({ novas: 6, problema: null });
+      expect(r.json.previa[0].semTecnico).toMatch(/Norte|Lia|Beto/);
+      const c = await gerar([{ id: e, tipoOsId: "toPressao" } as any], { confirmar: true });
+      expect(c.status).toBe(201);
+      expect(new Set((await prisma.atividadeOs.findMany({ select: { tecnicoId: true } })).map((a: any) => a.tecnicoId))).toEqual(new Set([null]));
+    });
     it("feriado nacional e feriado da empresa não ganham OS; a prévia mostra os dois; o de outra empresa não conta", async () => {
       await prisma.feriado.createMany({ data: [
         { empresaId: "e1", data: new Date("2026-12-29T00:00:00Z"), nome: "Aniversário da cidade (fictício)", todoAno: true },

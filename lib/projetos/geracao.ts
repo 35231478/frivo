@@ -77,7 +77,7 @@ export function feriadosNasEtapas(etapas: readonly Pick<EtapaParaGerar, "dataIni
   return [...new Set(dias)].filter((d) => d >= hoje && diaPermitido(d, semFeriado) && obra.ehFeriado!(d)).sort();
 }
 
-export interface PreviaEtapa { etapaId: string; nome: string; novas: number; jaGeradas: number; primeira: string | null; ultima: string | null; problema: string | null }
+export interface PreviaEtapa { etapaId: string; nome: string; novas: number; jaGeradas: number; primeira: string | null; ultima: string | null; problema: string | null; /** Por que as OS nascem sem técnico (a equipe ou o técnico não pode) */ semTecnico?: string | null }
 
 /** O que falta criar: as chaves planejadas que ainda não existem para a etapa (gerar de novo não duplica) */
 export function planoDeGeracao(etapas: readonly EtapaParaGerar[], obra: DiasDaObra, existentes: readonly { etapaId: string | null; chave: string | null }[], hoje: string) {
