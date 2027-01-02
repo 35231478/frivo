@@ -19,6 +19,7 @@ import { mostrarEspecialidades } from "@/lib/relatorio-os/dados";
 
 import { agendarPush, notificarAtribuicao } from "@/lib/push/eventos";
 import { notificarSaidaDaVisita } from "@/lib/push/saida-visita";
+import { registrarSaidaDaAtividade } from "@/lib/execucao/saida-atividade";
 
 export class ErroTecnicos extends Error {}
 
@@ -142,6 +143,9 @@ export async function gravarTecnicos(
   await tx.atividadePresente.deleteMany({ where: { atividadeId, tecnicoId: { notIn: ficam } } });
   const novos = [r.responsavel, ...r.outros].filter((t): t is string => !!t && !jaEstavam.has(t));
   if (novos.length && opcoes.avisarEntrada !== false) agendarPush(() => notificarAtribuicao(atividadeId, novos));
+  // Quem saiu pode estar sem sinal, com a visita feita no celular: as fotos e as respostas dele ainda entram
+  const sairam = [...jaEstavam].filter((t): t is string => !!t && !ficam.includes(t));
+  if (antes) await registrarSaidaDaAtividade(tx, antes.empresaId, atividadeId, sairam);
   // Quem saiu também é avisado, para não ir ao cliente à toa (relê a atividade, como o de cima)
   if (antes && opcoes.avisarSaida !== false) {
     for (const tecnicoId of jaEstavam) {
