@@ -11,6 +11,7 @@ import { permissoesTotais, permissoesVazias, type Permissoes } from "@/lib/permi
 import { definirArmazenamento } from "@/lib/arquivos/armazenamento";
 import { armazenamentoEmMemoria } from "@/lib/arquivos/memoria";
 import { HTML, PDF } from "./arquivos-exemplo";
+import { semTravar } from "./helpers/sem-travar";
 
 const URL_PG = process.env.PG_TESTE_URL;
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 180_000 });
@@ -232,7 +233,7 @@ describe.skipIf(!URL_PG)("Localizações (PostgreSQL real)", () => {
     await (await import("@/lib/importacao/lotes")).desfazerLote("lote1", { empresaId: "e1", usuarioId: "u1", pode: () => true } as any);
     expect(await prisma.unidade.count({ where: { id: "l11" } })).toBe(0);
     psql(["-f", ARQUIVO]); psql(["-f", ARQUIVO]);
-    const falta = execFileSync(prismaBin, ["migrate", "diff", "--from-url", url, "--to-schema-datamodel", "prisma/schema.prisma", "--script"], { cwd: RAIZ, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
+    const falta = await semTravar(prismaBin, ["migrate", "diff", "--from-url", url, "--to-schema-datamodel", "prisma/schema.prisma", "--script"], { cwd: RAIZ });
     expect(falta).not.toMatch(/unidade_anexos|unidade_alteracoes/);
   });
 });

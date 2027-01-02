@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { semTravar } from "./helpers/sem-travar";
 
 const URL = process.env.PG_TESTE_URL;
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
@@ -40,8 +41,8 @@ describe.skipIf(!URL)("no PostgreSQL", () => {
   it("quem já existe começa ligado, o resto da linha não muda e rodar de novo não desfaz a escolha", () => {
     expect(sql(`SELECT id, orcamento_pagamento_no_link, os_exigir_foto FROM configuracoes ORDER BY id`).split("\n")).toEqual(["cfg1|t|t", "cfg2|f|f"]);
   });
-  it("é o que o Prisma espera (migrate diff vazio)", () => {
-    const diff = execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["migrate", "diff", "--from-url", urlDo, "--to-schema-datamodel", "prisma/schema.prisma", "--script"], { cwd: RAIZ, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, DATABASE_URL: urlDo } });
+  it("é o que o Prisma espera (migrate diff vazio)", async () => {
+    const diff = await semTravar(path.join(RAIZ, "node_modules/.bin/prisma"), ["migrate", "diff", "--from-url", urlDo, "--to-schema-datamodel", "prisma/schema.prisma", "--script"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: urlDo } });
     expect(diff.split("\n").filter((l) => l.trim() && !l.trim().startsWith("--"))).toEqual([]);
   });
 });

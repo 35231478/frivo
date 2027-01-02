@@ -8,6 +8,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
+import { semTravar } from "./helpers/sem-travar";
 
 const URL = process.env.PG_TESTE_URL;
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
@@ -48,9 +49,9 @@ describe.skipIf(!URL)("SQL de produção: Leva J — jornada em faixas e especia
       INSERT INTO configuracoes (id, empresa_id) VALUES ('cfg2', 'e2');`);
     expect(sql(`SELECT mostrar_especialidades_tecnico FROM configuracoes WHERE id = 'cfg2'`)).toBe("t");
   });
-  it("dá exatamente o que o Prisma espera (migrate diff vazio)", () => {
-    const diff = execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["migrate", "diff", "--from-url", urlDo(SCHEMA), "--to-schema-datamodel", "prisma/schema.prisma", "--script"],
-      { cwd: RAIZ, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, DATABASE_URL: urlDo(SCHEMA) } });
+  it("dá exatamente o que o Prisma espera (migrate diff vazio)", async () => {
+    const diff = await semTravar(path.join(RAIZ, "node_modules/.bin/prisma"), ["migrate", "diff", "--from-url", urlDo(SCHEMA), "--to-schema-datamodel", "prisma/schema.prisma", "--script"],
+      { cwd: RAIZ, env: { ...process.env, DATABASE_URL: urlDo(SCHEMA) } });
     expect(diff.split("\n").filter((l) => l.trim() && !l.trim().startsWith("--"))).toEqual([]);
   });
 });

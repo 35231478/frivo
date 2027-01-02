@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { lerCsv } from "@/lib/folha/planilha";
+import { semTravar } from "./helpers/sem-travar";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_exportar_dados_${process.pid}`;
@@ -457,7 +458,7 @@ describe.skipIf(!URL_PG)("Exportar dados da empresa — PostgreSQL real", () => 
     console.log(`[volume] ${N + 1} contas a pagar em ${ms} ms, ${chamadas.length} consultas, zip de ${(bytes.length / 1024).toFixed(0)} KB`);
   });
 
-  it("o SQL de produção (o de 09/02 e o da exportação em segundo plano): 2×, aditivo, igual ao Prisma", () => {
+  it("o SQL de produção (o de 09/02 e o da exportação em segundo plano): 2×, aditivo, igual ao Prisma", async () => {
     const s2 = `${SCHEMA}_sql`;
     const urlS2 = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${s2}`;
     execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${s2} CASCADE; CREATE SCHEMA ${s2};`], { stdio: "pipe" });
@@ -481,8 +482,8 @@ describe.skipIf(!URL_PG)("Exportar dados da empresa — PostgreSQL real", () => 
       psql(["-c", "DELETE FROM empresas WHERE id = 'e9'"]);
       expect(psql(["-c", "SELECT count(*) FROM exportacoes_dados"])).toBe("0");
       expect(psql(["-c", "SELECT (SELECT count(*) FROM exportacoes_dados_downloads) + (SELECT count(*) FROM exportacoes_dados_partes)"])).toBe("0");
-      const diff = execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["migrate", "diff", "--from-url", urlS2, "--to-schema-datamodel", "prisma/schema.prisma", "--script"],
-        { cwd: RAIZ, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, DATABASE_URL: urlS2 } });
+      const diff = await semTravar(path.join(RAIZ, "node_modules/.bin/prisma"), ["migrate", "diff", "--from-url", urlS2, "--to-schema-datamodel", "prisma/schema.prisma", "--script"],
+        { cwd: RAIZ, env: { ...process.env, DATABASE_URL: urlS2 } });
       expect(diff.split("\n").filter((l) => l.trim() && !l.trim().startsWith("--"))).toEqual([]);
       const comandos = readFileSync(SQL, "utf8").split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
       // "ON DELETE/UPDATE CASCADE" é da chave estrangeira; fora disso, nada apaga, atualiza ou altera outra tabela

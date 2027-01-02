@@ -561,7 +561,8 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - o e-mail que falha devolve também a data e a anotação do retorno (#2775 com o #2756);
   - empresa em todas as consultas novas (#2781, #2791, #2794), próximo passo em três mensagens (#2780, #2784 e #2787) e "Editar retorno" no menu, como no glossário (#2775);
   - na tela da OS, os nomes dos equipamentos (#2773) saem na mesma leitura das demais, e a tela não espera mais uma ida ao banco;
-  - 14 arquivos de teste acompanham o que os PRs mudaram, quase todos pelo documento novo do orçamento (#2774).
+  - 14 arquivos de teste acompanham o que os PRs mudaram, quase todos pelo documento novo do orçamento (#2774);
+  - a comparação do banco com o Prisma, em 68 arquivos de teste, não trava mais o processo do teste. Na CI do #2795, uma máquina lenta levou mais de 60 s nela, e um grupo caiu com todos os testes verdes.
 - **Cruzamentos com teste:**
   - do modelo até a OS: equipamento no item, envio, aprovação pelo link com dias indicados e entrada paga. O rascunho nunca mostra pagamento (#2773, #2774, #2775, #2787, #2789 e #2755);
   - OS gerada depois da obra, entrega e primeira preventiva um período depois (#2780, #2782 e #2788);

@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
+import { semTravar } from "./helpers/sem-travar";
 
 const URL_PG = process.env.PG_TESTE_URL;
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 180_000 });
@@ -192,7 +193,7 @@ describe.skipIf(!URL_PG)("lote 1 da comparação com o Field (PostgreSQL real)",
     expect(psql(["-c", "SELECT coalesce(corpo, 'NULO') || ' ' || favorito FROM push_envios WHERE chave = 'sem-sql'"])).toBe("NULO true");
     await prisma.$disconnect();
     expect(await n.listarNotificacoes(ana, { aba: "favoritas" })).toMatchObject({ naoLidas: 0, itens: [{ titulo: "Antes", lida: true }] });
-    const diff = execFileSync(prismaBin, ["migrate", "diff", "--from-url", url, "--to-schema-datamodel", "prisma/schema.prisma", "--script"], { cwd: RAIZ, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, DATABASE_URL: url } });
+    const diff = await semTravar(prismaBin, ["migrate", "diff", "--from-url", url, "--to-schema-datamodel", "prisma/schema.prisma", "--script"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url } });
     expect(diff.split("\n").filter((x) => x.trim() && !x.trim().startsWith("--"))).toEqual([]);
   });
 });

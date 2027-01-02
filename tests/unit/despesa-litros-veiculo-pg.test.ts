@@ -17,6 +17,7 @@ import { NextRequest } from "next/server";
 import { PRESETS, permissoesTotais } from "@/lib/permissoes";
 import { chaveHojeBR, diaCivilDeChave, inicioHojeBR } from "@/lib/fuso";
 import { SEM_OS } from "@/lib/tecnico/despesas";
+import { semTravar } from "./helpers/sem-travar";
 
 vi.hoisted(() => {
   const noBrasil = new Date(Date.now() - 3 * 3_600_000);
@@ -71,7 +72,7 @@ describe.skipIf(!URL_PG)("litros e veículo na despesa de campo (PostgreSQL real
       INSERT INTO tecnicos (id, empresa_id, nome, cpf, telefone, email, atualizado_em) VALUES ('t1', 'e1', 'João Silva', '1', '1', 'joao@clima.test', now());
       INSERT INTO despesas_campo (id, empresa_id, tecnico_id, usuario_id, categoria, valor, data, pagamento, client_id, atualizado_em) VALUES ('d0', 'e1', 't1', 'uT', 'COMBUSTIVEL', 150, '${ONTEM}', 'PROPRIO', 'antiga', now());`);
     psql("-f", ARQUIVO); psql("-f", ARQUIVO);
-    const diff = execFileSync(bin, ["migrate", "diff", "--from-url", url, "--to-schema-datamodel", "prisma/schema.prisma", "--script"], { cwd: RAIZ, encoding: "utf8", stdio: "pipe", env: { ...process.env, DATABASE_URL: url } });
+    const diff = await semTravar(bin, ["migrate", "diff", "--from-url", url, "--to-schema-datamodel", "prisma/schema.prisma", "--script"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url } });
     expect(diff.split("\n").filter((l) => l.trim() && !l.trim().startsWith("--"))).toEqual([]);
 
     process.env.DATABASE_URL = url;

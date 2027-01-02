@@ -14,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { semTravar } from "./helpers/sem-travar";
 
 const URL = process.env.PG_TESTE_URL;
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
@@ -107,10 +108,10 @@ describe.skipIf(!URL)("SQL de produção do tipo do equipamento (PostgreSQL real
     expect(sql(`SELECT count(*) FROM tipos_equipamento_modelo WHERE empresa_id = 'e1'`)).toBe("1");
   });
 
-  it("dá exatamente o que o Prisma espera: o migrate diff contra o schema.prisma fica vazio", () => {
-    const diff = execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), [
+  it("dá exatamente o que o Prisma espera: o migrate diff contra o schema.prisma fica vazio", async () => {
+    const diff = await semTravar(path.join(RAIZ, "node_modules/.bin/prisma"), [
       "migrate", "diff", "--from-url", urlDo(SCHEMA), "--to-schema-datamodel", "prisma/schema.prisma", "--script",
-    ], { cwd: RAIZ, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, DATABASE_URL: urlDo(SCHEMA) } });
+    ], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: urlDo(SCHEMA) } });
     const linhas = diff.split("\n").filter((l) => l.trim() && !l.trim().startsWith("--") && !(DEPOIS && DEPOIS.test(l)));
     expect(linhas).toEqual([]);
   });
