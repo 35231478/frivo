@@ -29,8 +29,9 @@ describe("VO-21: sem preço sugerido, o texto diz o porquê", () => {
 describe("VO-22: o produto não invade a descrição no editor do pedido", () => {
   it("as colunas Produto e Descrição podem encolher (min-w-0)", () => {
     const fonte = readFileSync("components/compras/editor-pedido.tsx", "utf8");
-    expect(fonte).toContain('className="col-span-12 md:col-span-4 min-w-0"');
-    expect(fonte).toContain('className="col-span-12 md:col-span-3 min-w-0"');
+    // A largura da Descrição muda no pedido de serviço e para quem não vê os valores; o min-w-0 vale em todos os casos
+    expect(fonte).toContain('className={servico ? "hidden" : "col-span-12 md:col-span-4 min-w-0"}');
+    expect(fonte).toContain('className={cn("col-span-12 min-w-0", servico ?');
   });
   it("o seletor de cadastro encolhe ao lado do lápis de editar (o nome corta com reticências)", () => {
     const fonte = readFileSync("components/cadastros/seletor-cadastro.tsx", "utf8");

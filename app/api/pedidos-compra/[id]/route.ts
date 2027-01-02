@@ -6,15 +6,15 @@ import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ErroMedida, gravarMedida, itensParaGravar, medidaNoCreate, type ComMedida } from "@/lib/compras/item-medida-server";
-import { medidaNoHistorico } from "@/lib/compras/item-medida";
+import { estimadoGravado, medidaNoHistorico, type ItemGravado } from "@/lib/compras/item-medida";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { pedidoCompraEdicaoSchema } from "@/lib/validations";
 import { colunasDaCompra, conferirClassificacao, criarRepeticao, daTelaDaCompra, historicoDaCompra, lancarCompra, mexeNoLancamento, recusaDaCompra, respostaDaCompra } from "@/lib/compras/compra-server";
 import { ErroRecebimento, desfazerRecebimentos, modulosDaCompra } from "@/lib/compras/recebimento-server";
 import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
-import { movimentoDoPedido, statusDoMovimento } from "@/lib/compras/movimento";
+import { LABEL_TIPO_COMPRA, movimentoDoPedido, statusDoMovimento, type TipoCompra } from "@/lib/compras/movimento";
 import { erroNoCampo } from "@/lib/forms/erros-server";
-import { MSG_PEDIDO_MUDOU, mudancasPedido, pedidoEditavel, problemaDoRecebido, podeEditarPedido, podeVerPedido, podeVincularNf, type PedidoComparavel } from "@/lib/compras/pedido";
+import { MSG_PEDIDO_MUDOU, mudancasPedido, pedidoEditavel, problemaDoRecebido, podeEditarPedido, podeVerPedido, podeVincularNf, veValoresDoPedido, type PedidoComparavel } from "@/lib/compras/pedido";
 import { classificarContasDaNota, dadosDaCompraComNota } from "@/lib/compras/compra-com-nota-server";
 import { carregarPedido, compradorValido, entrouPelaNota, impedimentoAlterar, pedidoNoEscopo, pedidoParaTela, registrarEventoPedido, soTrocaOTipo, travaDoMovimento } from "@/lib/compras/pedido-server";
 import { recalcularPedido } from "@/lib/compras/conciliacao-server";
@@ -63,11 +63,14 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   const pedido = await carregarPedido(id, empresaId);
   if (!pedido) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
-  if (!podeEditarPedido(u, await pedidoNoEscopo(u, pedido))) return semPermissao();
+  const acesso = await pedidoNoEscopo(u, pedido);
+  if (!podeEditarPedido(u, acesso)) return semPermissao();
+  const comValores = veValoresDoPedido(u, acesso);
   const semModulo = await exigirModuloNaApi(empresaId, "compras");
   if (semModulo) return semModulo;
   const lido = await req.json().catch(() => null);
   const telaDaCompra = !!(lido as { movimento?: unknown } | null)?.movimento;
+  if (telaDaCompra && !comValores) return semPermissao();
   const impedimento = telaDaCompra ? impedimentoAlterar(pedido) : pedidoEditavel(pedido.status) ? null : "Pedido concluído ou cancelado não pode mais ser editado.";
   if (impedimento) return NextResponse.json({ erro: impedimento }, { status: 409 });
 
@@ -76,7 +79,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return erroDeValidacao(parsed.error);
   }
   let itensLidos: Awaited<ReturnType<typeof itensParaGravar<(typeof parsed.data.itens)[number]>>>;
-  try { itensLidos = await itensParaGravar(prisma, empresaId, parsed.data.itens); }
+  // Quem edita sem ver os valores não os recebeu: o estimado gravado fica, e o de item novo ou de outro produto nasce vazio
+  const daTela = comValores ? parsed.data.itens
+    : parsed.data.itens.map((it) => ({ ...it, valorEstimado: estimadoGravado(pedido.itens.find((i) => i.id === it.id) as ItemGravado | undefined, it) }));
+  try { itensLidos = await itensParaGravar(prisma, empresaId, daTela); }
   catch (e) { if (e instanceof ErroMedida) return erroNoCampo(`itens.${e.item}.fatorConversao`, e.message); throw e; }
   const d = { ...parsed.data, itens: itensLidos };
   const compra = daTelaDaCompra(d) ? d : null;
@@ -214,6 +220,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const h = await historicoDaCompra(empresaId, telaAntes!.compra!, compra);
     antes.campos = h.antes; depois.campos = h.depois;
   }
+  // O editor da OS, do orçamento e da obra só troca entre produtos e serviços; o resto da compra fica como estava
+  const tipoCompra = d.tipoCompra;
+  if (!compra && tipoCompra) {
+    antes.campos = { "Tipo de compra": LABEL_TIPO_COMPRA[pedido.tipoCompra as TipoCompra] };
+    depois.campos = { "Tipo de compra": LABEL_TIPO_COMPRA[tipoCompra] };
+  }
   const mudancas = mudancasPedido(antes, depois);
   // A compra já lançada só sai e entra de novo quando muda o que mexe no estoque ou nas contas
   const relancar = !!compra && recebida && (soTipo || mexeNoLancamento({ compra: telaAntes!.compra!, fornecedorId: pedido.fornecedorId, itens: telaAntes!.itens }, compra, fornecedorId));
@@ -261,7 +273,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       where: { id },
       data: {
         compradorId, fornecedorId, prazoNecessario: prazo, observacao: depois.observacao, motivo,
-        ...(compra && colunasDaCompra(compra)),
+        ...(compra ? colunasDaCompra(compra) : tipoCompra && !recebidos.length && { tipoCompra }),
         ...(compra && !recebidos.length && { status: statusDoMovimento(compra.movimento, "SOLICITADO"), ...(recebida && { statusEm: new Date() }) }),
       },
     });

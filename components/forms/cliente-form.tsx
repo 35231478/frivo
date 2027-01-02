@@ -741,9 +741,9 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
             })}
           </nav>}
 
-          <div className={consulta ? "p-4 sm:p-6 lg:p-8" : undefined}>
+          <div className={consulta ? "p-4 sm:p-6" : undefined}>
           {consulta && (
-            <div className={cn("space-y-8", aba !== "geral" && "hidden")} data-ficha-cliente>
+            <div className={cn("space-y-6", aba !== "geral" && "hidden")} data-ficha-cliente>
               {/* Como no Field: Dados do cliente e Dados da localização à esquerda; Contatos numa coluna à direita */}
               <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]" data-geral-field>
                 <div className="space-y-6 min-w-0">
@@ -759,19 +759,26 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                       onEnderecoClienteAtualizado={() => router.refresh()} />
                   </section>
                 </div>
-                <aside className="rounded-card border border-surface-border bg-white p-4 sm:p-5 min-w-0 self-start" data-contatos-cliente>
+                <div className="space-y-6 min-w-0 self-start">
+                <aside className="rounded-card border border-surface-border bg-white p-4 sm:p-5 min-w-0" data-contatos-cliente>
                   {/* Como no Field: "Contatos (N)" e o Novo contato na mesma linha; sem contatos, só o aviso (nada de cartão alto vazio) */}
                   <ContatosManager comMatricula={orgaoPublicoVal} clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []}
                     titulo={<h2 className="text-sm font-semibold text-ink" data-titulo-contatos>Contatos ({contatosAtivos.length})</h2>}
                     onContatos={(ativos) => setContatosAtivos(ativos.map((c) => ({ id: c.id, nome: c.nome })))} />
                 </aside>
+                {/* Só o Frivo: a próxima manutenção combinada (retorno programado, com o módulo ligado e a permissão de ver),
+                    embaixo dos contatos, no lugar que sobrava à direita */}
+                {temModulo("retornos") && pode("retornos", "visualizar") && (
+                  <section className="rounded-card border border-surface-border bg-white p-4 sm:p-5" data-manutencao-cliente>
+                    <ProximaManutencao clienteId={initialData!.id} podeGerenciar={pode("retornos", "gerenciar")} />
+                  </section>
+                )}
+                </div>
               </div>
-              {/* Só o Frivo, no lugar natural, depois dos blocos do Field: a próxima manutenção combinada (retorno programado,
-                  com o módulo ligado e a permissão de ver) e os outros dados do cadastro (fiscal, comercial, cobrança, obras) */}
-              {temModulo("retornos") && pode("retornos", "visualizar") && (
-                <ProximaManutencao clienteId={initialData!.id} podeGerenciar={pode("retornos", "gerenciar")} />
-              )}
-              <FichaCliente cliente={initialData!} layoutField padraoFornecedor={perfis.fornecedor && temModulo("financeiro") ? initialData!.fornecedor : null} />
+              {/* Os outros dados do cadastro (fiscal, comercial, cobrança, obras), dois blocos por linha no computador */}
+              <div className="grid gap-x-8 gap-y-6 items-start lg:grid-cols-2 empty:hidden" data-outros-dados-cliente>
+                <FichaCliente cliente={initialData!} layoutField padraoFornecedor={perfis.fornecedor && temModulo("financeiro") ? initialData!.fornecedor : null} />
+              </div>
             </div>
           )}
           <fieldset disabled={!podeSalvar && !consulta} className={cn("min-w-0", !consulta && "space-y-4")}>

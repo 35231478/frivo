@@ -37,7 +37,7 @@ import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export type { ContaOpcao, ParTela } from "@/components/financeiro/conciliacao/par-conciliacao";
 
-const BOTAO_BARRA = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink hover:bg-surface-alt";
+const BOTAO_BARRA = "inline-flex items-center gap-1.5 px-3 py-1.5 lg:py-[3px] rounded-lg text-sm font-medium bg-white border border-surface-border text-ink hover:bg-surface-alt";
 
 /** O que o Completar informações leva do cartão para o formulário inteiro: o valor, a data e a conta são os do banco */
 const camposDoRascunho = (l: LinhaBanco, r: RascunhoLinha, contaId: string) => ({
@@ -261,17 +261,17 @@ export function AbaPendentes({ conta, pares: recebidos, resumo: recebido, aviso,
   return (
     <div className="space-y-4" data-aba-pendentes>
       {aviso && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-atencao/40 bg-atencao-claro px-4 py-3 text-sm text-atencao-texto" data-aviso-mes>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-card border border-atencao/40 bg-atencao-claro px-4 py-2 max-lg:py-2.5 text-sm text-atencao-texto" data-aviso-mes>
           <span>{aviso.texto}</span>
           <Link href={hrefAviso(aviso.mes)} className="inline-flex items-center rounded-lg border border-surface-border bg-white px-3 py-1.5 text-sm font-medium text-ink hover:bg-surface-alt">Ver conciliações pendentes</Link>
         </div>
       )}
 
-      <div className={cn("card p-4 space-y-4", abas && "pt-1")}>
+      <div className={cn("card p-4 space-y-4 lg:space-y-3", abas && "pt-1")}>
         {abas}
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="flex flex-wrap items-end gap-3">
-            <CaixaPesquisa rotulo="Pesquise o lançamento do banco" className="basis-full sm:basis-auto sm:w-80">
+          <div className="flex flex-wrap items-end gap-3 max-sm:w-full">
+            <CaixaPesquisa rotulo="Pesquise o lançamento do banco" className="basis-full sm:basis-auto sm:w-80 max-sm:[&>span:first-child]:sr-only">
               <CampoBusca valor={q} onChange={setQ} placeholder="Descrição ou valor" rotulo="Pesquise o lançamento do banco" />
             </CaixaPesquisa>
             {/* Sempre à vista, apagado sem filtro, como no Conta Azul */}
@@ -291,7 +291,7 @@ export function AbaPendentes({ conta, pares: recebidos, resumo: recebido, aviso,
         <div className="grid grid-cols-3" role="tablist" aria-label="Tipo de lançamento do banco">
           {contadores.map((c) => (
             <button key={c.chave} type="button" role="tab" aria-selected={tipo === c.chave} onClick={() => setTipo(c.chave)} data-contador={c.chave}
-              className={cn("py-3 text-center border-t-2 transition-colors", tipo === c.chave ? "border-primary-600 bg-white" : "border-transparent bg-white hover:bg-surface-alt/40",
+              className={cn("py-1.5 text-center border-t-2 transition-colors", tipo === c.chave ? "border-primary-600 bg-white" : "border-transparent bg-white hover:bg-surface-alt/40",
                 c.chave !== "TODOS" && "border-l border-l-surface-border")}>
               <span className="block text-xs text-ink-muted">{c.rotulo}</span>
               <span className={cn("block text-xl font-semibold tabular-nums", c.cor)}>{c.n}</span>
@@ -299,12 +299,12 @@ export function AbaPendentes({ conta, pares: recebidos, resumo: recebido, aviso,
           ))}
         </div>
 
-        <div className={cn("flex flex-wrap items-center justify-between gap-2 border-t border-surface-border px-3 py-2 transition-colors", marcados.length ? "bg-primary-50" : "bg-surface-alt/60")} data-barra-lote={marcados.length}>
+        <div className={cn("flex flex-wrap items-center justify-between gap-2 border-t border-surface-border px-3 py-2 lg:py-1.5 transition-colors", marcados.length ? "bg-primary-50" : "bg-surface-alt/60")} data-barra-lote={marcados.length}>
           <div className="flex flex-wrap items-center gap-2">
             <input type="checkbox" checked={todosMarcados} disabled={!visiveis.length} aria-label="Selecionar todos"
               onChange={() => setSel(todosMarcados ? new Set() : new Set(visiveis.map((p) => p.linha.id)))} data-selecionar-todos />
             <MenuAcoes rotulo="Selecionar lançamentos" largura="min-w-64" dadosGatilho={{ "data-selecionar-menu": "" }} classeGatilho={BOTAO_BARRA}
-              gatilho={<>Selecionar lançamentos<ChevronDown className="w-4 h-4" /></>}>
+              gatilho={<><span>Selecionar<span className="max-sm:sr-only"> lançamentos</span></span><ChevronDown className="w-4 h-4" /></>}>
               {(fechar) => <>
                 {(Object.keys(ROTULO_SELECAO) as SelecaoPendentes[]).map((o) => (
                   <ItemMenu key={o} id={`selecao-${o}`} icone={CheckSquare} desabilitado={!idsDaSelecao(itensSelecao, o).length} onClick={() => { fechar(); selecionar(o); }}>{ROTULO_SELECAO[o]}</ItemMenu>
@@ -312,7 +312,7 @@ export function AbaPendentes({ conta, pares: recebidos, resumo: recebido, aviso,
                 <ItemMenu id="selecao-remover" icone={X} desabilitado={!marcados.length} onClick={() => { fechar(); setSel(new Set()); }}>Remover seleção</ItemMenu>
               </>}
             </MenuAcoes>
-            <span className={cn("px-1 text-sm tabular-nums", marcados.length ? "font-semibold text-primary-800" : "text-ink-muted")} data-texto-selecao>{textoSelecionados(marcados.map((p) => p.linha))}</span>
+            <span className={cn("px-1 text-sm tabular-nums", marcados.length ? "font-semibold text-primary-800" : "text-ink-muted max-sm:hidden")} data-texto-selecao>{textoSelecionados(marcados.map((p) => p.linha))}</span>
             <Button size="sm" className={semMarcados} variant="outline" onClick={conciliarLote} loading={lote === "conciliar"} disabled={!prontos.length || !!lote || !conta.ativo || !podeConc} title={!podeConc ? SEM_PERMISSAO_CONCILIAR : !prontos.length && marcados.some((p) => devolvidas.has(p.linha.id)) ? MSG_DEVOLUCAO.lote : undefined} data-lote-conciliar><Check className="w-4 h-4" />Conciliar</Button>
             <Button size="sm" className={semMarcados} variant="outline" onClick={() => setEditarLote(true)} disabled={!semPar.length || !!lote || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-lote-editar><Pencil className="w-4 h-4" />Editar</Button>
             <Button size="sm" className={semMarcados} variant="outline" onClick={desvincularLote} disabled={!comPar.length || !!lote} data-lote-desvincular><Unlink className="w-4 h-4" />Desvincular</Button>
@@ -333,7 +333,7 @@ export function AbaPendentes({ conta, pares: recebidos, resumo: recebido, aviso,
             ? <SemResultado frase="Nenhum lançamento do banco com estes filtros." onLimpar={() => { setQ(""); setTipo("TODOS"); }} data-sem-pendentes />
             : <PrimeiraVez frase="Nenhum lançamento do banco pendente neste mês." data-sem-pendentes />
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-4 lg:space-y-3">
             <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1.25fr)] gap-4 text-sm font-semibold text-ink">
               <span>Lançamentos do banco</span><span /><span>Lançamentos do Frivo</span>
             </div>

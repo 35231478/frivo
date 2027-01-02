@@ -147,8 +147,10 @@ describe("tela única discreta: coluna Tipo em texto e duas caixas pequenas no f
     expect(pagina).toContain('{ id: "perfis", titulo: "Tipo", largura: 150, classe: "truncate" }');
     expect(pagina).not.toContain("EtiquetasPerfil");
     expect(pagina).toContain('perfis: <span className={PLANILHA.apagado} data-tipo-cadastro>{textoDoTipo(l.perfis)}</span>');
-    expect(pagina).toContain('<p className="text-xs text-ink-muted truncate" data-tipo-cadastro>{textoDoTipo(l.perfis)}</p>');
-    expect(pagina).toContain('<p className="text-xs text-ink-muted truncate" data-tipo-cadastro>{textoDoTipo(perfis)}</p>');
+    // No cartão do celular, o tipo só quando a aba não o diz: em Todos, e em quem é os dois
+    expect(pagina).toContain('(aba === "todos" || (perfis.cliente && perfis.fornecedor) ? textoDoTipo(perfis) : null)');
+    expect(pagina).toContain("<DadosDoCartao itens={[tipoNoCartao(l.perfis), formatarCpfCnpj(c.cpfCnpj)");
+    expect(pagina).toContain("tipo={tipoNoCartao(l.perfis)}");
     // O só fornecedor tem o mesmo menu Ações dos outros
     expect(pagina).toContain("<AcoesComBotao><ClienteAcoes id={f.id} nome={f.nome} ativo={f.ativo} avulso /></AcoesComBotao>");
     // Vários de uma vez: em Mais opções da seleção

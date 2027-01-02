@@ -125,7 +125,14 @@ export async function carregarContas(ctx: ContextoIA, lado: Lado, situacao: Situ
 // quem acha conta, orçamento e peça usa o mesmo parecido
 export { falaNoNome };
 
-const plano = (s: string) => semAcento(s.toLowerCase()).replace(/\s+/g, " ").trim();
+const plano = (s: string) => semAcento(s.toLowerCase()).replace(/\s+/g, " ").trim().replace(/\bst([ao])\b/g, "sant$1");
+
+/** "itua" por "itaú", "obars" por "obras": a mesma palavra com duas letras vizinhas trocadas */
+function letrasTrocadas(dita: string, palavra: string): boolean {
+  if (dita.length < 3 || dita.length !== palavra.length || dita === palavra) return false;
+  const i = [...dita].findIndex((l, k) => l !== palavra[k]);
+  return dita.slice(0, i) + dita[i + 1] + dita[i] + dita.slice(i + 2) === palavra;
+}
 
 /** Entre vários, os que a pessoa citou: primeiro o nome que contém o texto, depois o parecido */
 export function citados<T>(fala: string, itens: T[], nomes: (x: T) => string[]): T[] {
@@ -134,7 +141,11 @@ export function citados<T>(fala: string, itens: T[], nomes: (x: T) => string[]):
   const iguais = itens.filter((x) => nomes(x).some((n) => plano(n) === alvo));
   if (iguais.length) return iguais;
   const contem = itens.filter((x) => nomes(x).some((n) => plano(n).includes(alvo)));
-  return contem.length ? contem : itens.filter((x) => nomes(x).some((n) => falaNoNome(fala, n)));
+  if (contem.length) return contem;
+  const parecidos = itens.filter((x) => nomes(x).some((n) => falaNoNome(fala, n)));
+  if (parecidos.length) return parecidos;
+  const ditas = alvo.split(" ").filter((p) => p.length > 2);
+  return itens.filter((x) => ditas.length > 0 && nomes(x).some((n) => ditas.every((d) => falaNoNome(d, n) || plano(n).split(" ").some((p) => letrasTrocadas(d, p)))));
 }
 
 /* ───────── o número da conta ───────── */
@@ -161,6 +172,8 @@ export interface BuscaConta {
   quem?: string;
   /** O valor que a pessoa disse: separa as parecidas e acha a conta sem nome */
   valor?: number;
+  /** Do que é a conta ("mensalidade de novembro"): separa as do mesmo nome e acha a conta sem nome */
+  descricao?: string;
 }
 
 const ROTULO_LADO = { pagar: "a pagar", receber: "a receber" } as const;
@@ -184,7 +197,7 @@ export async function acharContas(b: BuscaConta, ctx: ContextoIA, situacao: Excl
     }
     return { contas };
   }
-  if (!b.quem && !b.valor) return { faltando: `qual conta ${lado}: o ${b.lado === "pagar" ? "fornecedor" : "cliente"}, o valor ou o número` };
+  if (!b.quem && !b.valor && !b.descricao) return { faltando: `qual conta ${lado}: o ${b.lado === "pagar" ? "fornecedor" : "cliente"}, o valor ou o número` };
 
   const contas = await carregarContas(ctx, b.lado, situacao);
   const palavra = situacao === "aberta" ? "em aberto" : b.lado === "pagar" ? "com pagamento" : "com recebimento";
@@ -200,7 +213,12 @@ export async function acharContas(b: BuscaConta, ctx: ContextoIA, situacao: Excl
       };
     }
   }
-  if (b.valor && (achadas.length > 1 || !b.quem)) {
+  if (b.descricao && (achadas.length > 1 || !b.quem)) {
+    const doTexto = citados(b.descricao, achadas, (c) => [c.descricao]);
+    if (doTexto.length) achadas = doTexto;
+    else if (!b.quem && !b.valor) return { erro: `Nenhuma conta ${lado} ${palavra} com "${t(b.descricao, 60)}".` };
+  }
+  if (b.valor && (achadas.length > 1 || (!b.quem && achadas.length === contas.length))) {
     const iguais = achadas.filter((c) => temValor(c, b.valor!));
     if (iguais.length) achadas = iguais;
     else if (!b.quem) return { erro: `Nenhuma conta ${lado} ${palavra} de ${formatarMoeda(b.valor)}.` };

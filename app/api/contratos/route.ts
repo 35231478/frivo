@@ -1,3 +1,4 @@
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { faturamentoParaGravar } from "@/lib/contratos/faturamento-server";
 import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { artDoCliente, definirArtDoContrato, ErroArt } from "@/lib/arts/art-server";
@@ -32,6 +33,9 @@ export async function GET(req: NextRequest) {
   // PMOC B-1: o plano escolhe o contrato do cliente (a lista é só número, tipo e status)
   const guard = await exigirAlgumaPermissao([["contratos", "visualizar"], ["ordens", "criar"], ["financeiro", "medicoes"], ["pmoc", "criar"], ["pmoc", "editar"]]);
   if (guard.erro) return guard.resposta;
+  // A lista da empresa inteira é do escritório; no app, o colaborador chega ao cliente e ao equipamento pela OS dele
+  const painel = bloqueioPainelTecnico(guard.session);
+  if (painel) return painel;
   const { session } = guard;
 
   const empresaId = session.user!.empresaId;

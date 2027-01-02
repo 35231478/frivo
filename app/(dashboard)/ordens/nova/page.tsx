@@ -41,7 +41,7 @@ import { MarcadoresOs, type Marcador } from "@/components/os/ficha/marcadores-os
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { textoContador } from "@/lib/os/ficha/editar-atividade";
 import { avisoFormularioObrigatorio, type TipoComFormularios } from "@/lib/os/formulario-obrigatorio";
-import { DESCRICAO_OS_MAX, MAX_ATIVIDADES_ABERTURA, MSG_SEM_TIPO_OS, agendaDeHoje } from "@/lib/os/nova-os";
+import { DESCRICAO_OS_MAX, MAX_ATIVIDADES_ABERTURA, MSG_SEM_TIPO_OS, agendaDeHoje, agendaDoDia } from "@/lib/os/nova-os";
 import { AlertaPerdasCliente, type PerdasCliente } from "@/components/financeiro/alerta-perdas-cliente";
 import { useSalvarUmaVez } from "@/components/ui/use-salvar-uma-vez";
 
@@ -95,11 +95,13 @@ export default function NovaOrdemPage() {
   // Como no Field: a 1ª atividade já vem para hoje; a pessoa troca ou tira. O dia que veio no endereço vale mais, e
   // depois que alguém mexe no campo a sugestão não volta
   const [agendaMexida, setAgendaMexida] = useState(false);
+  // Retorno programado: a visita nasce no dia combinado com o cliente, não em hoje
+  const [diaDoRetorno, setDiaDoRetorno] = useState<string | null>(null);
   const mudarAgenda = (v: string) => { setAgendaMexida(true); setAgendarPara(v); };
   useEffect(() => {
     if (agendaMexida || new URLSearchParams(window.location.search).get("agendarPara")) return;
-    setAgendarPara(agendaDeHoje(new Date(), horaPadrao));
-  }, [horaPadrao, agendaMexida]);
+    setAgendarPara(agendaDoDia(diaDoRetorno, new Date(), horaPadrao));
+  }, [horaPadrao, agendaMexida, diaDoRetorno]);
   // Os detalhes da 1ª atividade e as outras atividades da abertura (até 20 no total)
   const { pode } = usePermissoes();
   const podeEditarOs = pode("ordens", "editar");
@@ -171,6 +173,7 @@ export default function NovaOrdemPage() {
         const d = await r.json().catch(() => null);
         if (!r.ok || !d) { erros.definirGeral(d?.erro ?? "Retorno não encontrado. Atualize a página."); return; }
         setRetorno({ id: d.id, rotulo: d.rotulo });
+        setDiaDoRetorno(d.dataPrevista ?? null);
         setClienteId(d.clienteId);
         if (d.tipoOsId) setTipoOsId(d.tipoOsId);
         setForm((f) => ({ ...f, unidadeId: d.unidadeId ?? f.unidadeId, descricao: d.descricao }));
@@ -363,8 +366,10 @@ export default function NovaOrdemPage() {
           </div>
         )}
         {/* Como no Field: os dados da OS à esquerda e as atividades à direita (no celular, uma embaixo da outra) */}
-        <div className={criada ? "hidden" : "grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"} data-colunas-nova-os>
-        <div className="min-w-0 space-y-6">
+        <div className={criada ? "hidden" : "grid gap-8 max-lg:grid-cols-[minmax(0,1fr)] max-lg:gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"} data-colunas-nova-os>
+        {/* No celular as duas colunas viram uma só: o aviso de garantia sobe para logo abaixo do cliente, antes da descrição */}
+        <div className="min-w-0 max-lg:contents lg:space-y-6">
+        <div className="min-w-0 max-lg:-order-2">
         <FormSection title="Informações gerais">
           <FormField label="Cliente" required name="clienteId" valor={escolhaCliente}>
             {/* Cadastro único, fase 2: o campo único busca em todos os cadastros e mostra o tipo ao lado do nome */}
@@ -460,7 +465,7 @@ export default function NovaOrdemPage() {
                 {Object.entries(LABELS_PRIORIDADE).map(([v, l]) => (<option key={v} value={v}>{l}</option>))}
               </Select>
             </FormField>
-            <MarcadoresOs osId={null} iniciais={marcadores} podeEditar podeCadastrar={podeEditarOs} onMudar={setMarcadores} />
+            <MarcadoresOs osId={null} iniciais={marcadores} podeEditar podeCadastrar={podeEditarOs} onMudar={setMarcadores} classeRotulo="font-medium text-ink" />
           </FormGrid>
           {/* Só com contrato (é ele que promete prazo de atendimento) */}
           {form.contratoId && (
@@ -483,14 +488,15 @@ export default function NovaOrdemPage() {
             </div>
           )}
         </FormSection>
+        </div>
 
         {/* Como no Field: a descrição, obrigatória, vem junto dos dados da OS e antes dos equipamentos */}
         <FormSection title="Descrição">
           <FormField label="Descreva o serviço ou problema" required name="descricao" hint={textoContador(form.descricao, DESCRICAO_OS_MAX)}>
-            <Textarea value={form.descricao} onChange={(e) => setForm((f) => ({ ...f, descricao: e.target.value.slice(0, DESCRICAO_OS_MAX) }))} rows={4} placeholder="Descreva o que precisa ser feito…" />
+            <Textarea value={form.descricao} onChange={(e) => setForm((f) => ({ ...f, descricao: e.target.value.slice(0, DESCRICAO_OS_MAX) }))} rows={4} />
           </FormField>
           <FormField label="Observações" dica="Aparece no relatório que o cliente recebe.">
-            <Textarea value={form.observacoes} onChange={(e) => setForm((f) => ({ ...f, observacoes: e.target.value }))} rows={2} placeholder="Informações adicionais…" />
+            <Textarea value={form.observacoes} onChange={(e) => setForm((f) => ({ ...f, observacoes: e.target.value }))} rows={2} />
           </FormField>
         </FormSection>
 
@@ -564,11 +570,11 @@ export default function NovaOrdemPage() {
         )}
         </div>
 
-        <div className="min-w-0 space-y-6" data-atividades-nova-os>
+        <div className="min-w-0 max-lg:contents lg:space-y-6" data-atividades-nova-os>
         {/* Lote 8: garantia do serviço anterior, do equipamento e das peças, antes de escolher quem executa */}
         <AvisoGarantiaNovaOs consulta={garantia} emGarantia={emGarantia && (garantiaVigente || garantiaCortesia)} onEmGarantia={(v) => { if (servicoDaGarantia !== garantiaMarcada) setMotivoCortesia(""); setGarantiaMarcada(v ? servicoDaGarantia : null); }}
           motivoCortesia={motivoCortesia} onMotivoCortesia={setMotivoCortesia}
-          onUsarTecnico={execDoServico ? () => { setExecucao(execDoServico); setFaltaExecutor(false); } : null} />
+          onUsarTecnico={execDoServico && !execucao.tecnicoIds.includes(tecnicoDoServico!) ? () => { setExecucao(execDoServico); setFaltaExecutor(false); } : null} />
 
         {/* Como no Field: o "Nova atividade" no alto da coluna, ao lado do título */}
         <div className="space-y-4" data-form-secao>

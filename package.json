@@ -32,7 +32,7 @@
     "sem-dado:tabela": "node scripts/linguagem/sem-dado.mjs",
     "despoluicao:baseline": "DESPOLUICAO_BASELINE=atualizar vitest run tests/unit/despoluicao-ratchet.test.ts",
     "prints:vendas": "node scripts/vendas/gerar-prints.mjs",
-    "typecheck": "node --max-old-space-size=12288 scripts/typecheck.mjs",
+    "typecheck": "node --max-old-space-size=7168 scripts/typecheck.mjs",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",
@@ -44,7 +44,8 @@
     "regressao": "node docs/os-field/conferir-pacote.mjs",
     "robo:volume": "vite-node --config vitest.config.ts tests/robo/seed-volume.ts",
     "volume:semear": "vite-node --config vitest.config.ts tests/volume/semear.ts",
-    "volume:cliente-grande": "vite-node --config vitest.config.ts tests/volume/semear-cliente-grande.ts"
+    "volume:cliente-grande": "vite-node --config vitest.config.ts tests/volume/semear-cliente-grande.ts",
+    "volume:operacao": "vite-node --config vitest.config.ts tests/volume/semear-operacao.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",

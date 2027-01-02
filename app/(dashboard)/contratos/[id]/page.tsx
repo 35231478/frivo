@@ -30,11 +30,12 @@ import { chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { fimSugerido, indiceNaRenovacao, podeRenovar, reajusteNaRenovacao, recusaDaVigencia, situacaoDaVigencia } from "@/lib/contratos/renovacao";
 import { valorTotalDoContrato } from "@/lib/contratos/total-vigencia-server";
 import { acaoDaFicha } from "@/lib/contratos/acoes-linha";
+import { avisoDoAditivo, equipamentosNosPlanos } from "@/lib/contratos/valor-e-equipamentos-server";
 import { aditivosParaVer } from "@/lib/contratos/aditivos-server";
 import { proximaParcelaPrevista } from "@/lib/contratos/valor-contrato-server";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import {
-  alcanceNaJanela, percentualDe, proximoAniversario, reajusteSugerivel, sugestaoReajuste, textoCompetencia, textoPercentual, valorNovoDe,
+  alcanceNaJanela, anosDecididos, percentualDe, proximoAniversario, reajusteSugerivel, sugestaoReajuste, textoCompetencia, textoPercentual, valorNovoDe,
 } from "@/lib/contratos/reajuste";
 import { diasDoAteste } from "@/lib/contratos/publico";
 import { contratoPublico, nomeComMatricula } from "@/lib/contratos/publico-server";
@@ -91,7 +92,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
   const podeTrocarVendedor = p("orcamentos", "trocarVendedor");
   const lerCobrancas = veFinanceiro ? cobrancasDoContrato(empresaId, contrato.id) : Promise.resolve(null);
   const [
-    licitacao, jornada, planos, cobrancas, vencimentos, cfgArt, contagens, equipamentos, os, pessoas, diasAviso, desfazivel, proximaParcela, categoriaPadrao, execucao, acrescimos, valorTotal, empenhos, publico, aditivos, arts,
+    licitacao, jornada, planos, cobrancas, vencimentos, cfgArt, contagens, equipamentos, os, pessoas, diasAviso, desfazivel, proximaParcela, categoriaPadrao, execucao, acrescimos, valorTotal, empenhos, publico, aditivos, arts, mudouSo, noPlano,
   ] = await Promise.all([
     licitacaoDoContrato(u, contrato.id),
     jornadaDaEmpresa(prisma, empresaId),
@@ -125,6 +126,8 @@ export default async function ContratoPage({ params, searchParams }: { params: P
     contratoPublico(empresaId, contrato.id, contrato.cliente),
     aditivosParaVer(empresaId, contrato),
     artsDoContrato(empresaId, [contrato]),
+    avisoDoAditivo(empresaId, contrato.id),
+    equipamentosNosPlanos(empresaId, contrato.id),
   ]);
 
   const total = new Map(contagens.map((g) => [g.unidadeId, g._count._all]));
@@ -192,7 +195,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       locaisFora={planos?.locaisFora ?? []}
       visitasParadas={planos ? visitasParadas(planos.planos.map((x) => ({ unidadeId: x.unidadeId ?? null, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })),
         { status: contrato.status, dataFim: contrato.dataFim ? chaveDiaCivil(contrato.dataFim) : null, locais: planos.locaisIds }, chaveDiaCivil(hojeDiaCivil())) : null}
-      aditivos={aditivos}
+      aditivos={aditivos} noPlano={planos ? noPlano : null} mudouSo={planos ? mudouSo : null}
       duplicarHref={p("contratos", "criar") ? `/contratos/novo?duplicar=${contrato.id}` : null}
     />
   );
@@ -204,7 +207,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
  * que já chegou pode ir junto; o próximo aparece só como informação.
  */
 function dadosDaRenovacao(
-  c: Parameters<typeof contratoDaRegra>[0] & { dataFim: Date | null; periodicidade: string | null; intervaloMeses: number | null; reajustes: { anoReferencia: number | null }[]; historicoStatus: { motivo: string | null; createdAt: Date }[] },
+  c: Parameters<typeof contratoDaRegra>[0] & { dataFim: Date | null; periodicidade: string | null; intervaloMeses: number | null; reajustes: Parameters<typeof anosDecididos>[0]; historicoStatus: { motivo: string | null; createdAt: Date }[] },
   diasAviso: number,
 ): DadosRenovacao | null {
   if (!podeRenovar(c) || !c.dataFim) return null;
@@ -212,7 +215,7 @@ function dadosDaRenovacao(
   const hoje = hojeReajuste();
   // Renovado, o contrato segue: o fim atual não segura o reajuste
   const base = contratoDaRegra({ ...c, status: "ATIVO", dataFim: null });
-  const decididos = c.reajustes.map((r) => r.anoReferencia).filter((a): a is number => typeof a === "number");
+  const decididos = anosDecididos(c.reajustes);
   const sugestao = sugestaoReajuste(base, decididos, hoje);
   const junto = reajusteNaRenovacao(sugestao);
   const pct = reajusteSugerivel(base) ? percentualDe(base) : null;
@@ -236,6 +239,6 @@ function dadosDaRenovacao(
     situacao: situacaoDaVigencia(fimAtual, diasAviso, chaveDiaCivil(hojeDiaCivil())), dias: diasAteDiaCivil(c.dataFim) ?? 0, reajuste,
     ...indiceNaRenovacao(base, sugestao),
     valor: valor > 0 ? { mensal: valor, itens: base.itens ?? [], desconto: base.desconto ?? { tipo: null, valor: null } } : null, exigeAceite: !!base.reajusteExigeAceite,
-    alcance: { renovando: alcanceNaJanela(base, decididos, hoje), semRenovar: alcanceNaJanela({ ...base, dataFim: c.dataFim }, decididos, hoje) },
+    alcance: { renovando: alcanceNaJanela(base, decididos, hoje, fimAtual), semRenovar: alcanceNaJanela({ ...base, dataFim: c.dataFim }, decididos, hoje) },
   };
 }

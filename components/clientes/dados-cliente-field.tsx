@@ -30,12 +30,16 @@ export function DadosDoClienteField({ cliente, podeEditar }: {
   return (
     <section className="rounded-card border border-surface-border bg-white p-4 sm:p-5 space-y-4" data-dados-cliente-field>
       <h2 className="text-sm font-semibold text-ink">Dados do cliente</h2>
-      {podeEditar ? <LogoUpload clienteId={cliente.id} logoInicial={cliente.logo ?? null} /> : cliente.logo ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={cliente.logo} alt={`Imagem de ${nome}`} className="w-20 h-20 object-contain rounded-lg border border-surface-border bg-white p-1" />
-      ) : null}
-      {/* Os marcadores, como as etiquetas do Field: entre a imagem e o nome; gravam na hora */}
-      <MarcadoresOs osId={null} rota={`/api/clientes/${cliente.id}/marcadores`} iniciais={(cliente.marcadores ?? []).map((v) => v.marcador)} podeEditar={podeEditar} className="" />
+      {/* A imagem e, ao lado, os marcadores: no Field, o que é da imagem também fica à direita dela. No celular, um
+          embaixo do outro (a lista de marcadores abre na largura da tela) */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-8" data-imagem-e-marcadores>
+        {podeEditar ? <LogoUpload aoLado clienteId={cliente.id} logoInicial={cliente.logo ?? null} /> : cliente.logo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={cliente.logo} alt={`Imagem de ${nome}`} className="w-20 h-20 shrink-0 object-contain rounded-lg border border-surface-border bg-white p-1" />
+        ) : null}
+        {/* Os marcadores, como as etiquetas do Field: entre a imagem e o nome; gravam na hora */}
+        <MarcadoresOs osId={null} rota={`/api/clientes/${cliente.id}/marcadores`} iniciais={(cliente.marcadores ?? []).map((v) => v.marcador)} podeEditar={podeEditar} className="min-w-0 sm:flex-1" />
+      </div>
       {podeEditar ? <CamposDaGeral cliente={cliente} /> : <TextoDaGeral cliente={cliente} />}
     </section>
   );

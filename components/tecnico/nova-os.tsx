@@ -21,7 +21,7 @@ import { LOCAIS_SEM_BUSCA, enderecoDoLocal, localCombina } from "@/lib/locais/bu
 import { SemResultado } from "@/components/ui/sem-dado";
 
 const ROTA = "/api/tecnico/ordens";
-export const MSG_NOVA_OS_SEM_SINAL = "Sem internet. A Nova OS precisa de sinal.";
+export const MSG_NOVA_OS_SEM_SINAL = "Sem sinal. A Nova OS precisa de conexão.";
 const OPCAO = "w-full min-h-[48px] flex items-center gap-2 rounded-card border-2 bg-white px-3 py-2 text-left text-base text-ink touch-target";
 
 export function NovaOs({ onFechar: fechar }: { onFechar: () => void }) {

@@ -2,7 +2,7 @@
  * Ciclo do orçamento — servidor: linha do tempo (eventos), visualização pelo link público e o
  * aviso ao responsável quando o cliente responde. A empresa vem sempre do orçamento/sessão.
  */
-import { valorDaNegociacao } from "@/lib/orcamentos/valor-da-negociacao";
+import { valeOValorMensal, valorDaNegociacao, type OrcamentoComValor } from "@/lib/orcamentos/valor-da-negociacao";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { montarEmailHtml } from "@/lib/email-templates";
@@ -34,11 +34,16 @@ export function registrarEvento(e: NovoEvento, db: Cliente = prisma) {
   });
 }
 
-/** O total mudou numa edição: a linha do tempo diz quem, quando, de quanto para quanto. Igual = nada. */
-export async function registrarMudancaDeTotal(o: { empresaId: string; orcamentoId: string; usuarioId?: string | null; antes: unknown; depois: unknown }, db: Cliente = prisma) {
-  const a = Math.round(Number(o.antes ?? 0) * 100), d = Math.round(Number(o.depois ?? 0) * 100);
-  if (a === d) return;
+/**
+ * O valor mudou numa edição: a linha do tempo diz quem, quando, de quanto para quanto, com o número que o cliente lê.
+ * Igual = nada. Na proposta com valor da cobrança, a linha é a do campo (registrarCampos): a soma dos itens não é o valor
+ * dela. Devolve se gravou.
+ */
+export async function registrarMudancaDeTotal(o: { empresaId: string; orcamentoId: string; usuarioId?: string | null; antes: OrcamentoComValor; depois: OrcamentoComValor }, db: Cliente = prisma): Promise<boolean> {
+  const a = Math.round(valorDaNegociacao(o.antes) * 100), d = Math.round(valorDaNegociacao(o.depois) * 100);
+  if (a === d || valeOValorMensal(o.depois)) return false;
   await registrarEvento({ empresaId: o.empresaId, orcamentoId: o.orcamentoId, tipo: "VALOR", usuarioId: o.usuarioId, detalhe: `Total: ${formatarMoeda(a / 100)} → ${formatarMoeda(d / 100)}` }, db);
+  return true;
 }
 
 /** Editado sem mudar o total: quem e quando, uma linha por pessoa e por hora (salvar várias vezes não enche a linha do tempo) */

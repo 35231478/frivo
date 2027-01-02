@@ -28,10 +28,12 @@ function Pilula({ m, onRemover }: { m: Marcador; onRemover?: () => void }) {
   );
 }
 
-export function MarcadoresOs({ osId, rota = osId ? `/api/ordens/${osId}/marcadores` : null, iniciais, podeEditar, onMudar, podeCadastrar = true, className = "mb-4" }: {
+export function MarcadoresOs({ osId, rota = osId ? `/api/ordens/${osId}/marcadores` : null, iniciais, podeEditar, onMudar, podeCadastrar = true, className = "mb-4", classeRotulo = "text-ink-muted" }: {
   osId: string | null; /** Onde grava (PUT { ids }); sem ela, a da OS */ rota?: string | null; iniciais: Marcador[]; podeEditar: boolean; onMudar?: (m: Marcador[]) => void;
   /** Sem a permissão de editar a OS, só escolhe entre os que já existem */ podeCadastrar?: boolean;
   className?: string;
+  /** No formulário, o rótulo tem o desenho dos campos vizinhos */
+  classeRotulo?: string;
 }) {
   const [marcados, setMarcados] = useState<Marcador[]>(iniciais);
   const [aberto, setAberto] = useState(false);
@@ -89,7 +91,7 @@ export function MarcadoresOs({ osId, rota = osId ? `/api/ordens/${osId}/marcador
 
   return (
     <div className={className} data-marcadores-os>
-      <p className="text-sm text-ink-muted mb-1.5">Marcadores</p>
+      <p className={cn("text-sm mb-1.5", classeRotulo)}>Marcadores</p>
       <div className="relative flex flex-wrap items-center gap-1.5" ref={caixa}>
         {marcados.map((m) => <Pilula key={m.id} m={m} onRemover={podeEditar ? () => void gravar(marcados.filter((x) => x.id !== m.id)) : undefined} />)}
         {!marcados.length && !podeEditar && <span className="text-sm text-ink-subtle">Sem marcadores</span>}

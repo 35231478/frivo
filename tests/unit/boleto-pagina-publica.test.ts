@@ -7,7 +7,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { boletoComAtraso } from "@/lib/financeiro/boleto-vencido";
 
-const dados = vi.hoisted(() => ({ atual: null as any, encerrado: null as any }));
+const dados = vi.hoisted(() => ({ atual: null as any, encerrado: null as any, portal: null as any, conta: null as any, onde: null as any }));
+vi.mock("@/lib/auth-portal", () => ({ getPortalSession: vi.fn(async () => dados.portal) }));
+vi.mock("@/lib/financeiro/boleto-link", () => ({ contaDoToken: (t: string) => t.split(".")[0] || null, conferirTokenDoBoleto: (t: string, b: string) => t.endsWith(`.${b}`) }));
+vi.mock("@/lib/prisma", () => ({ prisma: { contaReceber: { findFirst: vi.fn(async ({ where }: any) => {
+  dados.onde = where;
+  return dados.conta && where.id === dados.conta.id && where.clienteId === dados.conta.clienteId && where.empresaId === dados.conta.empresaId ? { boletoId: dados.conta.boletoId } : null;
+}) } } }));
 vi.mock("@/lib/financeiro/boleto-publico-server", () => ({ boletoDoLink: vi.fn(async () => dados.atual), linkEncerrado: vi.fn(async () => dados.encerrado) }));
 
 async function html(token = "tk") {
@@ -35,6 +41,20 @@ describe("página pública do boleto", () => {
     expect(h).toContain("07790.00116 01234");
     expect(h).toContain('href="/api/publico/boleto/tk"');
     expect(h).not.toContain("não vale mais");
+  });
+
+  it("Voltar ao portal só para quem está no portal do cliente da cobrança, também no boleto já pago", async () => {
+    dados.conta = { id: "cr1", empresaId: "e1", clienteId: "c1", boletoId: "b1" };
+    const abre = async (user: object | null, token = "cr1.b1") => { dados.portal = user && { user }; return (await html(token)).includes("data-voltar-portal"); };
+    dados.atual = BOLETO;
+    expect(await abre({ empresaId: "e1", clienteId: "c1" })).toBe(true);
+    expect(await abre(null)).toBe(false);
+    expect(await abre({ empresaId: "e1", clienteId: "c2" })).toBe(false);
+    expect(await abre({ empresaId: "e2", clienteId: "c1" })).toBe(false);
+    expect(await abre({ empresaId: "e1", clienteId: "c1" }, "cr1.outro")).toBe(false);
+    dados.atual = null; dados.encerrado = { motivo: "PAGA", empresa: "Termofrio", numero: "CR-947", pagaEm: null };
+    expect(await abre({ empresaId: "e1", clienteId: "c1" })).toBe(true);
+    dados.portal = null;
   });
 
   it("sem Pix no boleto: sem QR nem código Pix, o boleto continua", async () => {

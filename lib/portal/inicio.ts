@@ -16,6 +16,9 @@ import { tituloDoOrcamentoParaOCliente } from "@/lib/orcamentos/proposta";
 
 /* ───────── natureza: chamado ou visita programada ───────── */
 
+/** Aberta pelo cliente: portal, QR Code ou WhatsApp */
+const doCliente = (origem?: string | null) => origem === "PORTAL_CLIENTE" || origem === "WHATSAPP";
+
 export type NaturezaOs = "chamado" | "visita";
 
 export interface OsParaNatureza {
@@ -36,7 +39,7 @@ export interface OsParaNatureza {
  *  4. o resto (a corretiva, a instalação, a OS sem tipo): chamado.
  */
 export function naturezaDaOs(os: OsParaNatureza, tiposDeVisita: ReadonlySet<string>): NaturezaOs {
-  if (os.origem === "PORTAL_CLIENTE" || os.origem === "WHATSAPP") return "chamado";
+  if (doCliente(os.origem)) return "chamado";
   if (os.origem === "RECORRENTE" || ehPreventivaDoCronograma(os)) return "visita";
   if (os.tipoOsIds.length > 0 && os.tipoOsIds.every((t) => tiposDeVisita.has(t))) return "visita";
   return "chamado";
@@ -47,22 +50,23 @@ export function naturezaDaOs(os: OsParaNatureza, tiposDeVisita: ReadonlySet<stri
 const LIMITE_SERVICO = 60;
 
 /**
- * O tipo de serviço, como o cliente entende:
+ * O tipo de serviço, como o cliente entende. O chamado que ele abriu (`origem`) mantém o nome que ele deu, do envio à
+ * conclusão: agendar não troca "Não gela" por "Manutenção corretiva". Nas outras OS:
  *  1. os tipos de OS das atividades ("Manutenção preventiva");
  *  2. sem tipo ainda (o chamado à espera do aceite): o tipo do problema que o próprio cliente escolheu;
  *  3. sem os dois: a 1ª linha da descrição, sem a etiqueta "[tipo do problema]" e até o primeiro travessão
  *     (a OS do plano é escrita "Serviço — Plano — Cliente").
  * Nunca inventa: sem nada disso, null (a tela mostra o número).
  */
-export function servicoParaOCliente(o: { tipos: (string | null | undefined)[]; tipoProblema?: string | null; descricao?: string | null }): string | null {
-  const nomes = [...new Set(o.tipos.map((t) => (t ?? "").trim()).filter(Boolean))];
-  if (nomes.length) return nomes.join(", ");
+export function servicoParaOCliente(o: { tipos: (string | null | undefined)[]; tipoProblema?: string | null; descricao?: string | null; origem?: string | null }): string | null {
+  const nomes = [...new Set(o.tipos.map((t) => (t ?? "").trim()).filter(Boolean))].join(", ");
+  if (nomes && !doCliente(o.origem)) return nomes;
   const problema = o.tipoProblema?.trim();
   if (problema) return problema;
   const linha = (o.descricao ?? "").split("\n")[0].replace(/^\s*\[[^\]]*\]\s*/, "");
   // A OS que nasce do orçamento aprovado é escrita "Serviço (orçamento ORC-30027)": o código é do escritório
   const texto = linha.split(/\s+[—–]\s+/)[0].replace(/\s*\(orçamento [^()]*\)\s*$/i, "").replace(/\s+/g, " ").trim();
-  if (!texto) return null;
+  if (!texto) return nomes || null;
   return texto.length > LIMITE_SERVICO ? `${texto.slice(0, LIMITE_SERVICO - 1).trimEnd()}…` : texto;
 }
 

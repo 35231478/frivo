@@ -16,9 +16,10 @@ const TIPOS = [
   "criar_os", "agendar_visita", "criar_cobranca", "gerar_os_pmoc", "renovar_contrato", "lembrete_cobranca", "faturar_mes",
   "criar_despesa", "baixar_pagar", "baixar_receber", "estornar_pagar", "estornar_receber", "vencimento_pagar", "vencimento_receber",
   "trocar_tecnico", "nova_visita", "cancelar_visita", "ajustar_os", "comentar_os",
-  "despesa_os", "novo_orcamento", "aprovar_orcamento", "os_do_orcamento", "faturar_os", "novo_cliente", "novo_local", "novo_equipamento",
+  "despesa_os", "novo_orcamento", "aprovar_orcamento", "os_do_orcamento", "faturar_os", "novo_cliente", "novo_local", "novo_equipamento", "novo_conjunto",
   "transferir", "importar_extrato", "conciliar", "lancar_extrato", "desfazer_conciliacao", "gerar_boleto", "enviar_boleto", "emitir_nota", "renegociar",
   "trocar_conta_pagar", "trocar_conta_receber", "excluir_pagar", "excluir_receber", "anexar_pagar", "anexar_receber", "enviar_contador",
+  "pedir_compra",
   "fechar_os",
   "avisar_atraso",
 ] as const;
@@ -59,6 +60,8 @@ export interface FeitoIA {
   texto: string; href?: string;
   /** Fase 6: a mensagem ao cliente fica pronta e quem manda é a pessoa (o WhatsApp ou o e-mail que abre daqui) */
   abrir?: { rotulo: string; url: string };
+  /** O lembrete a vários clientes: uma mensagem pronta para cada um */
+  mensagens?: { rotulo: string; url: string }[];
   /** O Desfazer: o selo da volta, a frase do que volta e até quando (ms desde 1970). Pede outro toque de confirmação */
   desfazer?: { token: string; texto: string; ate: number };
   /** O que ficou gravado, linha a linha: entra no lugar das linhas do cartão, que a pessoa pode ter editado */
@@ -74,6 +77,9 @@ export interface FeitoIA {
 /** Só o WhatsApp (wa.me) e o e-mail (mailto) abrem fora do sistema */
 export const abrirValido = (u: unknown): u is string => typeof u === "string" && u.length <= 8000 && (/^https:\/\/wa\.me\/\d+\?text=/.test(u) || /^mailto:[^\s]+$/.test(u));
 
+const mensagensValidas = (l: unknown[]) => (l as Record<string, unknown>[])
+  .filter((m) => typeof m?.rotulo === "string" && abrirValido(m.url)).slice(0, 10).map((m) => ({ rotulo: String(m.rotulo).slice(0, 80), url: m.url as string }));
+
 /** O "feito" que veio do servidor ou da conversa guardada: só os campos conhecidos (null: não serve) */
 export function feitoValido(v: unknown): FeitoIA | null {
   const f = v as Record<string, any> | null;
@@ -84,6 +90,7 @@ export function feitoValido(v: unknown): FeitoIA | null {
     texto: f.texto,
     ...(typeof f.href === "string" && f.href.startsWith("/") && { href: f.href }),
     ...(f.abrir && typeof f.abrir.rotulo === "string" && abrirValido(f.abrir.url) && { abrir: { rotulo: f.abrir.rotulo, url: f.abrir.url } }),
+    ...(Array.isArray(f.mensagens) && { mensagens: mensagensValidas(f.mensagens) }),
     ...(d && typeof d.token === "string" && typeof d.texto === "string" && typeof d.ate === "number" && { desfazer: { token: d.token, texto: d.texto, ate: d.ate } }),
     ...(linhas?.length && { linhas }),
     ...(passos && { passos }),

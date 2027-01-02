@@ -31,8 +31,8 @@ import { InputData } from "@/components/ui/input-data";
 import { FiltroBusca, FiltroCanceladosUrl, FiltroTextoUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
-import { LinhaPesquisa } from "@/components/listagem/linha-pesquisa";
 import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
+import { LinhaPesquisa } from "@/components/listagem/linha-pesquisa";
 import { PainelDaLista } from "@/components/listagem/painel-lista";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { progressoDaVigencia, textoRestante } from "@/lib/contratos/termino";
@@ -189,7 +189,8 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
         maisAcoes={<MaisAcoes acoes={maisAcoes} soCelular={[imprimir]} />}
         novo={podeCriar ? <BotaoNovo rotulo="Novo contrato" href="/contratos/novo" dados={{ "data-novo-contrato": "" }} /> : null}
       />
-      <LinhaPesquisa className="mt-3" busca={campoBusca()} maisFiltros={<BotaoFiltros tela="contratos" filtros={filtros} navegar={setParams} />} />
+      {/* No celular, o campo já diz Pesquisar: o rótulo fica para o leitor de tela */}
+      <LinhaPesquisa className="mt-3 max-sm:[&_[data-busca-caixa]>span:first-child]:sr-only" busca={campoBusca()} maisFiltros={<BotaoFiltros tela="contratos" filtros={filtros} navegar={setParams} />} />
       </div>
       <BarraPresa filtros="[data-topo-contratos]" busca={campoBusca(false)} periodo={null}
         paginas={<PaginacaoTopo total={total} pagina={pagina} porPagina={porPagina} onNavegar={setParams} alta />} />
@@ -256,10 +257,10 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
             { id: "frequencia", titulo: "Frequência", largura: 128, oculta: true },
             { id: "ano", titulo: "Valor/ano", largura: 124, alinhar: "direita", oculta: true },
             ...(veCobrancas ? [{ id: "proximoVencimento", titulo: "Próximo vencimento", dica: "A próxima cobrança em aberto, de hoje em diante. As que já venceram aparecem embaixo, em vermelho.", largura: 172 }] : []),
-            { id: "fim", titulo: "Data de término", ordenar: "dataFim", largura: 150 },
+            { id: "fim", titulo: "Data de término", ordenar: "dataFim", largura: 212 },
             { id: "progresso", titulo: "Progresso", dica: "Quanto da vigência já passou, da data de início à data de término.", largura: 120, oculta: true },
             { id: "valor", titulo: "Valor (R$)", ordenar: "valorMensal", largura: 124, alinhar: "direita", dica: "O valor de cada cobrança." },
-            { id: "status", titulo: "Situação", ordenar: "status", largura: 176 },
+            { id: "status", titulo: "Situação", ordenar: "status", largura: 132 },
             { id: "equipe", titulo: "Equipe", dica: "A Equipe da preventiva do contrato.", largura: 136, classe: "truncate" },
             { id: "proximaOs", titulo: "Próxima OS", largura: 160, classe: "truncate", oculta: true },
             ...(podeEditar || temReajusteRecente ? [{ id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: temReajusteRecente ? 128 : 100, semTitulo: true, alinhar: "direita" as const, classe: "py-0.5" }] : []),
@@ -354,7 +355,8 @@ function Termino({ ct, hoje }: { ct: ContratoView; hoje: string }) {
   if (!ct.dataFim) return <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-termino="indeterminado">Indeterminado</span>;
   const restante = encerrado(ct.status) ? null : textoRestante(ct.dataFim.slice(0, 10), hoje);
   return (
-    <span className="flex flex-col items-start gap-0.5" data-termino={ct.dataFim.slice(0, 10)}>
+    // Na mesma linha da data: a linha da tabela fica baixa. Coluna estreita: o selo desce
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5" data-termino={ct.dataFim.slice(0, 10)}>
       <span className={cn(PLANILHA.data, ct.vencido ? "text-atrasado font-medium" : PLANILHA.apagado)}>{formatarData(ct.dataFim)}</span>
       {restante && (
         <span data-restam className={cn("text-[11px] font-semibold px-1.5 py-px rounded-full whitespace-nowrap",

@@ -68,7 +68,7 @@ async function prepararAtraso(i: Entrada, ctx: ContextoIA): Promise<ResultadoAca
   ].filter((x): x is Date => x instanceof Date);
   if (!contas.length) return { faltando: "a nova previsão de chegada (a hora ou os minutos de atraso)" };
   const previsao = contas[0];
-  if (contas.some((x) => x.getTime() !== previsao.getTime())) return { faltando: `a nova previsão de chegada: as horas ditas não batem (${[...new Set(contas.map(horaBR))].join(" ou ")})` };
+  if (contas.some((x) => x.getTime() !== previsao.getTime())) return { faltando: `a nova previsão de chegada: as horas ditas não conferem (${[...new Set(contas.map(horaBR))].join(" ou ")})` };
   if (chaveDiaBR(previsao) !== chaveDiaBR(marcada)) return { erro: "A nova previsão cai em outro dia. Para mudar o dia, o pedido é remarcar." };
   if (!semHora && previsao <= marcada) return { erro: `A previsão de ${horaBR(previsao)} não é depois da hora marcada, ${horaBR(marcada)}.` };
   if (passou(previsao, ctx)) return { faltando: `a nova previsão de chegada: ${horaBR(previsao)} já passou` };

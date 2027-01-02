@@ -34,6 +34,8 @@ export const REQUISITOS_ACAO: Record<TipoAcao, { exige: Requisito[]; exigeUma?: 
   novo_cliente: { exige: [["clientes", "criar"]] },
   novo_local: { exige: [["clientes", "editar"]] },
   novo_equipamento: { exige: [["equipamentos", "criar"]] },
+  // O local num cliente que já existe e os equipamentos pedem também a permissão de cada um (executar-conjunto)
+  novo_conjunto: { exige: [["clientes", "criar"]] },
   transferir: { exige: [["financeiro", "fluxoCaixa"]], mostraValores: true },
   importar_extrato: { exige: [["financeiro", "fluxoCaixa"], ["financeiro", "conciliar"]], mostraValores: true },
   conciliar: { exige: [["financeiro", "fluxoCaixa"], ["financeiro", "conciliar"]], mostraValores: true },
@@ -50,6 +52,8 @@ export const REQUISITOS_ACAO: Record<TipoAcao, { exige: Requisito[]; exigeUma?: 
   anexar_pagar: { exige: [["financeiro", "fluxoCaixa"]], mostraValores: true },
   anexar_receber: { exige: [["financeiro", "contasReceber"]], mostraValores: true },
   enviar_contador: { exige: [["financeiro", "visualizar"], ["configuracoes", "gerenciar"]], mostraValores: true },
+  // A porta do Solicitar compra: Compras, ou quem edita a OS. Sem OS, só Compras (conferido no cartão e na rota)
+  pedir_compra: { exige: [], exigeUma: [["compras", "gerenciar"], ["ordens", "editar"]] },
   // Concluir pede uma das duas, como na tela; cada outro passo tem a permissão dele, conferida no cartão, no Confirmar e na rota
   fechar_os: { exige: [["ordens", "visualizar"]], exigeUma: [["ordens", "editar"], ["ordens", "concluir"]], mostraValores: true },
 };

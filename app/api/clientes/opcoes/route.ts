@@ -1,3 +1,4 @@
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { NextResponse } from "next/server";
 import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import { todasAsOpcoesDeClientes } from "@/lib/clientes/opcoes-server";
@@ -9,5 +10,8 @@ import { todasAsOpcoesDeClientes } from "@/lib/clientes/opcoes-server";
 export async function GET() {
   const guard = await exigirAlgumaPermissao([["ordens", "visualizar"], ["orcamentos", "visualizar"], ["contratos", "visualizar"], ["clientes", "visualizar"]]);
   if (guard.erro) return guard.resposta;
+  // A lista da empresa inteira é do escritório; no app, o colaborador chega ao cliente e ao equipamento pela OS dele
+  const painel = bloqueioPainelTecnico(guard.session);
+  if (painel) return painel;
   return NextResponse.json(await todasAsOpcoesDeClientes(guard.session.user.empresaId), { headers: { "Cache-Control": "private, no-store" } });
 }

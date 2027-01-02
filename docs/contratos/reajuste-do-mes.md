@@ -17,7 +17,8 @@ Contratos › Reajustes. Exemplo conferido: 23/12/2026, 39 contratos fictícios,
 | Situação | Primeira cobrança com o valor novo |
 |---|---|
 | Aplicado em dezembro, aniversário em janeiro | Janeiro. Dezembro fica no valor antigo, mesmo se faturado depois |
-| Renovado e reajustado no último mês da vigência, sem reajuste no cadastro | A primeira da vigência nova. A do mês atual fica no valor antigo |
+| Renovado e reajustado junto, em qualquer mês | A primeira da vigência nova, como no Conta Azul. As que faltam da atual ficam no valor antigo |
+| Nota com referência ao mês anterior, renovado e reajustado junto | A segunda da vigência nova: a primeira ainda cobra o serviço da atual |
 | Percentual digitado com menos de 12 meses de contrato | A do primeiro aniversário, se a vigência chega nele |
 | Aplicado em março, aniversário em janeiro | Março. Janeiro e fevereiro não mudam |
 | Nota com referência ao mês anterior | Fevereiro, que cobra o serviço de janeiro |

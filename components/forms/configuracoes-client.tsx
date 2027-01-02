@@ -522,7 +522,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           {/* Lote 8: o prazo da garantia do serviço (a OS de garantia não cobra; fora do prazo, cobra) */}
           <div className="max-w-xs pt-2" data-cfg-garantia-servico>
             <FormField label="Garantia do serviço (dias)" name="garantiaServicoDias"
-              dica="Conta do dia em que a OS foi concluída. Se o defeito voltar dentro do prazo, a nova OS pode ser aberta como garantia, sem cobrar. Fora do prazo, a OS é cobrada. 0 = garantia só no dia da conclusão."
+              dica="Conta do dia em que a OS foi concluída. Se o defeito voltar dentro do prazo, a nova OS pode ser aberta como garantia, sem cobrar. Fora do prazo, a OS é cobrada. A preventiva e o retorno em garantia não renovam o prazo. 0 = garantia só no dia da conclusão."
               hint="Ao mudar, a garantia das OS já concluídas é recalculada.">
               <Input inputMode="numeric" maxLength={5} value={String(cfg.garantiaServicoDias ?? GARANTIA_SERVICO_DIAS_PADRAO)}
                 onChange={(e) => { const n = e.target.value.replace(/\D/g, ""); setCfg((c) => ({ ...c, garantiaServicoDias: (n === "" ? "" : Number(n)) as unknown as number })); }} />

@@ -19,10 +19,11 @@ import type { AdmissaoPublica } from "@/lib/admissao/admissao-server";
 vi.setConfig({ testTimeout: 30_000 });
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {}, back: () => {} }),
+  useRouter: () => ({ push: (u: string) => { idas.push(u); }, refresh: () => {}, replace: () => {}, back: () => {} }),
   usePathname: () => "/colaboradores", useSearchParams: () => new URLSearchParams(),
 }));
 
+const idas: string[] = [];
 let root: Root | null = null, caixa: HTMLDivElement;
 let respostas: Record<string, { status: number; corpo: unknown }> = {};
 const chamadas: { url: string; metodo: string; corpo: any }[] = [];
@@ -100,13 +101,14 @@ describe("J5: a ficha não salva responsável técnico sem CREA", () => {
 describe("J3: 'Novo colaborador' da lista usa as duas chaves da ficha", () => {
   const FILTROS = { q: "", status: "todos", funcoes: [], cargo: "", equipe: "", aviso: "", ordem: "nome", dir: "asc", pagina: 1, porPagina: 50 };
   const RESUMO = { ativos: 0, inativos: 0, semEquipe: 0, ausentes: 0, docVencido: 0, docVencendo: 0 };
-  async function abrirNovo() {
+  async function abrirNovo(permissoes: Parameters<typeof montarPermissoes>[0] = { equipes: ["visualizar", "gerenciar"] }) {
+    idas.length = 0;
     const { ColaboradoresListaClient } = await import("@/app/(dashboard)/colaboradores/colaboradores-lista-client");
     const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
     const funcoes = ["TECNICO_CAMPO", "RESPONSAVEL_TECNICO", "ADMINISTRATIVO", "MOTORISTA", "OUTRO"].map((v) => ({ value: v, label: v }));
     await montar(createElement(SelecaoMassaProvider, { entidade: "colaboradores", idsPagina: [], total: 0, children: createElement(ColaboradoresListaClient, {
       itens: [], total: 0, filtros: FILTROS as any, opcoes: { funcoes, cargos: [], equipes: [] }, resumo: RESUMO,
-    }) }), montarPermissoes({ equipes: ["visualizar", "gerenciar"] }));
+    }) }), montarPermissoes(permissoes));
     await clicar($("[data-novo-colaborador]"));
   }
   const dialogo = () => $$('[role="dialog"]').at(-1)!;
@@ -133,6 +135,31 @@ describe("J3: 'Novo colaborador' da lista usa as duas chaves da ficha", () => {
     await clicar(cadastrar());
     expect(gravacoes()).toHaveLength(1);
     expect(gravacoes()[0].corpo).toMatchObject({ tipo: "ADMINISTRATIVO", tipoEquipe: "ADMINISTRATIVO" });
+  });
+
+  it("quem usa o app: salvar abre a ficha em Acesso ao app; sem o app, fica na lista", async () => {
+    const ACESSO = "/colaboradores/t9/editar?aba=acesso";
+    respostas["POST /api/tecnicos"] = { status: 201, corpo: { id: "t9", nome: "Ana Souza" } };
+    await abrirNovo({ equipes: ["visualizar", "gerenciar"], configuracoes: ["gerenciar"] });
+    await preencher();
+    await clicar(cadastrar());
+    expect(idas).toContain(ACESSO);
+    await clicar($("[data-novo-colaborador]"));
+    await preencher();
+    await escolher(campo(ROTULO_CAMPO, "select"), "nao");
+    idas.length = 0;
+    await clicar(cadastrar());
+    expect(gravacoes()).toHaveLength(2);
+    expect(idas).not.toContain(ACESSO);
+  });
+
+  it("sem permissão para dar acesso, o cadastro de quem usa o app fica na lista", async () => {
+    await abrirNovo();
+    await preencher();
+    respostas["POST /api/tecnicos"] = { status: 201, corpo: { id: "t9", nome: "Ana Souza" } };
+    await clicar(cadastrar());
+    expect(gravacoes()).toHaveLength(1);
+    expect(idas.some((u) => u.includes("aba=acesso"))).toBe(false);
   });
 
   it("RT sem CREA não vai à rota; com o CREA vai coerente (de campo e RT)", async () => {

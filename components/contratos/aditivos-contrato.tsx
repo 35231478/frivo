@@ -25,17 +25,17 @@ import { formatarData, formatarMoeda } from "@/lib/utils";
 interface ContratoDoTermo { id: string; clienteId: string; dataFim: string | null; valorMensal: number | null }
 
 /** Os termos aditivos e as apostilas do contrato público: o que foi assinado, com o antes, o depois e o arquivo. Recolhido */
-export function AditivosDoContrato({ contrato, aditivos, podeEditar, podeRenovar }: { contrato: ContratoDoTermo; aditivos: AditivoParaVer[]; podeEditar: boolean; podeRenovar: boolean }) {
+export function AditivosDoContrato({ contrato, aditivos, noPlano = null, podeEditar, podeRenovar }: { contrato: ContratoDoTermo; aditivos: AditivoParaVer[]; /** Os equipamentos nos planos do contrato; null = sem plano, ou a pessoa não vê PMOC */ noPlano?: string[] | null; podeEditar: boolean; podeRenovar: boolean }) {
   const [aberto, setAberto] = useState<AditivoParaVer | "novo" | null>(null);
-  const faltas = oQueFaltaNoContrato(aditivos, contrato, chaveDiaCivil(hojeDiaCivil()));
+  const faltas = oQueFaltaNoContrato(aditivos, contrato, chaveDiaCivil(hojeDiaCivil()), noPlano);
   return (
     <BlocoRecolhido titulo="Termos aditivos e apostilas" dado="aditivos" aberto={faltas.length > 0}
       resumo={aditivos.length ? `${aditivos.length === 1 ? "1 termo" : `${aditivos.length} termos`} · último: ${aditivos[0].numero}` : "Nenhum termo registrado"}>
       <div className="space-y-4" data-aditivos>
         {faltas.map((f) => (
           <p key={f.falta} className="rounded-lg bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-falta-no-contrato={f.falta}>
-            {f.termo}: {f.falta === "PRAZO" ? "o contrato ainda está com o término anterior." : "o contrato ainda está com o valor anterior."}{" "}
-            {podeEditar && <Link href={hrefAcaoDaFicha(contrato.id, f.falta === "PRAZO" && podeRenovar ? "renovar" : "editar")} className="font-medium text-acento hover:underline">{f.falta === "PRAZO" && podeRenovar ? "Renovar o contrato" : "Editar o contrato"}</Link>}
+            {f.termo}: {f.falta === "PRAZO" ? "o contrato ainda está com o término anterior." : f.falta === "VALOR" ? "o contrato ainda está com o valor anterior." : "os equipamentos do plano de manutenção ainda são os anteriores."}{" "}
+            {f.falta === "EQUIPAMENTOS" ? <a href={`/contratos/${contrato.id}?aba=planos`} className="font-medium text-acento hover:underline">Ver planos</a> : podeEditar && <Link href={hrefAcaoDaFicha(contrato.id, f.falta === "PRAZO" && podeRenovar ? "renovar" : "editar")} className="font-medium text-acento hover:underline">{f.falta === "PRAZO" && podeRenovar ? "Renovar o contrato" : "Editar o contrato"}</Link>}
           </p>
         ))}
         {aditivos.length === 0 ? <PrimeiraVez compacto frase="Nenhum termo registrado." texto="Registre o termo assinado, com o antes, o depois e o arquivo." data-sem-aditivos /> : (

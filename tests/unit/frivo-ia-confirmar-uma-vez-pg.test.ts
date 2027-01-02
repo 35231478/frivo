@@ -34,7 +34,7 @@ vi.mock("@/app/api/ia/acoes/desfazer", () => ({
 }));
 vi.mock("@/lib/pmoc-cronograma-server", async (orig) => ({ ...(await orig<object>()), executarCronograma: async () => { await executou("gerar_os_pmoc"); return { criadas: ["os"], incluidos: 0 }; } }));
 vi.mock("@/app/api/contratos/[id]/renovacao/route", () => ({ POST: async () => { await executou("renovar_contrato"); return NextResponse.json({}); } }));
-vi.mock("@/app/api/financeiro/inadimplentes/lembrete/route", () => ({ POST: async () => { await executou("lembrete_cobranca"); return NextResponse.json({}); } }));
+vi.mock("@/app/api/ia/acoes/executar-lembrete", () => ({ executarLembrete: async () => { await executou("lembrete_cobranca"); return { ok: true, feito: { texto: "Feito." }, registro: "x" }; } }));
 vi.mock("@/app/api/faturar-mes/route", () => ({ POST: async () => { await executou("faturar_mes"); return NextResponse.json({ faturas: [1], fora: [], total: 1 }); } }));
 
 describe.skipIf(!URL_PG)("Frivo IA: confirmar de novo não grava de novo (PostgreSQL real)", () => {

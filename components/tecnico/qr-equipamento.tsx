@@ -143,7 +143,7 @@ function Ficha({ f, valor }: { f: FichaEquipamento; valor: string }) {
         <h1 className="text-xl font-bold text-ink leading-tight">{q.titulo}</h1>
         <p className="text-sm text-ink-muted">{[q.fabricante, q.tag && `TAG ${q.tag}`, q.numeroSerie && `Série ${q.numeroSerie}`].filter(Boolean).join(" · ")}</p>
         {(q.cliente || q.unidade || q.local) && <p className="text-sm text-ink" data-ficha-local>{[q.cliente, q.unidade, q.local].filter(Boolean).join(" · ")}</p>}
-        {q.garantiaAte && <p className="text-sm"><SeloGarantia fim={q.garantiaAte} texto /></p>}
+        {q.garantiaAte && <p className="text-sm"><SeloGarantia fim={q.garantiaAte} avisoDias={q.garantiaAvisoDias} texto /></p>}
         {!q.ativo && (
           <div className="rounded-card border border-atencao/30 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-inativo>
             <p className="flex items-start gap-2 font-semibold"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden /> {TITULO_INATIVO}</p>

@@ -69,7 +69,7 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
       pmocExecucoes: { select: { equipamentoId: true } },
       tipoProblema: { select: { nome: true } },
       unidade: { select: { nome: true } },
-      equipamento: { select: { id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, localizacao: true, tipoEquipamento: { select: { nome: true } } } },
+      equipamento: { select: { id: true, ativo: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, localizacao: true, tipoEquipamento: { select: { nome: true } } } },
       relatorios: { where: { escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, take: 1, select: { tokenPublico: true } },
       aceite: { select: { token: true, situacao: true, nome: true, confirmadoEm: true, ressalva: true, avaliacao: true } },
     },
@@ -88,7 +88,9 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
   const verEquipamentos = !!user.permissoes?.verEquipamentos && (await temModulo(user.empresaId, "equipamentos"));
   // Rodada 3 (PR 1): o título que o cliente entende (serviço, local, equipamento); o número fica secundário
   const numero = os.chamadoNumero ?? os.numero;
-  const servico = servicoParaOCliente({ tipos: os.atividades.map((a) => a.tipoOs?.nome), tipoProblema: os.tipoProblema?.nome, descricao: os.descricao });
+  const tipos = os.atividades.map((a) => a.tipoOs?.nome);
+  const servico = servicoParaOCliente({ tipos, tipoProblema: os.tipoProblema?.nome, descricao: os.descricao, origem: os.origem });
+  const tipoDoServico = servicoParaOCliente({ tipos });
   const qtdEquipamentos = new Set([...os.pmocExecucoes.map((e) => e.equipamentoId), ...os.atividades.flatMap((a) => a.equipamentos.map((e) => e.equipamentoId))]).size;
   const onde = ondeDoServico({ unidade: os.unidade?.nome ?? null, equipamento: os.equipamento ? nomeNoPortal(os.equipamento) : null, equipamentos: qtdEquipamentos });
   // O dia da visita, o mesmo do Início, dos Chamados e da Agenda
@@ -268,10 +270,12 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
                 : <p className="text-ink">{os.responsavel?.nome ?? "A designar"}</p>}
             </dd></div>
             <div><dt className="text-xs text-ink-muted">Urgência</dt><dd className="text-ink mt-0.5" data-urgencia-chamado>{URGENCIA_INFO[urgenciaDaPrioridade(os.prioridade)].rotulo}</dd></div>
+            {tipoDoServico && servico !== tipoDoServico && <div><dt className="text-xs text-ink-muted">Serviço</dt><dd className="text-ink mt-0.5" data-servico-chamado>{tipoDoServico}</dd></div>}
             {os.tipoProblema && servico !== os.tipoProblema.nome && <div><dt className="text-xs text-ink-muted">Tipo do problema</dt><dd className="text-ink mt-0.5" data-tipo-problema-chamado>{os.tipoProblema.nome}</dd></div>}
             {os.equipamento && (
               <div><dt className="text-xs text-ink-muted">Equipamento</dt><dd className="mt-0.5" data-chamado-equipamento>
-                {verEquipamentos
+                {/* O inativo não tem página no portal */}
+                {verEquipamentos && os.equipamento.ativo
                   ? <Link href={`/portal/equipamentos/${os.equipamento.id}`} className="text-acento hover:underline">{nomeNoPortal(os.equipamento)}</Link>
                   : <span className="text-ink">{nomeNoPortal(os.equipamento)}</span>}
               </dd></div>

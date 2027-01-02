@@ -21,7 +21,7 @@ export interface PendenciaDaOsTela {
     resolvidaEm: string | null; dispensaMotivo: string | null; dispensadaPor: string | null;
     orcamento: { id: string; codigo: string } | null; origemTexto: string; pedidoTecnico: string | null;
   } | null;
-  orcamentos: { id: string; codigo: string; nome: string; status: string; totalGeral: number; enviadoEm: string | null; criadoEm: string; osGerada: { id: string; numero: string } | null }[];
+  orcamentos: { id: string; codigo: string; nome: string; status: string; totalGeral: number; /** Venda recorrente: o valor é o de cada cobrança */ porCobranca?: boolean; enviadoEm: string | null; criadoEm: string; osGerada: { id: string; numero: string } | null }[];
   podeAgir?: boolean;
 }
 
@@ -124,7 +124,7 @@ export function CartaoPendenciaOrcamento({ dados, osId, numero, podeAgir, dispen
               <LinkSePode href={`/orcamentos/${o.id}`} className="font-mono font-semibold text-primary-600 hover:underline">{o.codigo}</LinkSePode>
               <span className="text-ink truncate min-w-0 max-w-[16rem]">{o.nome}</span>
               <span className={cn("text-xs", CLASSE_STATUS_ORCAMENTO[o.status])}>{LABELS_STATUS_ORCAMENTO[o.status] ?? o.status}</span>
-              <span className="text-xs text-ink-muted tabular-nums">{formatarMoeda(o.totalGeral)}</span>
+              <span className="text-xs text-ink-muted tabular-nums">{formatarMoeda(o.totalGeral)}{o.porCobranca && " por cobrança"}</span>
               {o.osGerada && (
                 <span className="text-xs text-ink-muted" data-os-execucao={o.osGerada.id}>
                   OS de execução <Link href={`/ordens/${o.osGerada.id}`} className="font-mono font-semibold text-primary-600 hover:underline">{o.osGerada.numero}</Link>

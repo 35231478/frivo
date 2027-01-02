@@ -126,6 +126,8 @@ describe("EML-09: a cobrança pelo WhatsApp", () => {
   });
 
   it("sem boleto, a chave PIX; vencida, diz que está em aberto", () => {
+    // Boleto em aberto sem a linha digitável: vai o link, e não a chave PIX, que não daria baixa nele
+    expect(mensagemCobranca({ ...base, pix: "pix@clima.exemplo", linkBoleto: "https://frivo.exemplo/b/1" })).toMatch(/Boleto: https:\/\/frivo\.exemplo\/b\/1\n(?![^]*Chave PIX)/);
     const m = mensagemCobranca({ ...base, pix: "pix@clima.exemplo", vencida: true });
     expect(m).toContain("venceu em 10/12/2026 e está em aberto.");
     expect(m).toContain("Chave PIX: pix@clima.exemplo");

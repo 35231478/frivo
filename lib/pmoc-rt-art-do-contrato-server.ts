@@ -56,5 +56,21 @@ export async function artsDosContratos(empresaId: string, contratoIds: string[])
     return [i.contratoId!, { id: i.art.id, numero: i.art.numero, termino: termino?.toISOString().slice(0, 10) ?? null }];
   }));
 }
+/**
+ * O plano renovado não herda a ART do contrato sem ninguém conferir: cada vigência tem a sua, e a ART sem término (ou que
+ * acaba antes) não prova que vale para a nova. Devolve, por rascunho sem ART com um plano publicado antes dele no mesmo
+ * local e contrato, a ART que o contrato tem e se ela alcança a nova vigência (aí é herdada, como sempre).
+ */
+export async function artsDosRenovados(empresaId: string, contratoId: string): Promise<Map<string, { art: ArtDoContrato | null; alcanca: boolean }>> {
+  const planos = await prisma.pmoc.findMany({
+    where: { empresaId, contratoId }, select: { id: true, ativo: true, status: true, unidadeId: true, artNumero: true, dataInicio: true },
+  });
+  const renovados = planos.filter((p) => p.ativo && p.status === "RASCUNHO" && !p.artNumero?.trim()
+    && planos.some((o) => o.status === "PUBLICADO" && o.unidadeId === p.unidadeId && o.dataInicio < p.dataInicio));
+  if (!renovados.length) return new Map();
+  const art = (await artsDosContratos(empresaId, [contratoId])).get(contratoId);
+  return new Map(renovados.map((p) => [p.id, { art: art ?? null, alcanca: !!artQueCobre(art, p.dataInicio.toISOString().slice(0, 10)) }]));
+}
+
 /** A ART do contrato só serve à vigência que ela alcança: a do ano passado não vai para o plano novo */
 export const artQueCobre = (art: ArtDoContrato | undefined, inicioDoPlano: string): ArtDoContrato | null => (art?.termino && art.termino > inicioDoPlano ? art : null);

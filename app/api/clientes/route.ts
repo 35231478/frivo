@@ -1,3 +1,4 @@
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { marcadoresValidos } from "@/lib/clientes/marcadores-server";
 import { variantesDocumento } from "@/lib/listagem";
 import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
@@ -77,6 +78,9 @@ const CAMPOS_LISTA_MINIMA = { id: true, nome: true, nomeFantasia: true, cpfCnpj:
 export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
+  // A lista da empresa inteira é do escritório; no app, o colaborador chega ao cliente e ao equipamento pela OS dele
+  const painel = bloqueioPainelTecnico(session);
+  if (painel) return painel;
   const { permissoes, role } = session.user!;
   // PMOC: o editor do plano escolhe o cliente (a lista é só o básico: nome, documento, telefone e cidade)
   const listaBasica = LEITURA_CLIENTES.some(([m, a]) => pode(permissoes, m, a, role));

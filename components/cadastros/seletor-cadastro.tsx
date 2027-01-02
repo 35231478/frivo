@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { chaveHojeBR } from "@/lib/fuso";
 import { CADASTROS, type DefCadastro, type EntidadeCadastro } from "@/lib/cadastros/registro";
 import { opcoesCadastro, type ItemCadastro } from "@/lib/cadastros/opcoes";
+import { SERVICO } from "@/components/cadastro-rapido/definicoes";
 import { BotaoEditarNoContexto, CadastroRapidoModal, EdicaoNoContextoModal, usePodeCriar, type CampoRapido, type PermissaoCriar } from "@/components/ui/select-cadastro-rapido";
 
 /**
@@ -46,6 +47,9 @@ export function camposRapidos(def: DefCadastro): CampoRapido[] {
       : c.tipo === "moeda" || c.tipo === "numero" ? "decimal" : undefined,
   }));
 }
+
+/** O "+ Novo…" do serviço é o mesmo de Orçamentos: nome, unidade e valor. O resto fica no cadastro completo (o link) */
+const camposParaCriar = (def: DefCadastro): CampoRapido[] => (def.entidade === "servicos" ? SERVICO.campos : camposRapidos(def));
 
 /** Permissão de criar do registro no formato do cadastro rápido (null = qualquer logado). */
 export function permissaoCriarCadastro(def: DefCadastro): PermissaoCriar | undefined {
@@ -142,7 +146,7 @@ export function SeletorCadastro({
   const [modal, setModal] = useState(false);
   // O modal aberto pelo botão do cadastro sugerido (com os valores dele) ou pelo "+ Novo…" da lista (em branco)
   const [comSugestao, setComSugestao] = useState(false);
-  // O que foi pesquisado sem achar já vai no nome do cadastro novo
+  // O que foi pesquisado já vai no nome do cadastro novo (também quando a lista achou parecidos)
   const [pesquisado, setPesquisado] = useState("");
   // Itens editados aqui quando a página trouxe a lista pronta (o que foi salvo vale sobre o que veio)
   const [editados, setEditados] = useState<Record<string, ItemCadastro>>({});
@@ -256,7 +260,7 @@ export function SeletorCadastro({
           titulo={`${def.feminino ? "Nova" : "Novo"} ${def.singular}`}
           contexto={comSugestao ? cadastroSugerido?.contexto : undefined}
           valoresIniciais={comSugestao ? cadastroSugerido?.valores : pesquisado ? { nome: pesquisado } : undefined}
-          campos={camposRapidos(def)} criar={criar} linkCadastroCompleto={def.rota}
+          campos={camposParaCriar(def)} criar={criar} linkCadastroCompleto={def.rota}
           onCriado={(o) => {
             setModal(false);
             onChange(o.value, ultimoCriado.current);

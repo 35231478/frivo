@@ -210,6 +210,8 @@ export default async function ClientesPage({
   const foraDaBarra: AcaoItem[] = situacao === "ativo" ? ["reativar"] : situacao === "inativo" ? ["inativar"] : [];
   const visitasDe = (id: string) => visitas.get(id) ?? SEM_VISITAS;
   const inadimplente = (id: string) => statusFinanceiroMap[id] === "INADIMPLENTE";
+  // No cartão, o tipo só aparece quando a aba aberta não o diz: em Todos, e em quem é cliente e fornecedor
+  const tipoNoCartao = (perfis: Perfis) => (aba === "todos" || (perfis.cliente && perfis.fornecedor) ? textoDoTipo(perfis) : null);
   const telefones = new Map(clientes.map((c) => [c.id, telefoneDaLista(c.contatosCliente[0], c)]));
 
 
@@ -239,7 +241,7 @@ export default async function ClientesPage({
         <LugarBarraCartoes tela="clientes" className="md:hidden" />
         <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
           {linhasLista.map((l) => {
-            if (l.tipo === "fornecedor") return <CartaoFornecedor key={`f:${l.f.id}`} f={l.f} perfis={l.perfis} massa={massa} />;
+            if (l.tipo === "fornecedor") return <CartaoFornecedor key={`f:${l.f.id}`} f={l.f} tipo={tipoNoCartao(l.perfis)} massa={massa} />;
             const c = l.c;
             const fone = telefones.get(c.id);
             return (
@@ -248,10 +250,11 @@ export default async function ClientesPage({
                 <AvatarCliente nome={nomeExibido(c)} logoUrl={logoDe(c)} size={32} />
                 <div className="min-w-0 flex-1">
                   <Link prefetch={false} href={`/clientes/${c.id}`} className="font-semibold text-ink hover:text-primary-600 block truncate" title={nomeExibido(c)}>{nomeExibido(c)}</Link>
-                  <p className="text-xs text-ink-muted truncate" data-tipo-cadastro>{textoDoTipo(l.perfis)}</p>
-                  <p className="text-xs text-ink-muted truncate">{formatarCpfCnpj(c.cpfCnpj)}{c.segmento ? ` · ${LABELS_SEGMENTO[c.segmento] ?? c.segmento}` : ""}</p>
-                  {fone && <p className="mt-0.5 text-xs"><LinkTelefone fone={fone} /></p>}
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <DadosDoCartao itens={[tipoNoCartao(l.perfis), formatarCpfCnpj(c.cpfCnpj), c.segmento ? LABELS_SEGMENTO[c.segmento] ?? c.segmento : null]} />
+                  {/* O telefone, os locais e as OS na mesma linha: cabem mais clientes na tela, com o toque de 44 px. Com
+                      documento em cima, a linha passa por baixo dos três pontos e usa a largura toda */}
+                  <div className={cn("-mb-2.5 flex flex-wrap items-center gap-x-3 text-xs min-h-[30px]", c.cpfCnpj?.trim() && "-mr-14")} data-linha-contato>
+                    {fone && <LinkTelefone fone={fone} />}
                     {inadimplente(c.id) && <SeloInadimplente />}
                     <span className="text-ink-subtle">
                       {c._count.unidades} {c._count.unidades === 1 ? "local" : "locais"} · <LinkSePode prefetch={false} href={hrefOsDoCliente(c.id)} className="hover:text-primary-600 hover:underline" data-os-cliente>{c._count.ordensServico} OS</LinkSePode>
@@ -381,7 +384,14 @@ function linhaFornecedor(f: Avulso, perfis: Perfis, massa: boolean) {
   };
 }
 
-function CartaoFornecedor({ f, perfis, massa }: { f: Avulso; perfis: Perfis; massa: boolean }) {
+/** A linha de baixo do nome, no cartão do celular: o tipo (quando a aba não diz), o documento e o segmento */
+function DadosDoCartao({ itens: [tipo, ...resto] }: { itens: (string | null | undefined)[] }) {
+  const outros = resto.filter(Boolean).join(" · ");
+  if (!tipo && !outros) return null;
+  return <p className="text-xs text-ink-muted truncate">{tipo && <span data-tipo-cadastro>{tipo}</span>}{tipo && outros ? " · " : ""}{outros}</p>;
+}
+
+function CartaoFornecedor({ f, tipo, massa }: { f: Avulso; tipo: string | null; massa: boolean }) {
   const href = hrefFornecedorAvulso(f.id);
   return (
     <li data-cartao={`f:${f.id}`} data-fornecedor-avulso={f.id} className={cn("flex items-start gap-3 px-4 py-3", !f.ativo && "opacity-60")}>
@@ -389,8 +399,7 @@ function CartaoFornecedor({ f, perfis, massa }: { f: Avulso; perfis: Perfis; mas
       <AvatarCliente nome={f.nome} size={32} />
       <div className="min-w-0 flex-1">
         <Link prefetch={false} href={href} className="font-semibold text-ink hover:text-primary-600 block truncate" title={f.nome}>{f.nome}</Link>
-        <p className="text-xs text-ink-muted truncate" data-tipo-cadastro>{textoDoTipo(perfis)}</p>
-        {f.documento && <p className="text-xs text-ink-muted truncate">{formatarCpfCnpj(f.documento)}</p>}
+        <DadosDoCartao itens={[tipo, f.documento ? formatarCpfCnpj(f.documento) : null]} />
         {f.telefone && <p className="mt-0.5 text-xs text-ink-muted tabular-nums">{formatarTelefone(f.telefone)}</p>}
         {!f.ativo && (
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">

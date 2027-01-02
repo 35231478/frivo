@@ -76,6 +76,8 @@ export interface PlanoDoLocal {
   equipamentos?: number;
   /** O que falta para publicar o rascunho, já contando o RT e a ART que o contrato tem (lib/pmoc › pendenciasPublicacao) */
   falta?: string[];
+  /** Rascunho renovado, ainda sem ART: a que o contrato tem. `alcanca` = o término cobre a nova vigência; senão, a pessoa confirma */
+  artDoContrato?: { id: string; numero: string; termino: string | null; alcanca: boolean };
   /** Rascunho sem técnico nem equipe no plano, e o contrato também sem a Equipe da preventiva: as OS nasceriam sem ninguém */
   semExecutor?: boolean;
   /** A assinatura do cliente no sistema (lib/pmoc-assinatura) */
@@ -90,6 +92,8 @@ export function andamentoDosPlanos(locais: LocalDoContrato[]) {
   return {
     rascunhos, publicados,
     /** Falta a ART ou o RT em algum rascunho: a tela pede uma vez, para todos */
+    /** A ART do contrato que ninguém confirmou para a vigência renovada: a tela oferece usar de novo */
+    artAConfirmar: rascunhos.find((p) => p.artDoContrato && !p.artDoContrato.alcanca)?.artDoContrato ?? null,
     faltaArt: rascunhos.some((p) => p.falta?.some((f) => f.includes("ART"))),
     faltaRt: rascunhos.some((p) => p.falta?.some((f) => f.includes("Responsável Técnico"))),
     /** Opcional: algum rascunho geraria OS sem ninguém. A tela oferece escolher uma vez, para todos */
@@ -98,6 +102,10 @@ export function andamentoDosPlanos(locais: LocalDoContrato[]) {
     semAssinatura: publicados.filter((p) => p.assinatura && p.assinatura.situacao !== "ASSINADO"),
   };
 }
+
+/** O que ainda falta depois do que a pessoa já escolheu na tela (a ART e o RT vão para os planos só ao publicar) */
+export const faltaDepoisDaEscolha = (falta: string[] | undefined, escolhido: { art?: boolean; rt?: boolean } = {}) =>
+  (falta ?? []).filter((f) => !(escolhido.art && f.includes("ART")) && !(escolhido.rt && f === "nome do Responsável Técnico"));
 
 export const locaisSemPlano = (locais: LocalDoContrato[]) => locais.filter((l) => !l.plano);
 

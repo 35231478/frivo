@@ -39,10 +39,12 @@ import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 import { diasAvisoVeiculoDaEmpresa, documentosQuitados } from "@/lib/veiculos/despesas-server";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import { condContratoVencendo } from "@/lib/contratos/vigencia";
+import { retornosVencendo } from "@/lib/retornos/pendencia-server";
+import { urlConfirmarRetorno } from "@/lib/retornos/regras";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { FILTRO_PARTE, hrefLancamentosSemConta, mesContraAnterior, type ParteFinanceira, filtroAmanha } from "@/lib/dashboard/visao-geral";
 import { fabricanteModelo, nomeDoEquipamento } from "@/lib/equipamento-descricao";
-import { FONTES_VENCIMENTOS, type BlocoId, type FonteVencimento } from "@/lib/dashboard/blocos";
+import { FONTES_VENCIMENTOS, veFonte, type BlocoId, type FonteVencimento } from "@/lib/dashboard/blocos";
 import { dadosOsDoDia, MAX_EQUIPE } from "@/lib/dashboard/dados";
 import { totalAFaturar } from "@/lib/financeiro/a-faturar";
 import { dadosInadimplentes } from "@/lib/dashboard/inadimplentes-server";
@@ -328,7 +330,7 @@ export const MAX_VENCIMENTOS = 6;
 /**
  * O que vence de hoje até o fim do aviso de cada módulo (os dias que a empresa configurou, os mesmos das listas e do
  * sino), em data: planos de PMOC, documentos da empresa, garantias de equipamentos, documentos, seguro e revisão da
- * frota, e contratos. `ver`: as fontes que o perfil vê (e que a empresa tem ligadas).
+ * frota, contratos e a próxima manutenção combinada com o cliente sem contrato. `ver`: as fontes que o perfil vê (e que a empresa tem ligadas).
  */
 export async function dadosVencimentos(empresaId: string, ver: ReadonlySet<FonteVencimento>, agora = new Date()) {
   const hoje = hojeDiaCivil(agora);
@@ -377,6 +379,9 @@ export async function dadosVencimentos(empresaId: string, ver: ReadonlySet<Fonte
       where: { empresaId, ...condContratoVencendo(dias, agora) }, orderBy: { dataFim: "asc" },
       select: { id: true, numero: true, dataFim: true, cliente: { select: { nome: true, nomeFantasia: true } } },
     })).then((xs) => xs.map((c): ItemVencimento => ({ fonte: "contratos", data: chaveDiaCivil(c.dataFim!), titulo: `Contrato ${c.numero}`, detalhe: nomeCliente(c.cliente), href: `/contratos/${c.id}` }))) : [],
+    ver.has("retornos") ? retornosVencendo(empresaId, agora).then((xs) => xs.map((r): ItemVencimento => ({
+      fonte: "retornos", data: chaveDiaCivil(r.dataPrevista), titulo: r.tipoOs?.nome ?? "Manutenção", detalhe: nomeCliente(r.cliente), href: urlConfirmarRetorno(r.id),
+    }))) : [],
   ]);
   const todos = fontes.flat().sort((a, b) => a.data.localeCompare(b.data) || a.titulo.localeCompare(b.titulo, "pt-BR"));
   return { itens: todos.slice(0, MAX_VENCIMENTOS), total: todos.length, hoje: hojeChave };
@@ -415,7 +420,7 @@ export interface ContextoUsuario {
 export async function carregarBlocos(ids: BlocoId[], ctx: ContextoUsuario, agora = new Date()) {
   const { empresaId, podeVer } = ctx;
   const eo = filtroOrdens(ctx.quem);
-  const fontes = ctx.fontesVencimento ?? new Set(FONTES_VENCIMENTOS.filter((m) => podeVer(m)));
+  const fontes = ctx.fontesVencimento ?? new Set(FONTES_VENCIMENTOS.filter((m) => veFonte(m, podeVer)));
   const carregadores: { [K in BlocoId]: () => Promise<DadosBloco[K]> } = {
     "receber-pagar": () => dadosReceberPagar(empresaId, { receber: podeVer("financeiro", "contasReceber") }, agora),
     atencao: () => dadosAtencao(empresaId, ctx.quem, agora, ctx.atendimento, !!ctx.orcamentos),

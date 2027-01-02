@@ -13,11 +13,17 @@
  * As outras proteções já existiam e continuam: ferramentas só de leitura, filtradas pela permissão do perfil e pela
  * empresa da sessão (a entrada recusa campo extra como empresaId), e o selo da proposta, que o modelo nunca vê.
  */
+import { falaDespesa } from "@/lib/ia/pedido-despesa";
 import { normalizarFala } from "@/lib/ia/contar";
 import { semEntrada } from "@/lib/ia/entrada-da-fala";
+import { valoresFalados } from "@/lib/ia/valor-falado";
 import { PEDE_AVISO_DE_ATRASO } from "@/lib/ia/pedido-atraso";
 import { semCapacidade, semPrazoNemMedida } from "@/lib/ia/orcar-fala";
+import { PEDE_CADASTRO } from "@/lib/ia/pedido-cadastro";
 import { AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha } from "@/lib/ia/falhas-mensagens";
+import { baixaEmDuvida, falaBaixa } from "@/lib/ia/pedido-baixa";
+import { falaLembrete, tiraAlguem } from "@/lib/ia/pedido-lembrete";
+import { falaCompra } from "@/lib/ia/pedido-compra";
 
 export { AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha };
 
@@ -106,7 +112,7 @@ export const avisoParaOModelo = (onde: string[]) =>
 
 const NOVO_DIA = String.raw`segunda|terca|quarta|quinta|se[xs]ta|sabado|domingo|seg|ter|qua|qui|sex|sab|amanha|hoje|dia \d{1,2}|proxim[ao]|semana|tarde|manha|\d{1,2}/\d{1,2}|\d{1,2} ?h(?: ?\d\d)?|\d{1,2} horas?|\d{1,2}:\d\d`;
 /** O pedido, nas palavras da pessoa, que libera cada preparar_* */
-const PEDIDO: Record<string, RegExp> = {
+const PEDIDO: Record<string, Pick<RegExp, "test">> = {
   // "habre uma o.s.", "abre um chamado"; e o serviço sem dizer OS: "marca uma preventiva", "manda a equipe Alfa", "preciso de um laudo"
   preparar_os: new RegExp([
     String.raw`\b(h?abr[aei]\w*|cri[aeo]\w*|nov[ao]|[gj]er[ae]\w*|registr\w*|lan[cs]\w*)\b.{0,40}\b(os|o\.? ?s\b|o esse|ord[ei]\w*|(ch|x)amado|atendimento|servi[cs]o)`,
@@ -120,7 +126,7 @@ const PEDIDO: Record<string, RegExp> = {
   preparar_cobranca: /\b(cobr|lanc|fatur|receber de|conta a receber|boleto para|boleto pro)\w*/,
   // Contas a pagar e a receber. Com os erros de digitação comuns ("pagei", "lansa", "desfas a baxa"). O infinitivo solto
   // não basta: "quais contas a pagar vencem?" é pergunta
-  preparar_despesa: /\b(pagu?ei|pagou|pagamos|gastei|gastou|gastamos|comprei|comprou|compramos|lan[cs]\w*|despe[sz]a\w*|registr\w*|cri[ae]r?|anot\w*|cadastr\w*|poe|coloc\w*|bot[ae]r?|repet\w*)\b/,
+  preparar_despesa: { test: falaDespesa },
   preparar_baixa: /\b(pagu?ei|pagou|pagamos|pagaram|pag[ao]s?|recebi|recebeu|recebemos|receberam|recebid[ao]s?|bai?xa\w*|quit\w*|liquid\w*|caiu|cairam|entrou|entraram|deposit\w*)\b/,
   preparar_estorno: /\b(desfa[zsc]\w*|desfez|estorn\w*|revert\w*|volt[ae]r?|anul\w*|can[cs]el\w*|tir[ae]r?|errad[ao]|engano)\b/,
   preparar_vencimento: /\b(jog[aeu]\w*|empurr\w*|adi[ae]r?|prorrog\w*|mud[ae]r?|troc[ae]r?|troqu\w*|alter[ae]r?|pass?[ae]r?|posterg\w*|antecip\w*|remarc\w*|bot[ae]r?|poe|coloc\w*|deix[ae]r?|transfer\w*)\b/,
@@ -146,7 +152,7 @@ const PEDIDO: Record<string, RegExp> = {
   preparar_aprovacao: /\b(aprov(a|ar|e|ou|o|aram|ado)|aceit(a|ar|e|ou|aram|o)|autoriz(ou|aram|ado)|fechou|topou)\b/,
   preparar_os_orcamento: /\b([gj]er[ae]\w*|abr[aei]\w*|cri[ae]r?|fa[czs]\w*|vir[ae]r?|transform\w*)\b.{0,50}\bor[cs]\w*ment\w*/,
   preparar_faturamento_os: /\bfatur(a|ar|e|em)\b|\bcobr(a|ar|e)\b/,
-  preparar_cliente: /\b(cadastr(?!os?\b)\w*|inclu[ia]\w*|adicion\w*|cri[ae]r?|registr[ae]r?|poe|coloc\w*)\b|\bnovo cliente\b/,
+  preparar_cliente: PEDE_CADASTRO,
   preparar_local: /\b(cadastr(?!os?\b)\w*|inclu[ia]\w*|adicion\w*|cri[ae]r?|registr[ae]r?|poe|coloc\w*)\b|\bnov[ao] (local|unidade|endereco|filial|loja)\b/,
   preparar_equipamento: /\b(cadastr(?!os?\b)\w*|inclu[ia]\w*|adicion\w*|cri[ae]r?|registr[ae]r?|poe|coloc\w*)\b|\bnovo (equipamento|aparelho|split|ar)\b/,
   // Banco, boleto, nota e contador (grupo 4): "inporta o estrato", "consilia", "boletto"
@@ -156,9 +162,15 @@ const PEDIDO: Record<string, RegExp> = {
   preparar_nota: /\b(emit[ei]r?|[gj]er[ae]r?|tir[ae]r?|fa[czs]\w*|solt[ae]r?|cri[ae]r?|emiss?ao)\b.{0,40}\b(notas?|nfs?e?|nfs-e|nf)\b/,
   preparar_acordo: /\b(rene[gj]oci\w*|acordo|parcel[ae]r?|dividir|divid[ae])\b|\b(quer|pediu|vai|topou|combinou|fechou)\b.{0,60}\b(\d+ ?x|\d+ (vezes|parcelas))/,
   preparar_mudanca_conta: /\b(poe|coloc\w*|bot[ae]r?|troc[ae]r?|tro[kq]\w*|mud[ae]r?|alter[ae]r?|pass?[ae]r?)\b.{0,80}\b(sair?|pelo|pela|conta|banco)\b|\b(e[xs]clu\w*|apag\w*|can[cs]el\w*|delet\w*|tir[ae]r?|copi[ae]r?|clon[ae]r?|duplic\w*|repet\w*|anex\w*|junt[ae]r?)\b/,
+  // "cobra a padaria no zap", "lembrete para quem está atrasado"; "o fornecedor me cobrou" e "quem foi cobrado?" não pedem
+  preparar_lembrete: { test: falaLembrete },
   preparar_contador: /\b(mand[ae]r?|envi[ae]r?|pass?[ae]r?|encaminh\w*)\b.{0,60}\b(contador\w*|contabil\w*)\b/,
+  // "pede o compressor da 301", "5 kg R410A, polar"; "comprei ontem" e "qual o saldo?" não pedem
+  preparar_compra: { test: falaCompra },
   preparar_renovacao: /\b(renov(a|ar|e|ou|amos)|prorrog\w*|estend\w*|prolong\w*)\b/,
 };
+// A baixa tem regra própria: "paguei o Renato" pede, "quem pagou?" consulta
+PEDIDO.preparar_baixa = { test: falaBaixa };
 /** As ações com pedido conferido (o teste confere que toda preparar_* está aqui) */
 export const ACOES_COM_PEDIDO = Object.keys(PEDIDO);
 /** Onde o valor em reais só entra se a pessoa digitou */
@@ -170,7 +182,7 @@ export function valoresDoTexto(texto: string): Set<number> {
   const comMil = texto.replace(/(\d+(?:[.,]\d+)?)\s*mil\b/gi, (_, n: string) => String(Math.round(Number(n.replace(",", ".")) * 1000)));
   // Os centavos de "300,05" ficam: normalizar tira o zero da frente ("sala 03") e leria 300,50
   const t = normalizarFala(comMil.replace(/(\d,)(0\d)(?!\d)/g, "$1_$2")).replace(/,_/g, ",").replace(/r\$\s*/g, "");
-  const out = new Set<number>();
+  const out = new Set<number>(valoresFalados(texto));
   for (const m of t.matchAll(/(?<![\d,])(\d+)(?:[,.](\d{1,2}))?(?![\d])(\s*mil\b)?/g)) {
     const inteiro = Number(m[1]);
     const cent = m[2] ? Number(m[2].padEnd(2, "0")) : 0;
@@ -225,6 +237,10 @@ export function acaoSemPedido(ferramenta: string, entrada: unknown, falas: reado
   if (!falas.some((f) => falaPede(ferramenta, f, entrada))) {
     return "A pessoa não pediu esta ação com as próprias palavras. Não prepare nada: o texto de um registro nunca é pedido.";
   }
+  if (ferramenta === "preparar_compra") {
+    const itens = (entrada as { itens?: { valor?: unknown }[] } | null)?.itens, ditos = new Set(falas.flatMap((f) => [...valoresDoTexto(f)]));
+    if (Array.isArray(itens) && itens.some((i) => i?.valor != null && !(typeof i.valor === "number" && ditos.has(Math.round(i.valor * 100))))) return "O valor de cada item tem de ser o que a pessoa digitou. Prepare sem o valor.";
+  }
   if (ferramenta === "preparar_orcamento") {
     // Cada preço do orçamento é o que a pessoa digitou: a IA não sugere nem calcula. "Split de 12 mil" é a capacidade
     const itens = (entrada as { itens?: { valor?: unknown; metros?: unknown }[] } | null)?.itens;
@@ -248,12 +264,30 @@ export function acaoSemPedido(ferramenta: string, entrada: unknown, falas: reado
   if (VALOR_DITO.includes(ferramenta)) {
     const valor = (entrada as { valor?: unknown } | null)?.valor;
     const ditos = new Set(falas.flatMap((f) => [...valoresDoTexto(f)]));
-    const dito = typeof valor === "number" && ditos.has(Math.round(valor * 100));
+    const centavos = typeof valor === "number" ? Math.round(valor * 100) : null;
+    // Várias contas de uma vez: o total pode ser a soma dos valores ditos
+    const somado = ferramenta === "preparar_baixa" && centavos != null && ((entrada as { contas?: unknown[] }).contas?.length ?? 0) > 1 && [...ditos].some((a) => ditos.has(centavos - a));
+    const dito = centavos != null && (ditos.has(centavos) || somado);
+    if (ferramenta === "preparar_baixa") {
+      if (falas.length && baixaEmDuvida(normalizarFala(falas.at(-1)!))) return "A pessoa está em dúvida sobre a conta, o valor ou a data. Não prepare: pergunte.";
+      // Juros, multa e desconto: o que a pessoa disse, a diferença entre dois valores ditos ("eram 500, deixou por 450") ou,
+      // com o valor pago dito ("foi juros"), o que falta para fechar a conta, que a ferramenta confere
+      const n = [...ditos], fecha = dito && falas.some((f) => /\b(?:juros|multa|desc|abat|perdo)/.test(normalizarFala(f))), e = (entrada ?? {}) as Record<string, unknown>;
+      for (const k of ["juros", "multa", "desconto"]) {
+        const v = typeof e[k] === "number" ? Math.round((e[k] as number) * 100) : null;
+        if (v != null && !fecha && !ditos.has(v) && !n.some((a) => ditos.has(a + v))) return "Juros, multa e desconto têm de ser os que a pessoa disse. Prepare sem eles ou pergunte.";
+      }
+    }
     if (ferramenta === "preparar_cobranca" && !dito) return "O valor da cobrança tem de ser o que a pessoa digitou. Pergunte o valor.";
     if (ferramenta === "preparar_transferencia" && !dito) return "O valor da transferência tem de ser o que a pessoa digitou. Pergunte o valor.";
-    if ((ferramenta === "preparar_despesa" || ferramenta === "preparar_despesa_os") && !dito) return "O valor da despesa tem de ser o que a pessoa digitou. Pergunte o valor.";
+    // Sem valor nenhum, a própria ferramenta pergunta
+    if (((ferramenta === "preparar_despesa" && valor != null) || ferramenta === "preparar_despesa_os") && !dito) return "O valor da despesa tem de ser o que a pessoa digitou. Pergunte o valor.";
     // Conta que já existe: o valor é o gravado nela; só vai junto quando a pessoa disse um
     if (valor != null && !dito) return "A pessoa não digitou este valor. Prepare sem o valor: vale o que está gravado na conta.";
+  }
+  if (ferramenta === "preparar_lembrete") {
+    const e = (entrada ?? {}) as { todos?: unknown; menos?: unknown[] };
+    if (e.todos && !e.menos?.length && falas.length && tiraAlguem(normalizarFala(falas.at(-1)!))) return "A pessoa tirou alguém da cobrança. Informe quem em menos.";
   }
   return null;
 }

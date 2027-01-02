@@ -14,14 +14,14 @@ import {
 import { FileText, Wrench, Clock } from "lucide-react";
 import { CampoArt } from "@/components/arts/campo-art";
 import { EquipamentosCobertos, type EquipamentoDaProposta, type LocalDaProposta } from "@/components/orcamento/equipamentos-cobertos";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { rotuloRt } from "@/lib/rt/registro";
 import { passoCobranca, repeticaoDoPasso, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import { MSG_COBRANCA_JA_VENCIDA, primeiraCobrancaJaVencida } from "@/lib/contratos/vencimentos-tela";
 import { chaveHojeBR } from "@/lib/fuso";
 import { OPCOES_DIA_DO_MES } from "@/lib/orcamentos/recorrencia";
-import { RecorrenciaCampos } from "@/components/orcamento/recorrencia-campos";
+import { FrequenciaDasVisitas, RecorrenciaCampos } from "@/components/orcamento/recorrencia-campos";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export interface PropostaState {
@@ -29,6 +29,8 @@ export interface PropostaState {
   frequenciaContrato: string;
   /** Os meses, no intervalo sem nome próprio (4, 18, 24…) */
   intervaloContrato: number | null;
+  /** De quantos em quantos meses é a visita; null = a mesma da cobrança */
+  intervaloVisitas: number | null;
   diaExecucao: string;
   dataInicioContrato: string;
   vigenciaMeses: string;
@@ -51,7 +53,7 @@ export interface PropostaState {
 }
 
 export const PROPOSTA_VAZIA: PropostaState = {
-  valorMensal: "", frequenciaContrato: "MENSAL", intervaloContrato: null, diaExecucao: "", dataInicioContrato: "",
+  valorMensal: "", frequenciaContrato: "MENSAL", intervaloContrato: null, intervaloVisitas: null, diaExecucao: "", dataInicioContrato: "",
   vigenciaMeses: "12", condicaoPagamento: "", diaFaturamento: "", diaVencimentoContrato: "", perfilFaturamento: "",
   exigePcAntesNf: false, responsavelTecnicoId: "", artNumero: "", artId: "", termoReferencia: "",
   visitasPorPeriodo: "", equipamentosCobertos: [], prazoEmergencial: "", prazoNormal: "",
@@ -75,9 +77,11 @@ interface PropostaCamposProps {
   onCadastrados?: (ids: string[]) => void;
   /** O total dos serviços e produtos da tabela, para não digitar o valor de novo */
   totalItens?: number;
+  /** Embaixo do valor: o limite de desconto do perfil, quando o combinado é que passa dele */
+  avisoValor?: ReactNode;
 }
 
-export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, equipamentos, clienteId = "", locais = [], onCadastrados, totalItens = 0 }: PropostaCamposProps) {
+export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, equipamentos, clienteId = "", locais = [], onCadastrados, totalItens = 0, avisoValor }: PropostaCamposProps) {
   const temEquipamentos = useModulos().tem("equipamentos");
   // Termos de referência saiu de Configurações (Edione, 07/12): o bloco só aparece na proposta antiga que já tem termo.
   // Fica aberto enquanto a tela estiver montada, mesmo se o texto for apagado durante a edição.
@@ -109,6 +113,7 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
             ...(p.diaGeracao !== undefined && { diaFaturamento: p.diaGeracao }), ...(p.meses !== undefined && { vigenciaMeses: p.meses }),
           })}
         >
+          <FrequenciaDasVisitas valor={proposta.intervaloVisitas} passoCobranca={passoCobranca({ periodicidade: proposta.frequenciaContrato, intervaloMeses: proposta.intervaloContrato })} onChange={(m) => onChange({ intervaloVisitas: m })} />
           <FormField label="Vencer sempre no dia" dica="O dia do vencimento de cada venda. Em branco, vence no dia da geração.">
             <Select value={proposta.diaVencimentoContrato} onChange={(e) => onChange({ diaVencimentoContrato: e.target.value })} placeholder="No dia da geração" data-vencer-no-dia>
               {OPCOES_DIA_DO_MES.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
@@ -133,6 +138,7 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
                   Usar o total dos itens: {formatarMoeda(totalItens)}
                 </button>
               )}
+              {avisoValor && <div className="mt-1">{avisoValor}</div>}
             </FormField>
             <FormField label="Dia de execução" dica="Dia do mês previsto para a visita.">
               <Input type="number" min="1" max="31" value={proposta.diaExecucao}

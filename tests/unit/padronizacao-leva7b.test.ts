@@ -194,7 +194,7 @@ describe("prioridade 1: o servidor recusa de novo", () => {
     }
     for (const [arq, marca] of [
       [ROTA_PEDIDOS, 'pode(p, "compras", "gerenciar", u.role)'],
-      [ROTA_PEDIDO, "podeEditarPedido(u, await pedidoNoEscopo(u, pedido))"],
+      [ROTA_PEDIDO, "const acesso = await pedidoNoEscopo(u, pedido);\n  if (!podeEditarPedido(u, acesso)) return semPermissao();"],
       [ROTA_ENVIAR, "podeEnviarPedido(u, pedido)"],
       [ROTA_CANCELAR, "podeEditarPedido(u, await pedidoNoEscopo(u, pedido))"],
     ] as const) {

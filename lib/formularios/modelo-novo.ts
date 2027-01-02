@@ -20,13 +20,13 @@ type Db = Prisma.TransactionClient | typeof prisma;
 export const idLegado = (prefixo: "fl" | "fc" | "fv" | "fp" | "fr", origem: string) =>
   prefixo + createHash("md5").update(origem).digest("hex").slice(0, 23);
 
-/** A cópia já rodou para esta empresa? */
+/** A cópia já rodou para esta empresa? Quem faz várias leituras pergunta uma vez e passa a resposta (`novo`) a cada uma */
 export async function modeloNovoAtivo(empresaId: string, db: Db = prisma): Promise<boolean> {
   // um vínculo, ou algo copiado (a empresa pode ter apagado todos os vínculos depois da cópia). O vínculo por tipo de OS
   // criado na tela existe só em formulario_vinculos, com ou sem a cópia: ele não prova nada (o copiado tem id "fv…")
   if (await db.formularioVinculo.findFirst({ where: { empresaId, OR: [{ alvo: { not: "TIPO_OS" } }, { id: { startsWith: "fv" } }] }, select: { id: true } })) return true;
-  if (await db.formularioTemplate.findFirst({ where: { empresaId, origemLegado: { not: null } }, select: { id: true } })) return true;
-  return !!(await db.formularioPreenchimento.findFirst({ where: { empresaId, origemLegado: { not: null } }, select: { id: true } }));
+  const copiado = { where: { empresaId, origemLegado: { not: null } }, select: { id: true } } as const;
+  return (await Promise.all([db.formularioTemplate.findFirst(copiado), db.formularioPreenchimento.findFirst(copiado)])).some(Boolean);
 }
 
 /** O formulário configurável (não o checklist copiado do legado) */
@@ -35,9 +35,9 @@ export const SO_FORMULARIO = { OR: [{ origemLegado: null }, { NOT: { origemLegad
 export interface VinculoLido { tipoOsId: string; tipoEquipamentoId: string; formularioId: string; obrigatorioConcluir: boolean; obrigatorioImpedir: boolean }
 
 /** Os vínculos formulário × tipo de equipamento nestes tipos de OS: modelo novo; sem ele, form_type_mappings */
-export async function vinculosDosTipos(empresaId: string, tipoOsIds: readonly string[], tipoIds: readonly string[], db: Db = prisma): Promise<VinculoLido[]> {
+export async function vinculosDosTipos(empresaId: string, tipoOsIds: readonly string[], tipoIds: readonly string[], db: Db = prisma, novo?: boolean): Promise<VinculoLido[]> {
   if (!tipoIds.length || !tipoOsIds.length) return [];
-  if (await modeloNovoAtivo(empresaId, db)) {
+  if (novo ?? await modeloNovoAtivo(empresaId, db)) {
     const v = await db.formularioVinculo.findMany({
       where: {
         empresaId, alvo: "TIPO_EQUIPAMENTO", tipoOsId: { in: [...tipoOsIds] }, tipoEquipamentoId: { in: [...tipoIds] },
@@ -66,23 +66,29 @@ export async function comFormularios<T extends { id: string }>(vinculos: readonl
   return vinculos.flatMap((v) => { const f = porId.get(v.formularioId); return f ? [{ ...v, formularioTemplate: f }] : []; });
 }
 
-export interface RespostaLida { equipamentoId: string; formularioId: string; campoId: string; resposta: string | null; arquivoUrl: string | null }
+export interface RespostaLida { atividadeId: string; equipamentoId: string; formularioId: string; campoId: string; resposta: string | null; arquivoUrl: string | null }
 
 /** As respostas dos formulários por equipamento da atividade: modelo novo; sem ele, as de hoje */
-export async function respostasEquipamentoDaAtividade(empresaId: string, atividadeId: string, db: Db = prisma): Promise<RespostaLida[]> {
-  if (await modeloNovoAtivo(empresaId, db)) {
+export async function respostasEquipamentoDaAtividade(empresaId: string, atividadeId: string, db: Db = prisma): Promise<Omit<RespostaLida, "atividadeId">[]> {
+  return (await respostasEquipamentoDasAtividades(empresaId, [atividadeId], db)).map(({ atividadeId: _a, ...r }) => r);
+}
+
+/** As de várias atividades, cada resposta com a atividade dela */
+export async function respostasEquipamentoDasAtividades(empresaId: string, atividadeIds: readonly string[], db: Db = prisma, novo?: boolean): Promise<RespostaLida[]> {
+  if (!atividadeIds.length) return [];
+  if (novo ?? await modeloNovoAtivo(empresaId, db)) {
     const r = await db.formularioResposta.findMany({
-      where: { preenchimento: { empresaId, atividadeId, equipamentoId: { not: null }, formulario: SO_FORMULARIO } },
-      select: { campoId: true, valor: true, arquivos: true, preenchimento: { select: { equipamentoId: true, formularioId: true } } },
+      where: { preenchimento: { empresaId, atividadeId: { in: [...atividadeIds] }, equipamentoId: { not: null }, formulario: SO_FORMULARIO } },
+      select: { campoId: true, valor: true, arquivos: true, preenchimento: { select: { atividadeId: true, equipamentoId: true, formularioId: true } } },
     });
     return r.map((x) => ({
-      equipamentoId: x.preenchimento.equipamentoId!, formularioId: x.preenchimento.formularioId, campoId: x.campoId,
+      atividadeId: x.preenchimento.atividadeId!, equipamentoId: x.preenchimento.equipamentoId!, formularioId: x.preenchimento.formularioId, campoId: x.campoId,
       resposta: x.valor, arquivoUrl: urlUnica(x.arquivos),
     }));
   }
   return db.respostaFormularioEquipamento.findMany({
-    where: { atividadeId, empresaId },
-    select: { equipamentoId: true, formularioId: true, campoId: true, resposta: true, arquivoUrl: true },
+    where: { atividadeId: { in: [...atividadeIds] }, empresaId },
+    select: { atividadeId: true, equipamentoId: true, formularioId: true, campoId: true, resposta: true, arquivoUrl: true },
   });
 }
 

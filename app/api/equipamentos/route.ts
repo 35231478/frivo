@@ -1,3 +1,4 @@
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { prepararFotosEquipamento } from "@/lib/arquivos/foto-equipamento-gravar";
 import { idsManter } from "@/lib/cadastros/manter";
 import { criarComArquivo } from "@/lib/arquivos/servidor";
@@ -28,6 +29,9 @@ import { registrarAlteracaoEquipamento } from "@/lib/equipamento/historico-cadas
 export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
+  // A lista da empresa inteira é do escritório; no app, o colaborador chega ao cliente e ao equipamento pela OS dele
+  const painel = bloqueioPainelTecnico(session);
+  if (painel) return painel;
   const { permissoes, role } = session.user!;
   if (!["equipamentos", "ordens", "orcamentos", "pmoc"].some((m) => pode(permissoes, m, "visualizar", role)))
     return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });

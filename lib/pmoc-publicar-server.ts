@@ -12,7 +12,7 @@ import { registrarHistorico } from "@/lib/pmoc-documento-server";
 import { validarExecutorDoPlano } from "@/lib/pmoc-executor-server";
 import { ErroPmoc } from "@/lib/pmoc-server";
 import { atorDoCronograma, gerarAoSalvar } from "@/lib/pmoc-cronograma-rotas";
-import { artQueCobre, artsDosContratos, rtEArtDoContrato } from "@/lib/pmoc-rt-art-do-contrato-server";
+import { artQueCobre, artsDosContratos, artsDosRenovados, rtEArtDoContrato } from "@/lib/pmoc-rt-art-do-contrato-server";
 import { definirArtDoContrato, ondeArtDoCliente } from "@/lib/arts/art-server";
 import type { ContratoComLocaisFora } from "@/lib/contratos/locais";
 import { localForaDoPlano } from "@/lib/contratos/locais-fora-server";
@@ -24,7 +24,8 @@ export class ErroPublicar extends Error {
 /**
  * A ART e o RT informados UMA vez para o contrato: vão para o contrato (quando a pessoa pode editá-lo) e para os planos
  * em rascunho que ainda estão sem. Sem nada informado, os rascunhos herdam o que o contrato passou a ter depois que eles
- * foram criados. O que o plano já tem não é trocado. "Quem executa" (opcional) vai só para o plano sem técnico nem equipe.
+ * foram criados. O plano renovado só herda a ART que alcança a nova vigência: a outra precisa vir em `artId` (a pessoa
+ * confirmou). O que o plano já tem não é trocado. "Quem executa" (opcional) vai só para o plano sem técnico nem equipe.
  */
 export async function completarRascunhos(empresaId: string, contratoId: string, d: { artId?: string | null; responsavelTecnicoId?: string | null; tecnicoPadraoId?: string | null; equipePadraoId?: string | null }, op: { podeEditarContrato: boolean }): Promise<{ atualizados: number }> {
   const contrato = await prisma.contrato.findFirst({ where: { id: contratoId, empresaId }, select: { clienteId: true, responsavelTecnicoId: true } });
@@ -45,7 +46,8 @@ export async function completarRascunhos(empresaId: string, contratoId: string, 
   }
 
   return prisma.$transaction(async (tx) => {
-    const doContrato = await rtEArtDoContrato(empresaId, contratoId);
+    const [doContrato, renovados] = await Promise.all([rtEArtDoContrato(empresaId, contratoId), artsDosRenovados(empresaId, contratoId)]);
+    const semHeranca = art ? [] : [...renovados].filter(([, r]) => !r.alcanca).map(([id]) => id);
     if (op.podeEditarContrato) {
       if (art && !doContrato?.artId) await definirArtDoContrato(tx, empresaId, contratoId, contrato.clienteId, art.id);
       if (rt && !contrato.responsavelTecnicoId) await tx.contrato.updateMany({ where: { id: contratoId, empresaId }, data: { responsavelTecnicoId: rt.id } });
@@ -55,7 +57,7 @@ export async function completarRascunhos(empresaId: string, contratoId: string, 
       : doContrato?.rtNome ? { responsavelTecnicoId: doContrato.responsavelTecnicoId, rtNome: doContrato.rtNome, rtCrea: doContrato.rtCrea } : null;
     const rascunhos = { empresaId, contratoId, clienteId: contrato.clienteId, ativo: true, status: "RASCUNHO" as const };
     let atualizados = 0;
-    if (dadosArt) atualizados += (await tx.pmoc.updateMany({ where: { ...rascunhos, OR: [{ artNumero: null }, { artNumero: "" }] }, data: dadosArt })).count;
+    if (dadosArt) atualizados += (await tx.pmoc.updateMany({ where: { ...rascunhos, ...(semHeranca.length && { id: { notIn: semHeranca } }), OR: [{ artNumero: null }, { artNumero: "" }] }, data: dadosArt })).count;
     if (dadosRt) atualizados += (await tx.pmoc.updateMany({ where: { ...rascunhos, OR: [{ rtNome: null }, { rtNome: "" }] }, data: dadosRt })).count;
     if (semQuem.length) atualizados += (await tx.pmoc.updateMany({ where: { ...rascunhos, id: { in: semQuem }, tecnicoPadraoId: null, equipePadraoId: null }, data: quem })).count;
     return { atualizados };

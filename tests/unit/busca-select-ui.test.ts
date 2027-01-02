@@ -68,6 +68,37 @@ describe("o seletor com busca da casa", () => {
     expect($("[data-campo-busca]"), "o campo de busca já vem junto").toBeTruthy();
   });
 
+  it("no celular, a lista de até 6 opções abre sem o teclado; a longa e o computador, com a pesquisa em foco", async () => {
+    const antes = window.matchMedia;
+    const aparelho = (toque: boolean) => { window.matchMedia = ((q: string) => ({ matches: toque && q.includes("coarse"), addEventListener() {}, removeEventListener() {} })) as never; };
+    const LONGA = Array.from({ length: 7 }, (_, i) => ({ value: `l${i}`, label: `Local ${i}` }));
+    const comFoco = async (toque: boolean, opcoes = PESSOAS) => {
+      aparelho(toque);
+      await montar({}, opcoes);
+      await clicar($("[data-busca-select]"));
+      const foco = document.activeElement === $("[data-campo-busca]");
+      await clicar($("[data-busca-select]"));
+      return foco;
+    };
+    try {
+      expect(await comFoco(true)).toBe(false);
+      expect(await comFoco(true, LONGA)).toBe(true);
+      expect(await comFoco(false)).toBe(true);
+      // Enquanto a lista carrega não se sabe o tamanho dela: abre com a pesquisa em foco
+      aparelho(true);
+      await montar({ carregando: true }, []);
+      await clicar($("[data-busca-select]"));
+      expect(document.activeElement === $("[data-campo-busca]")).toBe(true);
+      await clicar($("[data-busca-select]"));
+      // A pesquisa continua lá, a um toque
+      aparelho(true);
+      await montar();
+      await clicar($("[data-busca-select]"));
+      await digitar("jose");
+      expect(rotulos()).toEqual(["José da Silva"]);
+    } finally { window.matchMedia = antes; }
+  });
+
   it("digitar filtra sem acento e sem caixa: 'jose' acha 'José', 'ANTONIA' acha 'Antônia'", async () => {
     await montar();
     await clicar($("[data-busca-select]"));
@@ -190,13 +221,13 @@ describe("o seletor com busca da casa", () => {
 describe("SeletorCadastro: o pé '+ Novo …' obedece à permissão de criar", () => {
   const CARGOS = [{ id: "c1", nome: "Técnico", ativo: true }, { id: "c2", nome: "Encarregado", ativo: true }];
 
-  async function comPermissoes(permissoes: Permissoes) {
+  async function comPermissoes(permissoes: Permissoes, entidade = "cargos", itens = CARGOS) {
     const { SeletorCadastro } = await import("@/components/cadastros/seletor-cadastro");
     const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
     await act(async () => {
       root.render(createElement(PermissoesProvider, {
         role: "OPERADOR", permissoes,
-        children: createElement(SeletorCadastro, { entidade: "cargos", itens: CARGOS, valor: "", onChange: () => {} }),
+        children: createElement(SeletorCadastro, { entidade: entidade as "cargos", itens, valor: "", onChange: () => {} }),
       }));
     });
     await esperar();
@@ -213,5 +244,17 @@ describe("SeletorCadastro: o pé '+ Novo …' obedece à permissão de criar", (
     await comPermissoes(permissoesVazias());
     expect($("[data-acao-busca]"), "sem a permissão de criar, não há atalho de cadastro").toBeFalsy();
     expect(rotulos()).toEqual(["Técnico", "Encarregado"]);
+  });
+
+  it("serviço: o mesmo formulário curto de Orçamentos, com o nome digitado (também quando a lista achou parecidos)", async () => {
+    await comPermissoes(permissoesTotais(), "servicos", [{ id: "s1", nome: "Limpeza de split 9.000 BTU", ativo: true }]);
+    await digitar("Limpeza de split");
+    expect(rotulos()).toEqual(["Limpeza de split 9.000 BTU"]);
+    await clicar($("[data-acao-busca]"));
+    await esperar();
+    const campos = [...document.querySelectorAll<HTMLInputElement>("[role=dialog] input, [role=dialog] select, [role=dialog] textarea")];
+    expect(campos).toHaveLength(3);
+    expect(campos[0].value).toBe("Limpeza de split");
+    expect(document.querySelector("[role=dialog]")!.textContent).toContain("Valor de venda");
   });
 });

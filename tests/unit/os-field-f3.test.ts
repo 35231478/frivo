@@ -3,7 +3,7 @@
  * Atividades de um dia, como nos prints do Field.
  */
 import { describe, expect, it } from "vitest";
-import { agendaDeHoje, legendaDoArquivo, lerDuracao } from "@/lib/os/nova-os";
+import { agendaDeHoje, agendaDoDia, legendaDoArquivo, lerDuracao } from "@/lib/os/nova-os";
 import { diaDaLista, ordemAtividades, textoAgendamento, whereAtividades } from "@/lib/atividades/lista";
 import { whereOrdens } from "@/lib/listas/filtros";
 import { filtroAtendimento } from "@/lib/listas/filtros-server";
@@ -20,6 +20,10 @@ describe("Nova OS: a 1ª atividade para hoje", () => {
     expect(agendaDeHoje(AGORA, "08:00")).toBe("2026-12-23T13:30:00.000Z");
     expect(agendaDeHoje(new Date("2026-12-23T13:30:00Z"), "08:00")).toBe("2026-12-23T14:00:00.000Z");
     expect(agendaDeHoje(new Date("2026-12-24T02:45:00Z"), "08:00")).toBe("2026-12-24T02:59:00.000Z"); // 23:59 do dia 23
+  });
+  it("o dia combinado com o cliente entra na hora padrão da empresa; hoje ou passado fica para hoje", () => {
+    expect(agendaDoDia("2027-02-20", AGORA, "08:00")).toBe("2027-02-20T11:00:00.000Z");
+    for (const dia of ["2026-12-23", "2026-12-01", null, undefined]) expect(agendaDoDia(dia, AGORA, "14:00")).toBe(agendaDeHoje(AGORA, "14:00"));
   });
   it("duração só com número maior que zero; a legenda da foto é o nome do arquivo", () => {
     expect([lerDuracao("90"), lerDuracao("0"), lerDuracao(""), lerDuracao("abc")]).toEqual([90, null, null, null]);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { secaoAbertaAoAbrir, secaoDoItem, secoesDoChecklist } from "@/lib/tecnico/secoes-checklist";
+import { acaoDasMedicoes, secaoAbertaAoAbrir, secaoDoItem, secoesDoChecklist } from "@/lib/tecnico/secoes-checklist";
 import type { ItemExecucao, RespostaItem } from "@/lib/execucao/pendencias";
 
 const item = (id: string, tipoResposta: ItemExecucao["tipoResposta"], extra: Partial<ItemExecucao> = {}): ItemExecucao => ({
@@ -36,5 +36,27 @@ describe("direção A: o checklist do equipamento em seções", () => {
     expect(secaoAbertaAoAbrir(secoesDoChecklist(itens, { a: ok(), b: ok() }, new Set()))).toBe("medicoes");
     expect(secaoAbertaAoAbrir(secoesDoChecklist(itens, { a: ok(), b: ok(), m1: medido(1), m2: medido(2) }, new Set()))).toBeNull();
     expect(secaoAbertaAoAbrir([])).toBeNull();
+  });
+});
+
+describe("N/A em todas as medições de uma vez", () => {
+  const na = ok("NAO_SE_APLICA");
+  const tres = [item("a", "OK_ATENCAO_NA"), item("m1", "MEDICAO"), item("m2", "MEDICAO"), item("m3", "MEDICAO"), item("mi", "MEDICAO", { ativo: false })];
+
+  it("marca só as que estão em branco; o número digitado fica", () => {
+    expect(acaoDasMedicoes(tres, {})).toEqual({ tipo: "na", itens: ["m1", "m2", "m3"] });
+    expect(acaoDasMedicoes(tres, { m2: medido(0) })).toEqual({ tipo: "na", itens: ["m1", "m3"] });
+  });
+  it("todas em N/A: a opção de medir devolve todas", () => {
+    expect(acaoDasMedicoes(tres, { m1: na, m2: na, m3: na })).toEqual({ tipo: "medir", itens: ["m1", "m2", "m3"] });
+  });
+  it("com uma só a responder, ou uma medição só no checklist, basta o N/A da linha", () => {
+    expect(acaoDasMedicoes(tres, { m1: medido(1), m2: na })).toBeNull();
+    expect(acaoDasMedicoes([item("m1", "MEDICAO")], {})).toBeNull();
+    expect(acaoDasMedicoes([item("m1", "MEDICAO")], { m1: na })).toBeNull();
+  });
+  it("a calculada (ΔT) não entra: sai das leituras", () => {
+    const comDelta = [...tres, item("dt", "MEDICAO", { grandeza: "DELTA_T" } as Partial<ItemExecucao>)];
+    expect(acaoDasMedicoes(comDelta, {})!.itens).toEqual(["m1", "m2", "m3"]);
   });
 });

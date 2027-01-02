@@ -363,6 +363,39 @@ describe.skipIf(!URL_PG)("Decisão C.2: o plano ligado a um contrato passa o con
     expect(tab.secoes[1].linhas!.map((l) => l.celulas.slice(2, 4))).toEqual([["Anexo Norte", "Pendente"], ["Sede Centro", "Concluído"]]);
   });
 
+  it("o equipamento que entra ou sai do plano publicado fica no histórico e avisa que o valor do contrato não mudou", async () => {
+    const { avisoDoAditivo, equipamentosNosPlanos } = await import("@/lib/contratos/valor-e-equipamentos-server");
+    vi.useRealTimers(); // o histórico grava a hora do banco
+    const dia = (mais: number) => new Date(Date.now() + mais * 86_400_000).toISOString().slice(0, 10);
+    const vigencia = { dataInicio: dia(0), dataExpiracao: dia(360) };
+    const id = await rascunho(["q1"], { contratoId: "k1", dataInicio: new Date(vigencia.dataInicio), dataExpiracao: new Date(vigencia.dataExpiracao) });
+    expect((await chamar("equipamentos", "POST", { id, corpo: { equipamentoIds: ["q2"] } })).json.contratoSemMudarValor).toBeNull(); // rascunho: ainda é a montagem
+    await novoItem(id, { dataInicio: dia(0) });
+    expect((await publicar(id, { contratoId: "k1", ...vigencia })).status).toBe(200);
+    expect(await avisoDoAditivo("e1", "k1", new Date())).toBeNull();
+    expect((await chamar("equipamentos", "DELETE", { id, query: "equipamentoId=q2" })).json.contratoSemMudarValor).toBe("k1");
+    const mais = await chamar("equipamentos", "POST", { id, corpo: { equipamentoIds: ["q1", "q2"] } });
+    expect(mais.json.contratoSemMudarValor).toBe("k1");
+    const h = await prisma.pmocHistorico.findMany({ where: { pmocId: id, acao: { startsWith: "Equipamento" } }, select: { acao: true, detalhes: true, usuarioId: true } });
+    expect(h).toHaveLength(2);
+    expect(h).toEqual(expect.arrayContaining([expect.objectContaining({ acao: "Equipamento retirado do plano: saiu das OS futuras", usuarioId: "uA" }), { acao: "Equipamentos adicionados", detalhes: "Split consultório", usuarioId: "uA" }]));
+    expect(await avisoDoAditivo("e1", "k1")).toMatchObject({ mudou: "EQUIPAMENTOS" });
+    expect(await avisoDoAditivo("e2", "k1")).toBeNull(); // outra empresa
+    expect((await equipamentosNosPlanos("e1", "k1"))!.sort()).toEqual(["q1", "q2"]);
+    // Sem Contratos, a resposta não fala do contrato
+    so({ pmoc: ["visualizar", "editar"] });
+    expect((await chamar("equipamentos", "DELETE", { id, query: "equipamentoId=q2" })).json.contratoSemMudarValor).toBeNull();
+    como();
+    // O valor mudou no mesmo mês: as duas metades estão feitas
+    const hist = await prisma.contratoHistoricoStatus.create({ data: { empresaId: "e1", contratoId: "k1", statusAnterior: "ATIVO", statusNovo: "ATIVO", usuarioId: "uA", createdAt: new Date(), motivo: "Valor: R$ 900,00 → R$ 1.080,00, em todas as próximas parcelas (a partir da 2/12)." } });
+    expect(await avisoDoAditivo("e1", "k1")).toBeNull();
+    // Só o valor: o plano é antigo e ninguém mexeu nos equipamentos
+    await prisma.pmocHistorico.deleteMany({ where: { pmocId: id } });
+    await prisma.pmoc.update({ where: { id }, data: { criadoEm: new Date(dia(-200)) } });
+    expect(await avisoDoAditivo("e1", "k1")).toMatchObject({ mudou: "VALOR", antes: 900, depois: 1080 });
+    await prisma.contratoHistoricoStatus.delete({ where: { id: hist.id } });
+  });
+
   it("o Relatório de manutenções com um local só fica como era: sem a lista de locais", async () => {
     await planoPublicado({ contratoId: "k1" });
     const { manutencoesDoMes } = await import("@/lib/contratos/relatorio-manutencoes-server");

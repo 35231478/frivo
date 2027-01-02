@@ -275,16 +275,18 @@ describe.skipIf(!URL_PG)("Serviço já feito pelo WhatsApp, com fotos (PostgreSQ
       expect(os.status).not.toBe("CONCLUIDA");
     });
 
-    it("hora e medida ditas na fala não viram medição nem material: por aqui não há checklist", async () => {
+    it("a medição dita não vira material nem resposta do checklist, e o resumo diz que não foi lançada", async () => {
       const tinha = await ids();
       const cartao = await contar1(`${RELATO}, corrente 6,2 amperes e pressão 118, usei 2 filtros`);
       expect(corpoDe(cartao)).toContain("Quando: 14/12, das 14:00 às 15:30");
       expect(corpoDe(cartao)).toContain("Material: filtros: 2 un\n");
-      expect(corpoDe(cartao)).not.toMatch(/medi[cç]|corrente|press[aã]o|6,2|118/i);
+      expect(corpoDe(cartao)).toContain("Medição não lançada: corrente 6,2 A; pressão 118. Para lançar, cancelar aqui e usar a tela Serviço já feito.\n");
+      expect(corpoDe(cartao).split("\n\n")[0]).not.toMatch(/medi[cç]|corrente|press[aã]o|6,2|118/i);
       await avisar(toque(botoes(cartao).Confirmar));
       const [os] = await novaOs(tinha);
       expect(os.status).toBe("CONCLUIDA");
       expect(await prisma.checklistResposta.count({ where: { empresaId: "e1", atividade: { ordemServicoId: os.id } } })).toBe(0);
+      expect(corpoDe(await contar1())).not.toMatch(/medi[cç]/i);
     });
 
     it("hora futura é recusada no texto, e nada é gravado", async () => {

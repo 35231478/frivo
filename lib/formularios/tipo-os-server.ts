@@ -16,12 +16,22 @@ export interface VinculoTipoOs { formularioId: string; obrigatorioIniciar: boole
 
 /** Os formulários vinculados a este tipo de OS (o repetido junta as obrigações) */
 export async function vinculosDoTipoOs(empresaId: string, tipoOsId: string | null): Promise<VinculoTipoOs[]> {
-  if (!tipoOsId) return [];
-  const linhas = await prisma.formularioVinculo.findMany({
-    where: { empresaId, alvo: "TIPO_OS", tipoOsId, formulario: { empresaId, ...SO_FORMULARIO } },
+  return tipoOsId ? (await vinculosDosTiposOs(empresaId, [tipoOsId])).get(tipoOsId) ?? [] : [];
+}
+
+/** Os de vários tipos de OS, numa leitura só: tipoOsId → os vínculos dele (o tipo sem formulário não aparece) */
+async function vinculosDosTiposOs(empresaId: string, tipoOsIds: string[]): Promise<Map<string, VinculoTipoOs[]>> {
+  const linhas = tipoOsIds.length ? await prisma.formularioVinculo.findMany({
+    where: { empresaId, alvo: "TIPO_OS", tipoOsId: { in: tipoOsIds }, formulario: { empresaId, ...SO_FORMULARIO } },
     orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
-    select: { formularioId: true, obrigatorioIniciar: true, obrigatorioConcluir: true, obrigatorioImpedir: true, criadoEm: true },
-  });
+    select: { tipoOsId: true, formularioId: true, obrigatorioIniciar: true, obrigatorioConcluir: true, obrigatorioImpedir: true, criadoEm: true },
+  }) : [];
+  const porTipo = new Map<string, Omit<(typeof linhas)[number], "tipoOsId">[]>();
+  for (const { tipoOsId, ...v } of linhas) porTipo.set(tipoOsId!, [...(porTipo.get(tipoOsId!) ?? []), v]);
+  return new Map([...porTipo].map(([t, vs]) => [t, juntarRepetidos(vs)]));
+}
+
+function juntarRepetidos(linhas: VinculoTipoOs[]): VinculoTipoOs[] {
   const porForm = new Map<string, VinculoTipoOs>();
   for (const v of linhas) {
     const ja = porForm.get(v.formularioId);
@@ -38,26 +48,44 @@ export type CampoDaAtividade = {
 };
 export type FormularioDaAtividadeCarregado = Omit<FormularioDaAtividade, "campos"> & { campos: CampoDaAtividade[] };
 
+export interface AtividadeComFormularios { id: string; tipoOsId: string | null; status: string; concluidaEm?: Date | null }
+
 /** Os formulários do tipo de OS nesta atividade, com as respostas dela. Vazio = o tipo não tem formulário */
-export async function formulariosDaAtividade(
-  empresaId: string, a: { id: string; tipoOsId: string | null; status: string; concluidaEm?: Date | null },
-): Promise<FormularioDaAtividadeCarregado[]> {
-  const vinculos = await vinculosDoTipoOs(empresaId, a.tipoOsId);
-  if (!vinculos.length) return [];
+export async function formulariosDaAtividade(empresaId: string, a: AtividadeComFormularios): Promise<FormularioDaAtividadeCarregado[]> {
+  return (await formulariosDasAtividades(empresaId, [a])).get(a.id)!;
+}
+
+/** Os de várias atividades, com as mesmas consultas de uma só: atividadeId → os formulários dela */
+export async function formulariosDasAtividades(empresaId: string, atividades: readonly AtividadeComFormularios[]): Promise<Map<string, FormularioDaAtividadeCarregado[]>> {
+  const doTipoOs = await vinculosDosTiposOs(empresaId, [...new Set(atividades.flatMap((a) => a.tipoOsId ?? []))]);
+  const vinculosDe = (a: AtividadeComFormularios) => (a.tipoOsId ? doTipoOs.get(a.tipoOsId) ?? [] : []);
+  const ids = atividades.filter((a) => vinculosDe(a).length).map((a) => a.id);
+  if (!ids.length) return new Map(atividades.map((a) => [a.id, []]));
+  const formularioIds = [...new Set(atividades.flatMap((a) => vinculosDe(a).map((v) => v.formularioId)))];
   const [respostas, formularios] = await Promise.all([
-    prisma.atividadeResposta.findMany({ where: { atividadeId: a.id, formularioId: { in: vinculos.map((v) => v.formularioId) } }, select: { formularioId: true, campoId: true, resposta: true, arquivoUrl: true } }),
+    prisma.atividadeResposta.findMany({ where: { atividadeId: { in: ids }, formularioId: { in: formularioIds } }, select: { atividadeId: true, formularioId: true, campoId: true, resposta: true, arquivoUrl: true } }),
     prisma.formularioTemplate.findMany({
-      where: { empresaId, id: { in: vinculos.map((v) => v.formularioId) } },
+      where: { empresaId, id: { in: formularioIds } },
       select: {
         id: true, nome: true, ativo: true,
         campos: {
-          where: { OR: [{ ativo: true }, { respostas: { some: { atividadeId: a.id } } }] }, orderBy: { ordem: "asc" },
+          where: { OR: [{ ativo: true }, { respostas: { some: { atividadeId: { in: ids } } } }] }, orderBy: { ordem: "asc" },
           select: { id: true, label: true, descricao: true, tipo: true, obrigatorio: true, ordem: true, opcoes: true, ativo: true, condicoes: SELECT_CONDICOES },
         },
       } satisfies Prisma.FormularioTemplateSelect,
     }),
   ]);
   const porId = new Map(formularios.map((f) => [f.id, f]));
+  return new Map(atividades.map((a) => [a.id, montarDaAtividade(a, vinculosDe(a), porId, respostas.filter((r) => r.atividadeId === a.id))]));
+}
+
+type FormularioLido = { id: string; nome: string; ativo: boolean; campos: (Omit<CampoDaAtividade, "condicao"> & Parameters<typeof condicaoDoCampo>[0])[] };
+type RespostaDaAtividade = { formularioId: string; campoId: string; resposta: string | null; arquivoUrl: string | null };
+
+/** Os formulários de uma atividade, com o que já foi lido */
+function montarDaAtividade(a: AtividadeComFormularios, vinculos: VinculoTipoOs[], porId: Map<string, FormularioLido>, respostas: RespostaDaAtividade[]): FormularioDaAtividadeCarregado[] {
+  // O campo removido só aparece na atividade que já o respondeu
+  const respondidos = new Set(respostas.map((r) => r.campoId));
   const fim = a.status === "CONCLUIDA" ? a.concluidaEm ?? null : null;
   return vinculos.flatMap((v) => {
     const f = porId.get(v.formularioId);
@@ -68,7 +96,7 @@ export async function formulariosDaAtividade(
     return [{
       id: f.id, nome: f.nome,
       obrigatorioIniciar: v.obrigatorioIniciar && cobra, obrigatorioConcluir: v.obrigatorioConcluir && cobra, obrigatorioImpedir: v.obrigatorioImpedir && cobra,
-      campos: f.campos.map(({ condicoes, ...c }) => ({ ...c, ...(c.ativo ? {} : { obrigatorio: false }), condicao: condicaoDoCampo({ condicoes }) })),
+      campos: f.campos.filter((c) => c.ativo || respondidos.has(c.id)).map(({ condicoes, ...c }) => ({ ...c, ...(c.ativo ? {} : { obrigatorio: false }), condicao: condicaoDoCampo({ condicoes }) })),
       respostas: Object.fromEntries(minhas.map((r) => [r.campoId, { resposta: r.resposta, arquivoUrl: r.arquivoUrl }])),
     }];
   });

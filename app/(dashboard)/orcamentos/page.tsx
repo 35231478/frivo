@@ -214,13 +214,15 @@ export default async function OrcamentosPage({
     ? <AcaoVazio rotulo="Nova venda" href="/orcamentos/novo?venda=avulsa" />
     : <AcaoVazio rotulo="Novo orçamento" href="/orcamentos/novo" />;
 
+  const atalhos = { resumoPedido, vistorias, descontos: descontos || sp.desconto === "AGUARDANDO" ? descontos : null, semResposta: { 7: semResposta7, 15: semResposta15 } };
+
   return (
     <SelecaoMassaProvider entidade="orcamentos" idsPagina={orcamentos.map((o) => o.id)} total={total}>
     <ListaUrl chave="orcamentos" paramBusca="busca" qAtual={busca} rota="/orcamentos">
     <div className="space-y-3">
       <TopoListaOrcamentos
         {...topo} total={total} diasVencendo={diasVencendo} periodo={periodoTela(periodo)}
-        atalhos={<AtalhosOrcamentos resumoPedido={resumoPedido} vistorias={vistorias} descontos={descontos || sp.desconto === "AGUARDANDO" ? descontos : null} semResposta={{ 7: semResposta7, 15: semResposta15 }} />}
+        atalhos={<AtalhosOrcamentos {...atalhos} naBarra={massa} />}
         tipos={tipos}
         chips={[
           { param: "situacoes", rotulo: "Situações", opcoes: OPCOES_SITUACOES },
@@ -249,9 +251,11 @@ export default async function OrcamentosPage({
             <li key={o.id} data-cartao={o.id} className="flex items-start gap-3 px-4 py-3">
               {massa && <span className="pt-0.5"><CheckboxLinha id={o.id} rotulo={o.codigo} /></span>}
               <Link prefetch={false} href={`/orcamentos/${o.id}`} className="min-w-0 flex-1">
-                <p className="text-sm font-mono font-semibold text-primary-600">{o.codigo}</p>
-                <p className="text-sm text-ink font-medium truncate" title={o.nome} data-nome-orcamento>{o.nome}</p>
-                <p className="text-xs text-ink-muted truncate" title={nomeExibido(o.cliente)}>{o.dataVenda ? "Venda" : "Orçamento"} · {nomeExibido(o.cliente)} · {formatarData(o.dataOrcamento ?? o.criadoEm)}{o.validadeEm && ` · válido até ${formatarData(o.validadeEm)}`}</p>
+                {/* O número e o cliente em cima, como em Contratos: a data e a validade cabem inteiras embaixo. Na lista de
+                    orçamentos, só a venda diz o que é */}
+                <p className="text-sm truncate" title={nomeExibido(o.cliente)}><span className="font-mono font-semibold text-primary-600">{o.codigo}</span> <span className="text-ink font-medium" data-cliente-orcamento>{nomeExibido(o.cliente)}</span></p>
+                <p className="text-sm text-ink truncate" title={o.nome} data-nome-orcamento>{o.nome}</p>
+                <p className="text-xs text-ink-muted truncate">{o.dataVenda && "Venda · "}{formatarData(o.dataOrcamento ?? o.criadoEm)}{o.validadeEm && ` · válido até ${formatarData(o.validadeEm)}`}</p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   {situacaoDaLinha(o, false)}
                   <EtiquetaPedido situacao={pedidos.get(o.id)} alvo={{ orcamentoIds: [o.id] }} />
@@ -265,7 +269,7 @@ export default async function OrcamentosPage({
         {/* Desktop: a tabela profissional (components/listagem/tabela-pro — colunas redimensionáveis, menu "Colunas", preferência por usuário) */}
         <div data-tabela-orcamentos>
           <TabelaProUrl
-            tela="orcamentos" colunasNoCabecalho padrao="data" dirPadrao="desc" barra={barraSelecao}
+            tela="orcamentos" colunasNoCabecalho padrao="data" dirPadrao="desc" barra={barraSelecao} barraDireita={massa ? <AtalhosOrcamentos {...atalhos} lugar="barra" /> : undefined}
             colunas={[
               ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
               { id: "data", titulo: "Data", largura: 88, ordenar: "data", obrigatoria: true },

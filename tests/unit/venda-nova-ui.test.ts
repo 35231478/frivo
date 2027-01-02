@@ -174,14 +174,15 @@ describe("a tela muda com o tipo", () => {
     expect($$("[data-observacoes-internas]")).toHaveLength(1);
   });
 
-  it("dentro da OS não há campo de venda nem chave dela no corpo", async () => {
+  it("dentro da OS não há campo de venda nem chave dela no corpo; o pagamento é o mesmo bloco", async () => {
     await montar({ embutido: { osId: "os1", onSalvo: vi.fn(), onCancelar: vi.fn() } });
     await adicionarServico();
     await salvar();
     const corpo = chamadas.find((c) => c.metodo === "POST" && c.corpo?.clienteId)?.corpo;
     expect(corpo).toBeTruthy();
     expect(corpo).not.toHaveProperty("dataVenda");
-    expect($("[data-pagamento-venda]")).toBeNull();
+    expect($("[data-situacao-venda]")).toBeNull();
+    expect($("[data-pagamento-venda]")).toBeTruthy();
   });
 });
 

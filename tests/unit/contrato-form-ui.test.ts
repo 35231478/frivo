@@ -572,6 +572,20 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
     expect((await salvar()).periodicidade).toBe("ANUAL");
   });
 
+  it("visitas separadas da cobrança: abre Igual à cobrança; Outra frequência grava os meses e não muda o valor; volta a seguir", async () => {
+    nav.sp = new URLSearchParams();
+    await montar(permissoesTotais(), editarCt());
+    rotas["PUT /api/contratos/ct1"] = { id: "ct1" };
+    const escolha = () => $("[data-frequencia-visitas]") as HTMLSelectElement;
+    expect(escolha().value).toBe("IGUAL");
+    expect($("[data-visitas-quantidade]")).toBeNull();
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(escolha(), "OUTRA"); escolha().dispatchEvent(new Event("change", { bubbles: true })); });
+    await digitar($("[data-visitas-quantidade]") as HTMLInputElement, "3");
+    expect(sp($("[data-valor-total]")!.textContent!)).toBe("R$ 10.800,00");
+    const corpo = await salvar();
+    expect([corpo.periodicidade, corpo.intervaloMeses, corpo.intervaloVisitas]).toEqual(["MENSAL", null, 3]);
+  });
+
   it("caçada, 38ª volta: sem ajuste gravado (veio de orçamento ou de planilha), abrir e salvar mantém a data; antes gravava Antecipar", async () => {
     nav.sp = new URLSearchParams();
     await montar(permissoesTotais(), editarCt({ ajusteFinsDeSemana: null }));

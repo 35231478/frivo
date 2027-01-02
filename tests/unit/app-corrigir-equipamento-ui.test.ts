@@ -334,6 +334,21 @@ describe("ficha sem marca ou modelo: a visita completa", () => {
     expect(texto($("[data-lista-equipamentos] [data-falta-cadastro]"))).toBe("Falta o modelo no cadastro");
   });
 
+  it("equipamento inativo no cadastro: a lista, o equipamento e a ficha avisam, sem sinal; ativo, nada", async () => {
+    const inativar = () => { ajustar = (r) => { r.execucao.equipamentos[0].equipamento.ativo = false; return r; }; };
+    inativar();
+    await abrirEquipamento(null);
+    expect(texto($("[data-lista-equipamentos] [data-equip-inativo]"))).toBe("Inativo no cadastro");
+    act(() => root.unmount()); document.body.innerHTML = ""; online = true;
+    await abrirEquipamento();
+    expect(texto($("[data-equip-inativo]"))).toBe("Equipamento inativo no cadastro. Confirmar com o escritório.");
+    await clicar($("[data-abrir-ficha]"));
+    await esperarAte(() => !!$('[data-ficha-leitura="eqA"] [data-equip-inativo]'), "ficha com o aviso");
+    act(() => root.unmount()); document.body.innerHTML = ""; online = true; ajustar = (r) => r;
+    await motor.baixarRetrato("aA"); await abrirEquipamento();
+    expect($("[data-equip-inativo]")).toBeNull();
+  });
+
   it("só sugere: depois de enviar, o aviso espera o escritório e não pede de novo", async () => {
     correcao = { modo: "SUGERE" };
     semEtiqueta({ marca: "N/I" });

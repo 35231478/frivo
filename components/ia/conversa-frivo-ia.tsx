@@ -145,7 +145,7 @@ function lerGuardada(chave?: string): Mensagem[] {
 }
 
 /** A mensagem ao cliente (WhatsApp, e-mail) não volta da conversa guardada: ela abre só na hora */
-const semMensagem = ({ abrir: _abrir, ...feito }: FeitoIA): FeitoIA => feito;
+const semMensagem = ({ abrir: _abrir, mensagens: _mensagens, ...feito }: FeitoIA): FeitoIA => feito;
 
 /** As propostas que vieram do servidor (ou da conversa guardada): só as inteiras, com o desfecho conhecido */
 function propostasDaResposta(v: unknown): PropostaNaConversa[] {

@@ -1,6 +1,6 @@
-# Fila de pacotes: onde parou (01/01/2027)
+# Fila de pacotes: onde parou (01/01/2027, noite)
 
-Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. O BC (#2403), o BD (#2418), o BE (#2479), o BF (#2493), o BG (#2498), o BH (#2502), o BI (#2530), o BJ (#2546), o BK (#2567) e o BL (#2598) também já entraram. Na fila: BM.
+Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior. De AL a BB já está tudo na master (#2234, #2235, #2286, #2291, #2319, #2330, #2341, #2345, #2349, #2377, #2388 e #2392, commit `c447ea57d`). O #2384, o #2389, o #2391 e o #2393 entraram sozinhos. O BC (#2403), o BD (#2418), o BE (#2479), o BF (#2493), o BG (#2498), o BH (#2502), o BI (#2530), o BJ (#2546), o BK (#2567), o BL (#2598), o BM (#2637), o BN (#2676) e o BO (#2728, commit `d593cf197`) também já entraram. Na fila: BP.
 
 ## Situação
 
@@ -32,9 +32,11 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
 | BK | 24, de #2542 a #2545 e de #2547 a #2566 | `claude/pacote-bk`, sobre a master | `bcf074a24` | #2567, já na master |
 | BL | 24, de #2569 a #2592 | `claude/pacote-bl`, sobre a master com o #2568 | `9426f3563` | #2598, já na master |
 | BM | 31, de #2593 a #2597 e de #2599 a #2624 | `claude/pacote-bm`, sobre a master com o BL | `5f8df706c` | #2637, já na master |
-| BN | 28: de #2625 a #2636, de #2638 a #2652 e o #2682 | `claude/pacote-bn`, sobre a master com o BM | a ponta do ramo | em PR, à espera da CI e do merge |
+| BN | 28: de #2625 a #2636, de #2638 a #2652 e o #2682 | `claude/pacote-bn`, sobre a master com o BM | `9b0270f65` | #2676, já na master |
+| BO | 47: de #2653 a #2675, de #2677 a #2681 e de #2683 a #2701 | `claude/pacote-bo`, sobre a master com o BN | `0e6f2f766` | #2728, já na master |
+| BP | 27: de #2702 a #2727 e o #2729 | `claude/pacote-bp`, sobre a master com o BO | a ponta do ramo | em PR, à espera da CI e do merge |
 
-- **O que chegar agora:** a lista do BN está fechada. O que vier depois do #2652 vai para o BO, menos o #2682, que a coordenação pediu no BN.
+- **O que chegar agora:** a lista do BP está fechada. O que vier depois do #2729 vai para o BQ.
 - **Suíte inteira:** só na CI do PR de cada pacote.
 - **Telas dos pacotes:** o financeiro fica com a sessão Detalhe do lançamento, e o operacional, com a Tela da ordem de serviço.
 
@@ -507,9 +509,38 @@ Cada pacote junta vários PRs revistos num ramo só, em cima do pacote anterior.
   - D-76 (#2651): a visita nunca reaberta que termina como Não concluída conta as horas? Hoje fica com zero. A recomendação é contar;
   - D-77 (#2652): cadastro de plantão com revezamento. Hoje vale a jornada da semana.
 
+### BO
+
+- **PRs:** #2653 a #2675, #2677 a #2681 e #2683 a #2701. O #2682 já entrou no BN. O #2691 traz o código do #2677.
+- **Inter:** nenhuma linha da emissão mudou.
+- **Conflitos:**
+  - itens do pedido de compra (#2666 com o #2659): o tipo do pedido decide as colunas, e os valores continuam escondidos de quem não os vê;
+  - falhas da Frivo IA (#2677 e #2691): a despesa, a baixa, o aviso de atraso e o cadastro;
+  - planos do contrato (#2681 com o #2679): a ART a confirmar e as visitas separadas da cobrança;
+  - dois arquivos de teste (#2675 e #2681): ficam os testes dos dois lados.
+- **Cruzamentos com teste:**
+  - pedido de serviço editado por quem não vê valores: continua de serviço, e o preço não chega nem se perde (#2659 e #2666);
+  - plano renovado com visitas separadas da cobrança: mantém a frequência das visitas e pede a confirmação da ART (#2679 e #2681);
+  - visita, agenda e Meu dia no app: nenhum valor da OS sai para o técnico, para o Parceiro nem com todas as permissões ligadas (#2653, #2659, #2669, #2692, #2698, #2699 e #2700).
+
+### BP
+
+- **PRs:** #2702 a #2727 e #2729. Sem SQL.
+- **Inter:** nenhuma linha da emissão mudou.
+- **Conflitos:**
+  - falhas da Frivo IA (#2702, #2703 e o BO): o lembrete e a compra entram ao lado da despesa, da baixa, do aviso de atraso e do cadastro;
+  - ficha do contrato (#2704 com o #2680 e o #2681): o primeiro reajuste da renovação, a cobrança seguinte e as visitas separadas;
+  - testes da empresa nova (#2714: 9 perfis e 7 tipos de OS) e da Nova OS (#2721 com o #2722): ficam os testes dos dois lados.
+- **Acertos da soma:**
+  - a cobrança de uma conta só pela conversa usa a mensagem do Enviar cobrança da conta, com "venceu em" e "está em aberto" (#2702 com o #2720). Com várias contas, segue a lista do Enviar lembrete;
+  - boleto em aberto sem a linha digitável: a mensagem leva o link do boleto, e não a chave PIX.
+- **Cruzamento com teste:** proposta com cobrança mensal e visita a cada 3 meses diz "por mês" no PDF, no link, no e-mail, na ficha e no histórico (#2717 com o #2681).
+- **Memória do build (#2719) e checagem de tipos (#2727):** o pico e o tempo da soma estão no texto do PR.
+- **Medidor da Frivo IA (#2729):** parado e fora da CI.
+
 ## Arquivos de SQL
 
-Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB, o BC e o BH não têm SQL. Os do BI ao BN já estão em produção.
+Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, o AX, o BB, o BC, o BH e o BP não têm SQL. Os do BI ao BO já estão em produção.
 
 | Pacote | Arquivo em `prisma/sql/` |
 |---|---|
@@ -549,6 +580,8 @@ Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, 
 | BM | `2027-07-27_compra_item_medida.sql`, já aplicado em produção |
 | BM | `2027-07-28_whatsapp_comandos_dados.sql`, já aplicado em produção |
 | BN | `2027-07-28_horas_nao_concluidas.sql`, já aplicado em produção |
+| BO | `2027-07-29_frequencia_das_visitas.sql`, já aplicado em produção |
+| BO | `2027-07-29_indices_os_e_app.sql`, já aplicado em produção |
 
 ## Decisões de 24/12
 
@@ -558,7 +591,7 @@ Todos só criam. Todos já foram aplicados e não precisam rodar de novo. O AS, 
 
 ## Como retomar
 
-1. **BN:** esperar a CI e o merge. O BO começa depois, com o que chegar após o #2652.
+1. **BP:** esperar a CI e o merge. O BQ começa depois, com o que chegar após o #2729.
 2. **Depois do AX no ar:** olhar os erros de conexão com o banco e criar uma OS de teste, para ver o aviso Nova OS num aparelho de verdade.
 3. **Correções de quem testa:** chegam em `claude/soma-XX-correcoes`. Ler a diferença antes de juntar. Conserto de junção entra, e regra nova espera decisão.
 4. **Conflitos:** manter os dois lados. No financeiro vale o Conta Azul, e no operacional, o Field. A emissão de boleto do Inter não muda em nenhum caso.

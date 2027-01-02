@@ -13,6 +13,8 @@ export interface SituacaoSemEquipamento {
   temQr: boolean;
   /** Quem pode concluir OS (Ordens › Concluir) pode concluir sem equipamento, justificando */
   podeJustificar: boolean;
+  /** A tela tem o botão Adicionar equipamento logo abaixo (escanear, escolher do local ou cadastrar) */
+  temBotao?: boolean;
 }
 
 /** N13: com ou sem sinal, o mesmo caminho — o motivo vai junto da conclusão, na fila do aparelho */
@@ -24,6 +26,8 @@ export function textoSemEquipamentoNoApp(s: SituacaoSemEquipamento): { oQueFazer
     ? `${n === 1 ? "O equipamento desta OS ainda não foi atendido" : `Os ${n} equipamentos desta OS ainda não foram atendidos`}: abra ${n === 1 ? "o equipamento" : "um deles"} e preencha o que falta.`
     : !s.temEquipamentos
       ? "Esta OS precisa de um equipamento atendido para concluir."
+      : s.temBotao
+      ? "Para concluir, adicione pelo menos 1 equipamento."
       : `Para concluir, vincule pelo menos 1 equipamento: ${s.temQr ? "leia o QR Code ou escolha na lista" : "escolha na lista"} do local.`;
   const saida = !s.podeJustificar
     ? "Serviço sem equipamento (visita técnica, vistoria)? Fale com o escritório: ele libera a conclusão."

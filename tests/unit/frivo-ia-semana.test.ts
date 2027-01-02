@@ -68,7 +68,8 @@ describe("níveis de autonomia: o teto", () => {
     for (const t of TIPOS_ACAO) {
       expect(AUTONOMIA_DA_ACAO[t], t).toBeDefined();
       expect(REQUISITOS_ACAO[t], t).toBeDefined();
-      expect(REQUISITOS_ACAO[t].exige.length, t).toBeGreaterThan(0);
+      const { exige, exigeUma = [] } = REQUISITOS_ACAO[t];
+      expect(exige.length + exigeUma.length, t).toBeGreaterThan(0);
     }
     // o que mexe com dinheiro ou fala com o cliente esconde do técnico
     for (const t of ["criar_cobranca", "faturar_mes", "lembrete_cobranca", "renovar_contrato"] as const) expect(REQUISITOS_ACAO[t].mostraValores, t).toBe(true);

@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { ClipboardCheck, Clock, Hourglass, ShieldCheck } from "lucide-react";
 import { useListaUrl } from "@/components/listagem/lista-url";
-import { ContadoresLista } from "@/components/listagem/filtros-lista";
+import { ContadoresLista, type Contador } from "@/components/listagem/filtros-lista";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import type { CARDS_PERIODO_ORCAMENTOS } from "@/lib/listas/filtros";
 import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
@@ -27,11 +27,14 @@ export const ROTULO_CARD_ORCAMENTOS: Record<string, string> = {
   ...Object.fromEntries(QUADROS.map((c) => [c.key, c.rotulo])), EM_ABERTO: "Em aberto", RECUSADO: "Recusados", VENCIDO: "Vencidos",
 };
 
+/** Até este tanto, os atalhos cabem na barra da tabela, ao lado das ações em lote, a partir de 1366 px */
+const CABEM_NA_BARRA = 3;
+
 /**
- * Os atalhos no fim da linha dos filtros de Orçamentos: "Vistorias sem orçamento" (as OS que esperam orçamento, de
+ * Os atalhos no fim da linha dos filtros de Orçamentos (com poucos, no computador, na barra da tabela): "Vistorias sem orçamento" (as OS que esperam orçamento, de
  * qualquer período) e "Aguardando pedido", quando a empresa usa. A lista é do servidor: isto só mexe na URL.
  */
-export function AtalhosOrcamentos({ resumoPedido = null, vistorias = null, descontos = null, semResposta = null, vendoVistorias = false }: {
+export function AtalhosOrcamentos({ resumoPedido = null, vistorias = null, descontos = null, semResposta = null, vendoVistorias = false, lugar = "filtros", naBarra = false }: {
   /** O atalho "Aguardando pedido" (contagem e R$); null = a empresa não tem cliente que exige pedido */
   resumoPedido?: { quantidade: number; total: number } | null;
   /** Quantas OS esperam orçamento; null = a pessoa não vê OS */
@@ -42,13 +45,16 @@ export function AtalhosOrcamentos({ resumoPedido = null, vistorias = null, desco
   descontos?: number | null;
   /** Com o filtro das vistorias ligado, o período e o tipo de negociação não valem: saem da linha */
   vendoVistorias?: boolean;
+  /** Onde esta cópia está: na linha dos filtros ou na barra da tabela. Só uma aparece por vez */
+  lugar?: "filtros" | "barra";
+  /** A tela também põe os atalhos na barra da tabela */
+  naBarra?: boolean;
 }) {
   const { navegar } = useListaUrl();
   const sp = useSearchParams();
   const pedido = sp.get("pedido") === FILTRO_AGUARDANDO_PEDIDO;
   const desconto = sp.get("desconto") === "AGUARDANDO";
-  return (
-      <ContadoresLista className="sm:min-h-9" contadores={[
+  const contadores: Contador[] = [
         ...(vistorias != null ? [{
           id: "vistorias", rotulo: vistorias === 1 ? "Vistoria sem orçamento" : "Vistorias sem orçamento", valor: vistorias, icone: ClipboardCheck, dica: DICA_FILTRO_ORCAMENTO,
           ativo: vendoVistorias, onClick: () => navegar({ vistorias: vendoVistorias ? null : "sem-orcamento" }),
@@ -67,8 +73,10 @@ export function AtalhosOrcamentos({ resumoPedido = null, vistorias = null, desco
           id: "pedido", rotulo: `Aguardando pedido · ${formatarMoeda(resumoPedido.total)}`, valor: resumoPedido.quantidade, icone: Clock, dica: DICA_FILTRO_AGUARDANDO,
           ativo: pedido, onClick: () => navegar({ pedido: pedido ? null : FILTRO_AGUARDANDO_PEDIDO }),
         }] : []),
-      ]} />
-  );
+  ].filter((c) => c.valor > 0 || c.ativo);
+  const cabem = contadores.length <= CABEM_NA_BARRA;
+  if (lugar === "barra") return cabem ? <ContadoresLista className="hidden min-[1366px]:flex" contadores={contadores} /> : null;
+  return <ContadoresLista className={cn("sm:min-h-9", naBarra && cabem && "min-[1366px]:hidden")} contadores={contadores} />;
 }
 
 /** No celular, dois em cima e dois embaixo: os quatro à vista sem rolar */

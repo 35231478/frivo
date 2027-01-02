@@ -143,6 +143,22 @@ describe("criar orçamento sem sair da OS", () => {
     expect(chamadas.find((c) => c.metodo === "POST")?.corpo.ordensServicoIds).toEqual(["os1"]);
   });
 
+  it("Venda recorrente dentro da OS: grava a proposta de contrato com a OS; sem Venda avulsa; a lista mostra o valor de cada cobrança", async () => {
+    respostas["POST /api/orcamentos"] = { status: 201, corpo: { id: "orcR", codigo: "ORC-0044", nome: "Manutenção mensal", status: "RASCUNHO", tipo: "PROPOSTA_CONTRATO", totalGeral: 180, valorMensal: 150, criadoEm: "2026-10-30T13:00:00Z", tokenPublico: "t" } };
+    await montar();
+    await clicar($("[data-criar-orcamento]"));
+    expect($$("[data-gaveta-orcamento] [data-tipo-venda-opcao]").map((i) => i.getAttribute("data-tipo-venda-opcao"))).toEqual(["ORCAMENTO", "RECORRENTE"]);
+    await clicar($("[data-gaveta-orcamento] [data-tipo-venda-opcao='RECORRENTE']"));
+    await montarOrcamento();
+    await criar();
+    const corpo = chamadas.find((c) => c.metodo === "POST")?.corpo;
+    expect(corpo).toMatchObject({ tipo: "PROPOSTA_CONTRATO", clienteId: "c1", ordensServicoIds: ["os1"], valorMensal: "180.00", parcelas: null });
+    expect(corpo.dataVenda ?? null).toBeNull();
+    expect(caixa.textContent).toContain("ORC-0044");
+    expect(caixa.textContent).toContain("150,00");
+    expect(caixa.querySelector("[data-por-cobranca]")?.textContent).toBe("por cobrança");
+  });
+
   it("erro do servidor fica na gaveta (nada some, nada navega)", async () => {
     respostas["POST /api/orcamentos"] = { status: 400, corpo: { erro: "OS inválida para este cliente." } };
     await montar();

@@ -267,7 +267,7 @@ describe("Meu dia", () => {
     expect(window.location.search).toBe("?ver=os&a=aA");
   });
 
-  it("SEM SINAL: mostra o Meu dia guardado e o aviso diz 'Sem internet' com a hora da lista", async () => {
+  it("SEM SINAL: mostra o Meu dia guardado e o aviso diz 'Sem sinal' com a hora da lista", async () => {
     await motor.baixarLista("meuDia", "/api/tecnico/meu-dia");
     online = false;
     const { MeuDia } = await import("@/components/tecnico/meu-dia");
@@ -276,7 +276,7 @@ describe("Meu dia", () => {
     await esperarAte(() => situacao() === "offline", "offline");
     await esperarAte(() => !!$("[data-aviso-conexao=sem-internet]"), "aviso sem internet");
     expect($("[data-aviso-conexao]")!.getAttribute("data-origem")).toBe("aparelho");
-    expect($("[data-aviso-conexao]")!.textContent).toMatch(/^Sem internet\. Lista guardada às \d\d:\d\d\.$/);
+    expect($("[data-aviso-conexao]")!.textContent).toMatch(/^Sem sinal\. Lista guardada às \d\d:\d\d\.$/);
   });
 });
 
@@ -509,7 +509,7 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
     expect([...$("[data-secao-encerradas]")!.querySelectorAll("[data-cartao]")].map((c) => c.getAttribute("data-cartao"))).toEqual(["aB"]);
     expect($$("[data-proxima]").map((c) => c.getAttribute("data-cartao"))).toEqual(["aA"]);
     await esperarAte(() => !!$("[data-aviso-conexao=sem-internet]"), "aviso sem internet");
-    expect($("[data-aviso-conexao]")!.textContent).toMatch(/^Sem internet\. Lista guardada às \d\d:\d\d\. 1 gravação no celular, sobe quando voltar\.$/);
+    expect($("[data-aviso-conexao]")!.textContent).toMatch(/^Sem sinal\. Lista guardada às \d\d:\d\d\. 1 gravação no celular, sobe quando voltar\.$/);
   });
 
   it("o contador do topo conta só os serviços de HOJE: a OS parada de outro dia fica na seção dela (print real de 20/12)", async () => {
@@ -1460,6 +1460,28 @@ describe("App do colaborador: o que o técnico vê e pode fazer (por empresa)", 
     expect($("[data-sem-equipamento-justificado]")!.textContent).toContain("Visita de avaliação do local");
     await clicar($("[data-confirmar-conclusao]"));
     expect(onConcluir).toHaveBeenCalledWith("", undefined, null, "Visita de avaliação do local");
+  });
+
+  it("OS sem nenhum equipamento: o Concluir oferece Adicionar equipamento antes de justificar; com um por atender, não", async () => {
+    const { ModalConcluir } = await import("@/components/tecnico/execucao");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const x = (naoAtendidos: number): any => ({ atividade: { id: "aA", titulo: "Preventiva", status: "EM_ANDAMENTO", tipoOs: null }, os: { id: "os", numero: "OS-1" }, adicionais: [], equipamentos: [], conclusao: { ok: false, semEquipamento: true, pendencias: [], atendidos: 0, naoAtendidos, mensagem: "Vincule um equipamento." } });
+    const onAdicionarEquipamento = vi.fn();
+    const abrir = async (n: number, extra = {}) => {
+      if (root) act(() => root.unmount()); caixa?.remove();
+      await montar(createElement(PermissoesProvider, { role: "TECNICO", permissoes: PRESETS.TECNICO, children: createElement(ModalConcluir, { x: x(n), onFechar() {}, onConcluir() {}, ...extra }) }));
+    };
+    await abrir(0, { onAdicionarEquipamento });
+    expect($("[data-o-que-fazer]")!.textContent).toBe("Para concluir, adicione pelo menos 1 equipamento.");
+    expect($("[data-justificar-sem-equipamento]")).not.toBeNull();
+    await clicar($("[data-adicionar-antes-de-concluir]"));
+    expect(onAdicionarEquipamento).toHaveBeenCalledTimes(1);
+    await abrir(1, { onAdicionarEquipamento });
+    expect($("[data-adicionar-antes-de-concluir]")).toBeNull();
+    expect($("[data-o-que-fazer]")!.textContent).toContain("preencha o que falta");
+    // Quem não pode incluir equipamento nesta OS segue com o texto de sempre
+    await abrir(0);
+    expect($("[data-adicionar-antes-de-concluir]")).toBeNull();
   });
 
   it("N13: sem 'OS › Concluir', a trava não oferece justificar (o caminho é o escritório)", async () => {

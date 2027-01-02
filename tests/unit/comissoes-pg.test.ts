@@ -14,6 +14,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
+import { chaveHojeBR } from "@/lib/fuso";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 import { comContaDaBaixa } from "../util/conta-da-baixa";
@@ -56,7 +57,7 @@ async function chamar(rota: string, metodo: string, params: Record<string, strin
   const res: Response = metodo === "GET" && mod.GET.length === 0 ? await mod.GET() : await mod[metodo](req, { params: Promise.resolve(params) });
   return { status: res.status, json: await res.json().catch(() => null) };
 }
-const hoje = () => new Date().toISOString().slice(0, 10);
+const hoje = () => chaveHojeBR();
 const competencia = () => { const d = new Date(); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`; };
 /** O N-º dia útil (seg–sex) do mês seguinte ao de hoje, contado à mão (o teste não usa a regra que testa) */
 const nesimoDiaUtilDoProximoMes = (n: number) => {

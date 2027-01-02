@@ -44,10 +44,22 @@ const SELECT_ATIVIDADE = {
   equipamentos: {
     select: { equipamentoId: true, feito: true, observacao: true, equipamento: { select: { nome: true, marca: true, modelo: true, patrimonio: true, setor: true, localizacao: true } } },
   },
-  // Qualquer um destes é registro de execução: a visita deixa de ser "pendente" (o material lançado já baixou o estoque)
-  _count: { select: { respostas: true, respostasEquipamento: true, relatorios: true, checklistRespostas: true, fotosAtendimento: true, servicosAdicionais: true, avisosCliente: true, materiaisCampo: { where: { removidoEm: null } }, despesasCampo: true, anexosOs: true } },
 } satisfies Prisma.AtividadeOsSelect;
-type Atividade = Prisma.AtividadeOsGetPayload<{ select: typeof SELECT_ATIVIDADE }>;
+/** `comRegistro`: há registro de execução na visita (COM_REGISTRO) */
+type Atividade = Prisma.AtividadeOsGetPayload<{ select: typeof SELECT_ATIVIDADE }> & { comRegistro: boolean };
+
+/**
+ * Qualquer um destes é registro de execução: a visita deixa de ser "pendente" (o material lançado já baixou o estoque).
+ * É pergunta de existência, pelo índice de cada tabela: contar (`_count`) fazia o banco somar as dez tabelas inteiras,
+ * de todas as empresas, antes de ficar com as visitas desta OS.
+ */
+const COM_REGISTRO = (osId: string): Prisma.AtividadeOsWhereInput => ({
+  OR: [
+    { respostas: { some: {} } }, { respostasEquipamento: { some: {} } }, { relatorios: { some: { ordemServicoId: osId } } },
+    { checklistRespostas: { some: {} } }, { fotosAtendimento: { some: {} } }, { servicosAdicionais: { some: {} } },
+    { avisosCliente: { some: {} } }, { materiaisCampo: { some: { removidoEm: null } } }, { despesasCampo: { some: {} } }, { anexosOs: { some: {} } },
+  ],
+});
 
 const rotulo = (e: Atividade["equipamentos"][number]["equipamento"]) => [e.patrimonio, nomeOuFabricante(e)].filter(Boolean).join(" · ");
 const local = (e: Atividade["equipamentos"][number]["equipamento"]) => setorESala(e);
@@ -62,7 +74,7 @@ const executorDe = (a: Atividade): ExecutorDoPlano | null => {
 };
 const paraRegra = (a: Atividade): VisitaAtual => ({
   id: a.id, status: a.status, dia: a.dataAgendada ? chaveDiaBR(a.dataAgendada) : null,
-  executada: Object.values(a._count).some((n) => n > 0) || a.equipamentos.some((e) => !!e.observacao?.trim()),
+  executada: a.comRegistro || a.equipamentos.some((e) => !!e.observacao?.trim()),
   equipamentos: a.equipamentos.map((e) => ({ id: e.equipamentoId, feito: e.feito, ordem: ordemDoEquipamento(e.equipamento) })),
 });
 
@@ -80,15 +92,20 @@ interface Contexto {
 
 /** Tudo o que as regras precisam saber da OS (null = a OS não é desta empresa) */
 async function carregar(db: Db, osId: string, empresaId: string, atividadeId?: string): Promise<Contexto | null> {
-  const os = await db.ordemServico.findFirst({
-    where: { id: osId, empresaId },
-    select: {
-      id: true, status: true, previsaoConclusao: true,
-      planoVisitas: { select: { id: true, porDia: true, pularFimSemana: true } },
-      atividades: { select: SELECT_ATIVIDADE, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] },
-    },
-  });
-  if (!os) return null;
+  const [lida, comRegistro] = await Promise.all([
+    db.ordemServico.findFirst({
+      where: { id: osId, empresaId },
+      select: {
+        id: true, status: true, previsaoConclusao: true,
+        planoVisitas: { select: { id: true, porDia: true, pularFimSemana: true } },
+        atividades: { select: SELECT_ATIVIDADE, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] },
+      },
+    }),
+    db.atividadeOs.findMany({ where: { ordemServicoId: osId, empresaId, ...COM_REGISTRO(osId) }, select: { id: true } }),
+  ]);
+  if (!lida) return null;
+  const registradas = new Set(comRegistro.map((a) => a.id));
+  const os = { ...lida, atividades: lida.atividades.map((a): Atividade => ({ ...a, comRegistro: registradas.has(a.id) })) };
   const plano = os.planoVisitas;
   if (plano) return { os, plano, atividades: os.atividades, visitas: os.atividades.filter((a) => a.planoVisitasId === plano.id), origem: null };
   // Primeiro planejamento: divide UMA atividade — a pedida ou a pendente com mais equipamentos

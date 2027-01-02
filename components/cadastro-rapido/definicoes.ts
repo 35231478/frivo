@@ -327,7 +327,7 @@ export const EQUIPE = {
 };
 
 /* ───────── Responsável técnico (colaborador com CREA — o RT dos orçamentos) ───────── */
-const CAMPO_CREA: CampoRapido = { nome: "crea", label: "Registro (CREA/CFT/CRT)", obrigatorio: true, colunas: 3, placeholder: "Ex: CREA SP-5061234567", maxLength: 60 };
+const CAMPO_CREA: CampoRapido = { nome: "crea", label: "Registro (CREA/CFT/CRT)", obrigatorio: true, colunas: 3, placeholder: "Ex.: CREA SP-5061234567", maxLength: 60 };
 /** Quem já é colaborador só ganha a função: a lista vem do cadastro, e o registro que a pessoa já tem vem junto */
 const CAMPO_QUEM_RT: CampoRapido = {
   nome: "colaboradorId", label: "Quem", tipo: "select", placeholder: "Pessoa nova",

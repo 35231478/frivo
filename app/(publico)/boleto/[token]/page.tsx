@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import { AlertCircle, CheckCircle2, Download } from "lucide-react";
+import Link from "next/link";
+import { AlertCircle, CheckCircle2, ChevronLeft, Download } from "lucide-react";
 import { boletoDoLink, linkEncerrado, type LinkEncerrado } from "@/lib/financeiro/boleto-publico-server";
 import { BotaoCopiar } from "@/components/financeiro/botao-copiar";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { metadataDoBoleto } from "@/lib/publico/previa-server";
+import { clienteNoPortalDoBoleto } from "@/lib/portal/boleto-server";
 import { MSG_BOLETO_VENCIDO } from "@/lib/financeiro/boleto-vencido";
 
 export const dynamic = "force-dynamic";
@@ -29,9 +31,15 @@ export default async function BoletoPublicoPage({ params }: { params: Promise<{ 
   const { token } = await params;
   const b = await boletoDoLink(token);
   const encerrado = b ? null : await linkEncerrado(token);
+  const noPortal = await clienteNoPortalDoBoleto(token);
 
   return (
     <main className="mx-auto max-w-md space-y-4 px-4 py-6 sm:py-10" data-boleto-publico>
+      {noPortal && (
+        <Link href="/portal/dashboard" className="-my-3 inline-flex min-h-[44px] items-center gap-1 text-sm font-medium text-acento hover:underline" data-voltar-portal>
+          <ChevronLeft className="w-4 h-4" aria-hidden /> Voltar ao portal
+        </Link>
+      )}
       {!b ? (
         <div className="bg-white rounded-card border border-surface-border flex items-start gap-3 p-5 text-sm text-ink" data-boleto-invalido={encerrado!.motivo}>
           {encerrado!.motivo === "PAGA" ? <CheckCircle2 className="h-5 w-5 shrink-0 text-ok-texto" aria-hidden /> : <AlertCircle className="h-5 w-5 shrink-0 text-atencao" aria-hidden />}

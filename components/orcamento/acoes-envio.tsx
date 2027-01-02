@@ -11,7 +11,7 @@ import { copiarTexto } from "@/lib/ui/copiar";
 import { buildPublicUrl } from "@/lib/orcamento-helpers";
 import { Mail, MessageCircle, Link2, Check, AlertCircle } from "lucide-react";
 import type { EtapaCiclo } from "@/lib/orcamentos/ciclo";
-import { abaPendente, pedirEnvio, resultadoEmail, SEM_WHATSAPP, type CanalEnvio } from "@/components/orcamento/envio-proposta";
+import { abaPendente, enviarPeloAparelho, pedirEnvio, resultadoEmail, SEM_WHATSAPP, type CanalEnvio } from "@/components/orcamento/envio-proposta";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { motivoSemCompartilhar } from "@/lib/orcamentos/painel";
 
@@ -44,7 +44,7 @@ export function AcoesEnvio({ orcamentoId, clienteId, tokenPublico, status, etapa
   const { pode } = usePermissoes();
   const podeCompletar = pode("clientes", "editar");
   const [carregando, setCarregando] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ tipo: "ok" | "erro"; msg: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ tipo: "ok" | "erro" | "info"; msg: string } | null>(null);
   /** O navegador recusou a cópia: o link fica à vista, já selecionado, para copiar à mão */
   const [linkManual, setLinkManual] = useState<string | null>(null);
   /** Falta o e-mail ou o celular do cliente: o campo aparece aqui, sem sair do orçamento */
@@ -101,8 +101,7 @@ export function AcoesEnvio({ orcamentoId, clienteId, tokenPublico, status, etapa
 
       if (canal === "EMAIL") {
         const r = resultadoEmail(data);
-        setFeedback({ tipo: r.tipo, msg: r.msg });
-        if (r.abrirMailto && data.mailtoUrl) window.location.href = data.mailtoUrl;
+        setFeedback(r.abrirMailto ? await enviarPeloAparelho(orcamentoId, data) : { tipo: r.tipo, msg: r.msg });
       } else if (canal === "WHATSAPP") {
         if (data.whatsappUrl) aba?.ir(data.whatsappUrl);
         else { aba?.fechar(); setFeedback({ tipo: "erro", msg: SEM_WHATSAPP }); }
@@ -127,6 +126,7 @@ export function AcoesEnvio({ orcamentoId, clienteId, tokenPublico, status, etapa
           className={
             feedback.tipo === "ok"
               ? "bg-success-50 border border-success-200 text-success-700 text-sm rounded-lg px-3 py-2 flex items-center gap-2"
+              : feedback.tipo === "info" ? "bg-surface-alt border border-surface-border text-ink text-sm rounded-lg px-3 py-2 flex items-center gap-2"
               : "bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 flex items-center gap-2"
           }
           data-feedback-envio

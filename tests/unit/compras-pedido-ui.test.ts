@@ -13,6 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { PedidoTela } from "@/lib/compras/pedido";
+import { PermissoesProvider } from "@/components/providers/permissoes-provider";
+import { permissoesVazias, type Permissoes } from "@/lib/permissoes";
 import { escolherNaBusca } from "../util/busca-select";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -54,11 +56,12 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 
-async function renderizar(el: React.ReactElement) {
+/** Sem `perfil`, quem administra a empresa */
+async function renderizar(el: React.ReactElement, perfil: { role: string; permissoes: Permissoes } = { role: "ADMIN", permissoes: permissoesVazias() }) {
   caixa = document.createElement("div");
   document.body.appendChild(caixa);
   root = createRoot(caixa);
-  await act(async () => { root.render(el); });
+  await act(async () => { root.render(createElement(PermissoesProvider, { ...perfil, usuarioId: "u1", empresaId: "e1" } as never, el)); });
   await esperar();
 }
 const esperar = () => act(async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0)); });
@@ -104,6 +107,16 @@ const PEDIDO: PedidoTela = {
 };
 
 describe("editor do pedido", () => {
+  it("quem só edita a OS pede itens e prazo: o campo de valor não aparece e nada de preço é enviado", async () => {
+    const permissoes = permissoesVazias();
+    permissoes.ordens.visualizar = true; permissoes.ordens.editar = true;
+    const { EditorPedido } = await import("@/components/compras/editor-pedido");
+    await renderizar(createElement(EditorPedido, { ordemServicoId: "os1", onSalvo: () => {}, onCancelar: () => {} }), { role: "VENDEDOR", permissoes });
+    await escolher($("[data-item-editor] [data-seletor-cadastro='produtos']"), "pFiltro");
+    expect(campo("descricao").value).toBe("Filtro secador");
+    expect($('[data-campo="valorEstimado"]')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Estimado|R\$/);
+  });
   const falta = (produtoId: string, descricao: string, aSolicitar: number, pedidos: string[] = []) => ({ produtoId, descricao, unidade: "un", necessario: 9, disponivel: 0, falta: 9, solicitado: pedidos.length, aSolicitar, pedidos: pedidos.map((numero) => ({ id: numero, numero, status: "SOLICITADO" })) });
   const linhas = () => $$("[data-item-editor]").map((_, i) => ["descricao", "quantidade", "unidade", "valorEstimado"].map((c) => campo(c, i).value));
   it("pela OS: abre com o que falta, na quantidade e com o valor da última compra; o já pedido fica de fora", async () => {
@@ -170,6 +183,17 @@ describe("editor do pedido", () => {
       itens: [{ id: null, produtoId: null, descricao: "Fita isolante", quantidade: 2.5, unidade: "un", valorEstimado: null }],
     });
     expect(salvo).toHaveBeenCalledOnce();
+  });
+
+  it("compra de serviços: sem o campo Produto, e o tipo vai no pedido", async () => {
+    respostas["POST /api/pedidos-compra"] = { status: 201, corpo: { ...PEDIDO, whatsappUrl: null } };
+    const { EditorPedido } = await import("@/components/compras/editor-pedido");
+    await renderizar(createElement(EditorPedido, { ordemServicoId: "os1", onSalvo: () => {}, onCancelar: () => {} }));
+    await escolher($('[data-campo="tipoCompra"]'), "SERVICO");
+    expect($("[data-item-editor] .hidden label")?.textContent).toBe("Produto");
+    await digitar(campo("descricao"), "Instalação pelo parceiro");
+    await clicar($("[data-salvar-pedido]"));
+    expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toMatchObject({ tipoCompra: "SERVICO", itens: [{ produtoId: null, descricao: "Instalação pelo parceiro" }] });
   });
 
   it("ES-01: pedido novo com comprador abre a aba do WhatsApp já no clique (antes da resposta) e leva ao wa.me", async () => {

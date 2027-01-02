@@ -21,6 +21,7 @@ import { DELETE as excluirTransferencia } from "@/app/api/financeiro/transferenc
 import { POST as desfazerConciliacao } from "@/app/api/financeiro/conciliacao/[itemId]/desfazer/route";
 import { POST as desfazerAcordo } from "@/app/api/contas-receber/[id]/renegociacao/desfazer/route";
 import { POST as acaoFatura } from "@/app/api/medicoes/[id]/acao/route";
+import { POST as cancelarCompra } from "@/app/api/pedidos-compra/[id]/cancelar/route";
 import { POST as excluirDespesa } from "@/app/api/despesas-campo/[id]/excluir/route";
 import { POST as estornarPagamento } from "@/app/api/contas-pagar/[id]/pagamentos/estornar/route";
 import { POST as estornarRecebimento } from "@/app/api/contas-receber/[id]/recebimentos/estornar/route";
@@ -49,7 +50,7 @@ type Passo =
   | { op: "anexo"; lado: Lado; id: string; anexoId: string }
   | { op: "visita"; osId: string; id: string; corpo: Record<string, unknown> }
   | { op: "os"; id: string; corpo: Record<string, unknown> }
-  | { op: "cancelar_os" | "orcamento" | "cliente" | "local" | "equipamento" | "transferencia" | "acordo" | "fatura" | "despesa"; id: string }
+  | { op: "cancelar_os" | "orcamento" | "cliente" | "local" | "equipamento" | "transferencia" | "acordo" | "fatura" | "despesa" | "compra"; id: string }
   | { op: "conciliacao"; pares: [item: string, modo: "MANTER" | "ESTORNAR" | "EXCLUIR"][] };
 
 export interface Volta {
@@ -111,6 +112,8 @@ async function estadoDoPasso(p: Passo, empresaId: string): Promise<unknown> {
     case "acordo": return contasDe("receber", [p.id], empresaId);
     case "fatura": return prisma.medicao.findFirst({ where: { id: p.id, empresaId }, select: { status: true, valorLiquido: true } });
     case "despesa": return prisma.despesaCampo.findFirst({ where: { id: p.id, empresaId }, select: { status: true, valor: true } });
+    // Editado, enviado ao fornecedor ou recebido: o pedido já andou
+    case "compra": return prisma.pedidoCompraInterno.findFirst({ where: { id: p.id, empresaId }, select: { status: true, atualizadoEm: true } });
     case "conciliacao": return prisma.extratoItem.findMany({ where: { empresaId, id: { in: p.pares.map(([i]) => i) } }, select: { id: true, situacao: true }, orderBy: { id: "asc" } });
   }
 }
@@ -142,7 +145,7 @@ export async function fotoDeAntes(c: ConteudoProposta, ctx: ContextoIA): Promise
 
 /* ───────── depois de gravar: os passos da volta ───────── */
 
-type Plano = { passos: Passo[]; texto: string; feito: string; precisa?: [string, Acao] } | null;
+type Plano = { passos: Passo[]; texto: string; feito: string; precisa?: [string, Acao]; precisaTambem?: [string, Acao] } | null;
 
 /** Quem executava a visita, no formato da tela (null: não tinha ninguém, e a tela não aceita visita sem técnico) */
 function composicao(v: NonNullable<Antes["visita"]>) {
@@ -253,10 +256,26 @@ async function planejar(c: ConteudoProposta, antes: Antes, registro: string, ids
     case "novo_cliente": return { passos: [{ op: "cliente", id: registro }], texto: "O cliente fica inativo no cadastro.", feito: "Cliente inativado.", precisa: ["clientes", "excluir"] };
     case "novo_local": return { passos: [{ op: "local", id: registro }], texto: "O local fica inativo no cadastro.", feito: "Local inativado." };
     case "novo_equipamento": return { passos: [{ op: "equipamento", id: registro }], texto: "O equipamento fica inativo no cadastro.", feito: "Equipamento inativado.", precisa: ["equipamentos", "excluir"] };
+    case "novo_conjunto": {
+      // Só o que o cartão criou, do equipamento para o cliente. O local do cliente novo fica inativo com ele
+      const de = (k: string) => ids.filter((x) => x.startsWith(`${k}:`)).map((x) => x.slice(k.length + 1));
+      const [cliente] = de("cliente"), [local] = de("local"), equipamentos = de("equipamento");
+      const dono = cliente ? { op: "cliente" as const, id: cliente } : local ? { op: "local" as const, id: local } : null;
+      const quais = [cliente ? "cliente" : local ? "local" : "", equipamentos.length ? plural(equipamentos.length, "equipamento", `${equipamentos.length} equipamentos`) : ""].filter(Boolean);
+      const varios = quais.length > 1 || equipamentos.length > 1;
+      return {
+        passos: [...equipamentos.map((id) => ({ op: "equipamento" as const, id })), ...(dono ? [dono] : [])],
+        texto: varios ? `Ficam inativos no cadastro: ${quais.join(" e ")}.` : `O ${quais[0]} fica inativo no cadastro.`,
+        feito: varios ? `Inativados: ${quais.join(" e ")}.` : `${quais[0][0].toUpperCase()}${quais[0].slice(1)} inativado.`,
+        precisa: cliente ? ["clientes", "excluir"] : ["clientes", "editar"],
+        ...(equipamentos.length && { precisaTambem: ["equipamentos", "excluir"] as [string, Acao] }),
+      };
+    }
     case "transferir": return { passos: [{ op: "transferencia", id: registro }], texto: "A transferência é excluída e sai do saldo das duas contas.", feito: "Transferência excluída." };
     case "renegociar": return { passos: [{ op: "acordo", id: registro }], texto: "O acordo é cancelado e as contas de antes voltam a receber.", feito: "Acordo desfeito. As contas de antes voltaram." };
     case "faturar_os": return { passos: [{ op: "fatura", id: registro }], texto: "A fatura e a conta a receber dela ficam canceladas.", feito: "Fatura cancelada." };
     case "despesa_os": return { passos: [{ op: "despesa", id: registro }], texto: "A despesa sai da OS.", feito: "Despesa excluída da OS.", precisa: ["financeiro", "fluxoCaixa"] };
+    case "pedir_compra": return { passos: [{ op: "compra", id: registro }], texto: "O pedido de compra fica cancelado.", feito: "Pedido de compra cancelado." };
     case "conciliar": case "lancar_extrato": {
       const pares = (c.tipo === "conciliar" ? (d.pares as { itemId: string; chave: string }[]).filter((p) => ids.includes(p.itemId)) : [{ itemId: String(d.itemId), chave: "" }])
         .map((p): [string, "MANTER" | "ESTORNAR" | "EXCLUIR"] => [p.itemId, c.tipo === "lancar_extrato" ? "EXCLUIR" : lerChave(p.chave)?.origem.endsWith("_ABERTA") ? "ESTORNAR" : "MANTER"]);
@@ -279,6 +298,7 @@ export async function montarVolta(c: ConteudoProposta, antes: Antes, r: { regist
   const p = await planejar(c, antes, r.registro, r.ids ?? [r.registro], ctx, r.avisado);
   if (!p || (p.precisa && !pode(ctx.permissoes, p.precisa[0], p.precisa[1], ctx.role))) return null;
   if (c.tipo === "despesa_os" && ehTecnico(ctx)) return null;
+  if (p.precisaTambem && !pode(ctx.permissoes, p.precisaTambem[0], p.precisaTambem[1], ctx.role)) return null;
   return { volta: { passos: p.passos, marca: await marcar(p.passos, ctx.empresaId), feito: p.feito, ...(r.href && { href: r.href }) }, texto: p.texto };
 }
 
@@ -306,6 +326,7 @@ function chamadas(p: Passo, a: Ajuda): (() => Promise<Response>)[] {
     case "acordo": return [() => desfazerAcordo(a.pedido(`/api/contas-receber/${p.id}/renegociacao/desfazer`, "POST", { motivo: MOTIVO }), comId(p.id))];
     case "fatura": return [() => acaoFatura(a.pedido(`/api/medicoes/${p.id}/acao`, "POST", { acao: "CANCELAR" }), comId(p.id))];
     case "despesa": return [() => excluirDespesa(a.pedido(`/api/despesas-campo/${p.id}/excluir`, "POST", { motivo: MOTIVO }), comId(p.id))];
+    case "compra": return [() => cancelarCompra(a.pedido(`/api/pedidos-compra/${p.id}/cancelar`, "POST", { motivo: MOTIVO }), comId(p.id))];
     case "conciliacao": return p.pares.map(([itemId, modo]) => () => desfazerConciliacao(a.pedido(`/api/financeiro/conciliacao/${itemId}/desfazer`, "POST", { modo, ...(modo !== "MANTER" && { motivo: MOTIVO }) }), { params: Promise.resolve({ itemId }) }));
   }
 }

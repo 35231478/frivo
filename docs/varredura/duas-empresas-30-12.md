@@ -38,7 +38,7 @@ Gestor, Financeiro, Atendente, Vendas, Atendimento, Almoxarife, Contador e Vende
 
 ## Decisões para a virada
 
-Em 31/12 o Edione decidiu: os quatro pontos ficam como estão por enquanto. Nada mudou no sistema.
+Em 31/12 o Edione decidiu: os quatro pontos ficam como estão por enquanto. Nada mudou no sistema. Em 01/01 os dois primeiros mudaram: ver `duas-empresas-01-01.md`.
 
 | Ponto | Hoje | Recomendação |
 |---|---|---|

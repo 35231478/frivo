@@ -45,6 +45,17 @@ export async function contarRetornosAConfirmar(empresaId: string, agora = new Da
   return { retornosAConfirmar: n, retornoAConfirmarId: n === 1 ? primeiro?.id ?? null : null };
 }
 
+/** Os da pendência que ainda não passaram da data: o "Vence nos próximos dias" do Início */
+export async function retornosVencendo(empresaId: string, agora = new Date()) {
+  const hoje = hojeISO(agora);
+  const { avisoDias } = await configDoRetorno(empresaId);
+  const where = whereAConfirmar(empresaId, dataLimiteDoAviso(hoje, avisoDias));
+  return prisma.retornoProgramado.findMany({
+    where: { ...where, dataPrevista: { ...where.dataPrevista, gte: diaCivil(hoje) } }, orderBy: { dataPrevista: "asc" },
+    select: { id: true, dataPrevista: true, tipoOs: { select: { nome: true } }, cliente: { select: { nome: true, nomeFantasia: true } } },
+  });
+}
+
 /** O retorno como a tela da pendência mostra */
 export interface RetornoAConfirmar {
   id: string; situacao: SituacaoRetorno; dataPrevista: string; dataOriginal: string | null; dias: number;
@@ -196,6 +207,8 @@ export async function desistirRetorno(
 export interface PreenchimentoDoRetorno {
   id: string; clienteId: string; unidadeId: string | null; tipoOsId: string | null; equipamentoIds: string[];
   descricao: string; rotulo: string;
+  /** O dia combinado ("AAAA-MM-DD"): a visita da Nova OS nasce nele */
+  dataPrevista: string;
 }
 
 export async function preenchimentoDoRetorno(empresaId: string, id: string): Promise<Falha | { ok: true; dados: PreenchimentoDoRetorno }> {
@@ -213,6 +226,7 @@ export async function preenchimentoDoRetorno(empresaId: string, id: string): Pro
     ok: true,
     dados: {
       id: r.id, clienteId: r.clienteId, unidadeId: r.unidadeId, tipoOsId: r.tipoOsId, equipamentoIds: r.equipamentos.map((e) => e.equipamentoId),
+      dataPrevista: dataISO(r.dataPrevista)!,
       descricao: descricaoDoRetorno(r.tipoOs?.nome ?? null, data),
       rotulo: `${r.tipoOs?.nome ?? "Manutenção"} de ${r.cliente.nomeFantasia || r.cliente.nome}, prevista para ${data}`,
     },

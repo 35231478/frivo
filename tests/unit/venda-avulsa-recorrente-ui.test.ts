@@ -128,16 +128,19 @@ describe("Tipo de venda", () => {
     await adicionarServico();
     const mensal = $$<HTMLInputElement>("[data-campo-nome=valorMensal] input")[0];
     await digitar(mensal, "1200");
+    await escolher($("[data-frequencia-visitas]") as HTMLSelectElement, "OUTRA");
+    await digitar($("[data-visitas-quantidade]") as HTMLInputElement, "3");
     await salvar();
     const corpo = postOrcamento();
     expect(corpo?.tipo).toBe("PROPOSTA_CONTRATO");
+    expect([corpo?.frequenciaContrato, corpo?.intervaloVisitas]).toEqual(["MENSAL", 3]);
     expect(corpo?.parcelas).toBeNull();
     expect(Number(corpo?.valorMensal)).toBeGreaterThan(0);
   });
 
-  it("dentro da OS (gaveta) não há escolha de tipo nem envio: sempre venda avulsa", async () => {
+  it("dentro da OS (gaveta): Orçamento ou Venda recorrente, sem Venda avulsa nem envio", async () => {
     await montar({ embutido: { osId: "os1", onSalvo: vi.fn(), onCancelar: vi.fn() }, emailAtivo: true });
-    expect($("[data-tipo-venda]")).toBeNull();
+    expect($$("[data-tipo-venda-opcao]").map((i) => i.getAttribute("data-tipo-venda-opcao"))).toEqual(["ORCAMENTO", "RECORRENTE"]);
     expect($("[data-enviar-ao-salvar]")).toBeNull();
     expect($("[data-parcelas-orcamento]")).not.toBeNull();
   });
@@ -296,6 +299,15 @@ describe("Enviar ao cliente por e-mail ao salvar", () => {
     const aviso = JSON.parse(sessionStorage.getItem("frivo:orcamento-enviado:o1")!);
     expect(aviso.tipo).toBe("erro");
     expect(aviso.msg).toContain("Orçamento salvo, mas não enviado");
+  });
+
+  it("o servidor de e-mail recusou: o aviso não diz que saiu e aponta o Compartilhar", async () => {
+    respostas["POST /api/orcamentos/o1/enviar"] = { status: 200, corpo: { emailEnviado: false, erroEmail: "Domínio não verificado.", mailtoUrl: "mailto:x", confirmarEnvio: true } };
+    await montar({ emailAtivo: true });
+    await clicar($("[data-enviar-ao-salvar]"));
+    await adicionarServico();
+    await salvar();
+    expect(JSON.parse(sessionStorage.getItem("frivo:orcamento-enviado:o1")!)).toEqual({ tipo: "erro", msg: "Orçamento salvo, mas não enviado: Domínio não verificado. Use Compartilhar." });
   });
 
   it("salvar com erro não envia", async () => {

@@ -152,6 +152,21 @@ describe("BarraFiltros", () => {
     expect($("[data-filtros-ativos]")).toBeNull();
     expect($<HTMLButtonElement>("[data-limpar-filtros]")!.disabled).toBe(true);
   });
+  it("enxuta (Contas a receber e a pagar): Limpar filtros na linha dos filtros, depois de Mais filtros; a linha de baixo só existe com etiqueta", async () => {
+    const { BarraFiltros } = await import("@/components/listagem/barra-filtros");
+    const montarEnxuta = (qs: string) => { nav.qs = qs; return montar(createElement(BarraFiltros, { compacto: true, enxuta: true, periodo: createElement("span", { "data-slot-periodo": true }), busca: createElement("input"), filtros: FILTROS, paramBusca: "q", navegar } as any)); };
+    await montarEnxuta("");
+    const linha = $("[data-barra-filtros]")!.firstElementChild!;
+    expect(linha.contains($("[data-limpar-filtros]"))).toBe(true);
+    expect($<HTMLButtonElement>("[data-limpar-filtros]")!.disabled).toBe(true);
+    expect(linha.nextElementSibling!.classList.contains("hidden")).toBe(true);
+    // Com filtro: a etiqueta embaixo, um botão só, que zera os filtros e a busca
+    await montarEnxuta("status=ABERTO&q=gas");
+    expect($("[data-etiqueta-filtro=status]")!.closest(".hidden")).toBeNull();
+    expect($$("[data-limpar-filtros]")).toHaveLength(1);
+    await clicar($("[data-limpar-filtros]"));
+    expect(ultimo()).toEqual({ status: null, clienteId: null, valorMin: null, valorMax: null, q: null });
+  });
   it("'Mais filtros' lista os NOMES; escolher um mostra o campo dele (com ×); o × tira o campo e zera o parâmetro", async () => {
     await barra("");
     await clicar($("[data-mais-filtros]"));

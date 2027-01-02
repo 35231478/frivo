@@ -15,6 +15,7 @@ import { z } from "zod";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { criarComArquivo, prepararAnexos } from "@/lib/arquivos/servidor";
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
+import { rotuloDoEquipamento } from "@/lib/pmoc-ocorrencias";
 import { ChamadoRepetido, chamadoReenviado, travarReenvio } from "@/lib/portal/reenvio-server";
 import { agendarPush, notificarSolicitacaoPortal } from "@/lib/push/eventos";
 import { ACAO_CHAMADO_QR, ACAO_ORCAMENTO_QR, contatoDigitadoNoQr } from "@/lib/os/quem-abriu";
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   const qrcode = await prisma.qrcode.findUnique({
     where: { tokenPublico: token },
-    include: { equipamento: { select: { id: true, empresaId: true, unidadeId: true, unidade: { select: { clienteId: true } } } } },
+    include: { equipamento: { select: { id: true, empresaId: true, unidadeId: true, ativo: true, nome: true, marca: true, modelo: true, patrimonio: true, numeroSerie: true, unidade: { select: { clienteId: true } } } } },
   });
   // Inativo ou CANCELADO (etiqueta perdida/danificada) não abre chamado
   if (!qrcode || !qrcode.equipamento || !qrUtilizavel(qrcode)) {
@@ -60,6 +61,9 @@ export async function POST(req: NextRequest, { params }: Params) {
   }
   const equip = qrcode.equipamento;
   const empresaId = equip.empresaId;
+  // Equipamento inativo (trocado, retirado): o chamado é do LOCAL, e a descrição diz qual etiqueta foi lida
+  const equipamentoId = equip.ativo ? equip.id : null;
+  const lido = equip.ativo ? "" : `\nEquipamento lido: ${[rotuloDoEquipamento(equip), equip.numeroSerie?.trim() && `S/N ${equip.numeroSerie.trim()}`].filter(Boolean).join(" · ")} (cadastro inativo)`;
 
   // Respeita as configurações de acesso público
   const cfg = mesclarQrConfig(
@@ -135,10 +139,10 @@ export async function POST(req: NextRequest, { params }: Params) {
     .filter(Boolean)
     .join(" · ");
   const marcador = d.tipo === "ORCAMENTO" ? "[Orçamento via QR Code]" : "[Chamado via QR Code]";
-  const descricao = `${d.tipo === "ORCAMENTO" ? "Solicitação de orçamento. " : ""}${d.descricao}\n\n${marcador} ${contato}`;
+  const descricao = `${d.tipo === "ORCAMENTO" ? "Solicitação de orçamento. " : ""}${d.descricao}${lido}\n\n${marcador} ${contato}`;
 
   // Internet ruim: a solicitação já entrou e só a resposta se perdeu. O segundo toque devolve o mesmo protocolo
-  const igual = { empresaId, equipamentoId: equip.id, canalAbertura: "QR_CODE", solicitanteNome: d.nome.trim(), contatoOrigemId: contatoId, descricao };
+  const igual = { empresaId, unidadeId: equip.unidadeId, equipamentoId, canalAbertura: "QR_CODE", solicitanteNome: d.nome.trim(), contatoOrigemId: contatoId, descricao };
   const jaAberto = await chamadoReenviado(prisma, igual, fotos);
   if (jaAberto) return NextResponse.json({ chamadoNumero: jaAberto.chamadoNumero, repetido: true });
 
@@ -161,7 +165,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       chamadoNumero,
       clienteId: equip.unidade!.clienteId,
       unidadeId: equip.unidadeId,
-      equipamentoId: equip.id,
+      equipamentoId,
       contatoOrigemId: contatoId,
       criadoPorId: gestor.id,
       status: "AGUARDANDO_ATENDIMENTO",

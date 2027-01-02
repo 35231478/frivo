@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { normalizarFala } from "@/lib/ia/contar";
+import { medicoesDitas } from "@/lib/ia/medicao-falada";
+import { COM_MEDICAO, OUTROS_CHECKLISTS, SEM_MEDICAO } from "./helpers/falas-de-tecnico";
 import { CARTAO_VAZIO, type CartaoJaFeita } from "@/lib/os/ja-feita/cartao";
-import { faltas, foiQuemEscreve, juntar, lerFoto, lerJaFeito, linhasDoJaFeito, pedeJaFeito, perguntar, opcaoDita, pareceServico, textoDoJaFeito, textoDoRegistro, type DadosJaFeito } from "@/lib/whatsapp/comando/ja-feito";
+import { faltas, foiQuemEscreve, juntar, lerFoto, lerJaFeito, linhasDoJaFeito, medicaoNaoLancada, pedeJaFeito, perguntar, opcaoDita, pareceServico, textoDoJaFeito, textoDoRegistro, type DadosJaFeito } from "@/lib/whatsapp/comando/ja-feito";
 import { CORPO_MAX, pedidosDaFala } from "@/lib/whatsapp/comando/regras";
 import { escolhaTexto } from "@/lib/whatsapp/comando/opcoes";
 
@@ -80,5 +83,36 @@ describe("o texto", () => {
   });
   it("o que está guardado só é lido pelo tipo", () => {
     expect([lerFoto(null), lerFoto({ tipo: "ja_feito" }), lerJaFeito({ tipo: "foto" }), lerJaFeito("x")]).toEqual([null, null, null, null]);
+  });
+});
+
+describe("a medição dita e não lançada", () => {
+  const ditas = (t: string) => medicaoNaoLancada(t)[0]?.replace(/^Medição não lançada: /, "").replace(/\. Para lançar.*$/, "");
+  it.each([
+    ["corrente 6,2 amperes e pressão 118", "corrente 6,2 A; pressão 118"],
+    ["sucção 118 descarga 320", "pressão de sucção 118; pressão de descarga 320"],
+    ["Corrente do compressor ficou em 5.8 amperes, tensão 220 volts", "corrente do compressor 5,8 A; tensão 220 V"],
+    ["pressão de sucção em 125 psi, insuflamento a 12 graus", "pressão de sucção 125 psi; temperatura de saída 12 °C"],
+    ["superaquecimento de 7 graus", "superaquecimento 7 °C"],
+    ["temperatura de retorno 24 graus", "temperatura de retorno 24 °C"],
+    ["baixa 118 e alta 310 psi", "pressão de sucção 118; pressão de descarga 310 psi"],
+    ["pressões, baixa 118 e alta 300", "pressão de sucção 118; pressão de descarga 300"],
+    ["vácuo de 300 mícrons", "vácuo 300 µmHg"],
+    ["temperatura de entrada da água 12 graus e de saída da água 7 graus", "temperatura de entrada da água 12 °C; temperatura de saída da água 7 °C"],
+    ["medi 6 amperes, medi 6 amperes de novo", "corrente 6 A"],
+  ])("%s", (fala, esperado) => expect(ditas(fala)).toBe(esperado));
+  it.each([
+    "Fiz ontem a preventiva na padaria das 14h às 15h30", "usei 2 filtros e 1,5 kg de R410A", "troquei o capacitor de 35 microfarads e o disjuntor de 25 amperes", "split de 12000 BTUs na sala 3",
+    "deixei o controle em 23 graus", "a pressão deveria ser 120 psi", "cobrei 350 reais", "limpeza dos filtros no dia 18 de maio", "telefone 62 99999-1234", "troquei 3 metros de tubo",
+  ])("não é medição: %s", (fala) => expect(medicaoNaoLancada(fala)).toEqual([]));
+  it("com muitas, mostra seis e diz quantas sobraram", () => {
+    expect(ditas([1, 2, 3, 4, 5, 6, 7, 8].map((n) => `corrente ${n} amperes`).join(", "))).toMatch(/corrente 6 A e mais 2$/);
+  });
+  it("no banco de falas de técnico, acha o valor medido e não chama de medição o que não é", () => {
+    const lidas = (t: string) => medicoesDitas(normalizarFala(t)).join("; ");
+    expect(SEM_MEDICAO.filter((x) => lidas(x.fala)).map((x) => x.fala)).toEqual(["tava fazendo 38 graus na rua"]);
+    const faltou = [...COM_MEDICAO, ...OUTROS_CHECKLISTS].filter((x) => Object.values(x.mede).some((v) => !new RegExp(`(^| )${String(v).replace(".", ",")}( |;|$)`).test(lidas(x.fala)))).map((x) => x.fala);
+    // Peso do gás, metro de tubo e ajuste do controle ficam de fora de propósito
+    expect(faltou).toEqual(["coloquei dois quilos de fluido refrigerante", "adicionei 800 gramas, quer dizer, 0,8 quilos de fluido refrigerante", "temperatura da câmara 2 graus, setpoint da câmara 4 graus", "puxei 12 metros de tubulação"]);
   });
 });

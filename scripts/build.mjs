@@ -20,9 +20,9 @@ import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { LIMITE_VERCEL, agrupar, contar, desfazer, deveAgrupar, entradasNaVercel } from "./agrupar-rotas.mjs";
-import { acompanhar, avaliarPico } from "./memoria-do-build.mjs";
+import { acompanhar, avaliarPico, codigoCompilado, formatarAviso } from "./memoria-do-build.mjs";
 
-export const HEAP_VERCEL_MB = 5632;
+export const HEAP_VERCEL_MB = 4608;
 export const HEAP_COM_TIPOS_MB = 12288;
 
 /** As regras da Vercel valem nela e no build do CI (o next.config.ts lê as mesmas duas variáveis) */
@@ -66,8 +66,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     const filho = spawn(process.execPath, [next, "build", ...process.argv.slice(2)], { stdio: "inherit", env });
     const memoria = acompanhar(filho.pid);
     status = await new Promise((fim) => { filho.on("error", (e) => { console.error(e); fim(1); }); filho.on("close", (codigo) => fim(codigo ?? 1)); });
-    const { cabe, texto } = avaliarPico(memoria.parar());
-    console.log(texto);
+    const { cabe, linhas, avisos } = avaliarPico(memoria.parar(), status === 0 ? codigoCompilado(raiz) : null);
+    for (const l of linhas) console.log(l);
+    for (const a of avisos) console.log(formatarAviso(a, process.env));
     // Só o CI reprova: na Vercel o build já terminou e coube
     if (status === 0 && !cabe && process.env.FRIVO_BUILD_COMO_VERCEL === "1") status = 1;
   } finally {

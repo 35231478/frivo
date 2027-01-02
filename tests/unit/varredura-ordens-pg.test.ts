@@ -208,6 +208,29 @@ describe.skipIf(!URL_PG)("varredura Ordens: foto, Tipo de OS, equipe e conferên
     await prisma.ordemServico.update({ where: { id: "osM" }, data: { materiaisConferidosEm: AGORA, materiaisConferidosPorId: "uA" } });
   });
 
+  it("Obrigatório com “Não usei material” e nada orçado nem separado: nada a conferir; a já conferida continua entre as conferidas", async () => {
+    const pendentes = () => conferencia.osPendentesConferencia("e1", ADMIN);
+    expect(await pendentes()).toEqual(["osO"]);
+    await prisma.atividadeOs.update({ where: { id: "aO" }, data: { semMaterialEm: AGORA } });
+    expect(await pendentes()).toEqual([]);
+    expect(await conferencia.conferenciaDaOs("e1", ADMIN, "osO")).toBeNull();
+    // só serviço: continua sem material para conferir. Com um produto orçado, há: o combinado não foi lançado
+    await prisma.osItemOrcamento.create({ data: { id: "io1", ordemServicoId: "osO", tipo: "SERVICO", descricao: "Higienização", quantidade: 1, valorUnitario: 100, valorTotal: 100 } });
+    expect(await pendentes()).toEqual([]);
+    await prisma.osItemOrcamento.update({ where: { id: "io1" }, data: { tipo: "PRODUTO", descricao: "Capacitor" } });
+    expect(await pendentes()).toEqual(["osO"]);
+    await prisma.osItemOrcamento.delete({ where: { id: "io1" } });
+    // outra visita da mesma OS, sem resposta: volta a entrar
+    await prisma.atividadeOs.create({ data: { id: "aO2", empresaId: "e1", ordemServicoId: "osO", titulo: "Retorno", tipoOsId: "tObr", status: "CONCLUIDA", dataAgendada: AGORA } });
+    expect(await pendentes()).toEqual(["osO"]);
+    await prisma.atividadeOs.delete({ where: { id: "aO2" } });
+    // quem já tinha conferido continua vendo a conferida
+    await prisma.ordemServico.update({ where: { id: "osO" }, data: { materiaisConferidosEm: AGORA, materiaisConferidosPorId: "uA" } });
+    expect((await conferencia.conferenciaDaOs("e1", ADMIN, "osO"))?.situacao).toBe("conferida");
+    await prisma.ordemServico.update({ where: { id: "osO" }, data: { materiaisConferidosEm: null, materiaisConferidosPorId: null } });
+    await prisma.atividadeOs.update({ where: { id: "aO" }, data: { semMaterialEm: null } });
+  });
+
   it("desligada na empresa: nem fila, nem filtro, nem aviso, nem contador", async () => {
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { conferirMateriais: false } });
     expect(await conferencia.osPendentesConferencia("e1", ADMIN)).toBeNull();

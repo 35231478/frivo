@@ -180,7 +180,8 @@ export function SolicitacoesGaveta({ totalInicial, canalWhatsapp = false, tiposO
   return (
     <>
       {/* No desktop largo o calendário abre espaço para a gaveta e continua visível ao lado */}
-      <div className={cn("transition-[padding] duration-200", aberta && "xl:pr-[24rem]")}>{children}</div>
+      {/* No celular, o fim da tela deixa livre o lugar do botão Solicitações: ele cobria duas linhas da legenda */}
+      <div className={cn("transition-[padding] duration-200 max-md:pb-14", aberta && "xl:pr-[24rem]")} data-agenda-com-solicitacoes>{children}</div>
 
       {/* ── Aba fixa (desktop/tablet): lateral direita ── */}
       {!aberta && (

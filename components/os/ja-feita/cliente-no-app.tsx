@@ -15,7 +15,7 @@ export function ClienteNoApp({ nome, onEscolher }: { nome: string; onEscolher: (
     const espera = setTimeout(() => {
       fetch(`/api/tecnico/ordens?q=${encodeURIComponent(q)}`, { signal: parar.signal })
         .then(async (r) => { const d = await r.json().catch(() => null); setAchados({ q, lista: d?.clientes ?? [], ...(!r.ok && { erro: d?.erro ?? "Não foi possível pesquisar os clientes. Tente de novo." }) }); })
-        .catch((e) => { if (e?.name !== "AbortError") setAchados({ q, lista: [], erro: "Sem internet para pesquisar o cliente." }); });
+        .catch((e) => { if (e?.name !== "AbortError") setAchados({ q, lista: [], erro: "Sem sinal para pesquisar o cliente." }); });
     }, 300);
     return () => { clearTimeout(espera); parar.abort(); };
   }, [q]);

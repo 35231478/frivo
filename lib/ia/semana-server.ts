@@ -15,7 +15,7 @@ import { EXECUTA_EM_CAMPO } from "@/lib/colaborador/funcao";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, chaveDiaCivil, inicioDiaBR } from "@/lib/fuso";
 import { comEscopo } from "@/lib/escopo/proprios";
-import { formatarMoeda, whatsappLink } from "@/lib/utils";
+import { formatarMoeda } from "@/lib/utils";
 import { assinarProposta, type TipoAcao } from "@/lib/ia/acoes-token";
 import type { PropostaIA } from "@/lib/ia/proposta";
 import { REQUISITOS_ACAO } from "@/lib/ia/requisitos-acao";
@@ -30,12 +30,12 @@ import {
 } from "@/lib/ia/semana";
 import { carregarCronograma } from "@/lib/pmoc-cronograma-server";
 import { planejarCronograma } from "@/lib/pmoc-cronograma";
-import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { condContratoVencendo } from "@/lib/contratos/vigencia";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import { fimMaisMeses } from "@/lib/contratos/renovacao";
 import { inadimplentesDaEmpresa } from "@/lib/financeiro/inadimplentes-server";
-import { URL_INADIMPLENTES, hrefVencidasDoCliente, mensagemLembreteCliente } from "@/lib/financeiro/inadimplentes";
+import { cartaoDoLembrete } from "@/lib/ia/lembrete-server";
+import { URL_INADIMPLENTES, hrefVencidasDoCliente } from "@/lib/financeiro/inadimplentes";
 import { aFaturarDoMes } from "@/lib/faturamento/faturar-mes-server";
 import { competenciaPadraoDaEmpresa } from "@/lib/faturamento/faturar-mes-auto-server";
 import { rotuloCompetencia } from "@/lib/faturamento/faturar-mes";
@@ -193,17 +193,8 @@ async function cartaoDevendo(ctx: ContextoIA): Promise<Montado | null> {
     base: { numero: a.clientes.length, ...itens("Quem está devendo", URL_INADIMPLENTES, a.clientes.length, xs, a.total) },
     preparar: async () => {
       if (!alvo) return { acao: null, semAcao: a.clientes.length ? "Nenhum cliente devendo tem WhatsApp ou e-mail de cobrança." : null };
-      const empresa = await prisma.empresa.findUnique({ where: { id: ctx.empresaId }, select: { nome: true, nomeFantasia: true, pixChave: true } });
-      const msg = mensagemLembreteCliente({ parcelas: alvo.parcelas, formatar: formatarMoeda, pix: empresa?.pixChave, empresa: empresa ? nomeExibido(empresa) : undefined });
-      const canal = alvo.whatsapp ? "whatsapp" : "email";
-      const url = canal === "whatsapp"
-        ? whatsappLink(alvo.whatsapp!, msg)
-        : `mailto:${alvo.email}?subject=${encodeURIComponent(alvo.parcelas.length === 1 ? `Pendência financeira — ${alvo.parcelas[0].numero}` : "Pendências financeiras")}&body=${encodeURIComponent(msg)}`;
-      return selar(ctx, "lembrete_cobranca", { clienteId: alvo.clienteId, contas: alvo.parcelas.map((p) => p.id), canal, url }, "Lembrete de cobrança", [
-        `Cliente: ${alvo.nome}`,
-        `Em aberto: ${plural(alvo.parcelas.length, ["conta vencida", "contas vencidas"])}, ${formatarMoeda(alvo.total)}`,
-        `Por: ${canal === "whatsapp" ? "WhatsApp" : "e-mail"}`,
-      ], ["A mensagem só sai quando for enviada no WhatsApp ou no e-mail."]);
+      const r = await cartaoDoLembrete(ctx, [alvo]);
+      return "proposta" in r ? { acao: r.proposta } : { acao: null, semAcao: "erro" in r ? r.erro : null };
     },
   };
 }

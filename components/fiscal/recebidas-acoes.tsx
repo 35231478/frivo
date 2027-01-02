@@ -274,6 +274,10 @@ export function ReprocessarChaves({ onFechar }: { onFechar: () => void }) {
 
 type ContaOpcao = ContaParecida & { parecida: boolean };
 
+/** O valor combinado que mudou se acerta na compra: a conta e o custo da OS acompanham. A retenção não muda o custo: é só na conta */
+const comoAcertar = (c: ContaOpcao, retido: boolean) => c.status === "PAGO_TOTAL" ? "acertar a diferença com o fornecedor"
+  : !retido && /^Compra /.test(c.descricao) ? "editar a compra, e o custo da OS acompanha" : "ajustar o valor em Contas a pagar";
+
 /** O Vincular: as contas parecidas e as do fornecedor primeiro; a busca acha qualquer outra (número, descrição ou fornecedor) */
 export function VincularConta({ nota, onFechar }: { nota: NotaRecebidaLinha; onFechar: () => void }) {
   const router = useRouter();
@@ -311,11 +315,16 @@ export function VincularConta({ nota, onFechar }: { nota: NotaRecebidaLinha; onF
     router.refresh();
   }
 
+  // O vínculo não muda a conta: valor combinado diferente ou imposto retido na nota ficariam para pagar errado sem ninguém ver
+  const aPagar = nota.valorLiquido ?? nota.valor;
+  const conta = contas?.find((c) => c.id === escolhida);
+  const difere = !!conta && Math.round(conta.valor * 100) !== Math.round(aPagar * 100);
+
   return (
     <Modal aberto onFechar={onFechar} titulo="Vincular a uma conta a pagar" tamanho="lg">
       <div className="space-y-3" data-vincular>
         <p className="text-sm text-ink-muted">
-          {nomeNota(nota)} · {nota.emitenteNome} · {formatarMoeda(nota.valorLiquido ?? nota.valor)}
+          {nomeNota(nota)} · {nota.emitenteNome} · {formatarMoeda(aPagar)}
         </p>
         <label className="relative block">
           <span className="sr-only">Pesquisar conta a pagar</span>
@@ -350,6 +359,11 @@ export function VincularConta({ nota, onFechar }: { nota: NotaRecebidaLinha; onF
               </li>
             ))}
           </ul>
+        )}
+        {conta && difere && (
+          <p role="status" className="text-sm text-atencao-texto" data-valor-diferente>
+            {conta.numero} está em {formatarMoeda(conta.valor)}; a pagar pela nota{nota.valorLiquido != null ? ", já sem a retenção," : ""} {formatarMoeda(aPagar)}. Vincular não muda a conta: {comoAcertar(conta, nota.valorLiquido != null)}.
+          </p>
         )}
         {erro && !!contas?.length && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
         <div className="flex justify-end gap-2 pt-1">

@@ -156,7 +156,7 @@ describe("g1-08 e g2-73: leituras do servidor juntas", () => {
   });
   it("o retrato da OS lê não concluída, autoria, cadastros em campo, desvínculo e unidade externa juntos", () => {
     const r = ler("app/api/tecnico/atividades/[atividadeId]/route.ts");
-    expect(r).toMatch(/\[naoConcluida, autoria, meusCadastros, desvincular, fotosExterna, sugeridas\] = await Promise\.all\(/);
+    expect(r).toMatch(/\[naoConcluida, autoria, meusCadastros, desvincular, fotosExterna, sugeridas, prazos\] = await Promise\.all\(/);
   });
 });
 

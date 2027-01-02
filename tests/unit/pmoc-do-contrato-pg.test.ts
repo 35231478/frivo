@@ -129,6 +129,19 @@ describe.skipIf(!URL_PG)("Proposta vira plano: os planos de manutenção do cont
     expect(itens.every((c: any) => c.intervaloMeses === 4)).toBe(true);
   });
 
+  it("visitas separadas da cobrança: cobra por mês e o plano visita a cada 3 meses; vazio = segue a cobrança, como antes", async () => {
+    const k = await propostaConvertida({ frequenciaContrato: "MENSAL", intervaloVisitas: 3 });
+    expect(await prisma.contrato.findUnique({ where: { id: k }, select: { periodicidade: true, intervaloMeses: true, intervaloVisitas: true } })).toEqual({ periodicidade: "MENSAL", intervaloMeses: null, intervaloVisitas: 3 });
+    expect((await chamar("doContrato", "POST", { corpo: { contratoId: k } })).status).toBe(201);
+    const itens = (await planos(k)).flatMap((p: any) => p.cronograma);
+    expect(itens.length).toBeGreaterThan(0);
+    expect(itens.every((c: any) => c.intervaloMeses === 3)).toBe(true);
+    await prisma.pmoc.deleteMany({});
+    await prisma.contrato.update({ where: { id: k }, data: { intervaloVisitas: null } });
+    await chamar("doContrato", "POST", { corpo: { contratoId: k } });
+    expect((await planos(k)).flatMap((p: any) => p.cronograma).every((c: any) => c.intervaloMeses === 1)).toBe(true);
+  });
+
   it("a proposta convertida cria um rascunho por local, já preenchido, sem gerar OS", async () => {
     const k = await propostaConvertida();
     const r = await chamar("doContrato", "POST", { corpo: { contratoId: k } });

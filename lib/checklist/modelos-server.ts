@@ -30,45 +30,62 @@ const comecou = (status: string) => status !== "AGENDADA";
 
 /** Os modelos que valem nesta atividade, um por tipo de equipamento; congela os que faltam se ela já começou */
 export async function modelosDaAtividade(a: AtividadeParaModelo, tipoIds: readonly string[], opcoes: { congelar?: boolean } = {}): Promise<ModelosDaAtividade> {
-  const mapa: ModelosDaAtividade = new Map();
-  const tipos = [...new Set(tipoIds.filter(Boolean))];
-  if (!tipos.length) return mapa;
-  const congelar = opcoes.congelar ?? comecou(a.status);
-  const guardado = (g: { modeloId: string | null; semChecklist: boolean }) => (g.semChecklist ? SEM_CHECKLIST : g.modeloId);
-  const guardados = await prisma.atividadeChecklistModelo.findMany({
-    where: { atividadeId: a.id, tipoEquipamentoId: { in: tipos } }, select: { tipoEquipamentoId: true, modeloId: true, semChecklist: true },
-  });
-  for (const g of guardados) mapa.set(g.tipoEquipamentoId, guardado(g));
-  const faltam = tipos.filter((t) => !mapa.has(t));
-  if (!faltam.length) return mapa;
+  return (await modelosDasAtividades(a.empresaId, [{ atividade: a, tipoIds }], opcoes)).get(a.id)!;
+}
 
-  const [modelos, tipoOs] = a.tipoOsId ? await Promise.all([
+/**
+ * O mesmo para várias atividades da empresa de uma vez (a OS com muitas visitas), com as mesmas consultas de uma só:
+ * atividadeId → os modelos dela.
+ */
+export async function modelosDasAtividades(
+  empresaId: string, lista: readonly { atividade: AtividadeParaModelo; tipoIds: readonly string[] }[], opcoes: { congelar?: boolean } = {},
+): Promise<Map<string, ModelosDaAtividade>> {
+  const mapas = new Map<string, ModelosDaAtividade>(lista.map((x) => [x.atividade.id, new Map()]));
+  const pedidos = lista.map((x) => ({ a: x.atividade, tipos: [...new Set(x.tipoIds.filter(Boolean))] })).filter((x) => x.tipos.length);
+  if (!pedidos.length) return mapas;
+  const lerGuardados = async (ps: { a: AtividadeParaModelo; tipos: string[] }[]) => {
+    const gs = await prisma.atividadeChecklistModelo.findMany({
+      where: { atividadeId: { in: ps.map((p) => p.a.id) }, tipoEquipamentoId: { in: [...new Set(ps.flatMap((p) => p.tipos))] } },
+      select: { atividadeId: true, tipoEquipamentoId: true, modeloId: true, semChecklist: true },
+    });
+    const pedidosDa = new Map(ps.map((p) => [p.a.id, new Set(p.tipos)]));
+    // Só os tipos pedidos desta atividade (a consulta junta os de todas)
+    for (const g of gs) if (pedidosDa.get(g.atividadeId)!.has(g.tipoEquipamentoId)) mapas.get(g.atividadeId)!.set(g.tipoEquipamentoId, g.semChecklist ? SEM_CHECKLIST : g.modeloId);
+  };
+  await lerGuardados(pedidos);
+  const faltam = pedidos.map(({ a, tipos }) => ({ a, tipos: tipos.filter((t) => !mapas.get(a.id)!.has(t)) })).filter((x) => x.tipos.length);
+  if (!faltam.length) return mapas;
+
+  const tipoOsIds = [...new Set(faltam.flatMap((x) => x.a.tipoOsId ?? []))];
+  const [modelos, tiposOs] = tipoOsIds.length ? await Promise.all([
     prisma.checklistModelo.findMany({
-      where: { empresaId: a.empresaId, tipoEquipamentoId: { in: faltam }, ativo: true, tiposOsIds: { has: a.tipoOsId } },
+      where: { empresaId, tipoEquipamentoId: { in: [...new Set(faltam.flatMap((x) => x.tipos))] }, ativo: true, tiposOsIds: { hasSome: tipoOsIds } },
       orderBy: { criadoEm: "asc" },
       select: { id: true, tipoEquipamentoId: true, tiposOsIds: true, ativo: true, criadoEm: true },
     }),
-    prisma.tipoOs.findFirst({ where: { id: a.tipoOsId, empresaId: a.empresaId }, select: { checklistGeral: true } }),
-  ]) : [[], null];
-  // Já começou: só os modelos que existiam no início (a OS não pega um modelo que nasceu no meio dela)
-  const ate = comecou(a.status) ? (a.iniciadaEm ?? a.criadoEm ?? null) : null;
-  for (const t of faltam) mapa.set(t, modeloOuGeral(modeloParaTipoOs(modelos.filter((m) => m.tipoEquipamentoId === t), a.tipoOsId, ate), tipoOs));
+    prisma.tipoOs.findMany({ where: { id: { in: tipoOsIds }, empresaId }, select: { id: true, checklistGeral: true } }),
+  ]) : [[], []];
+  const tipoOs = new Map(tiposOs.map((t) => [t.id, t]));
+  for (const { a, tipos } of faltam) {
+    // Já começou: só os modelos que existiam no início (a OS não pega um modelo que nasceu no meio dela)
+    const ate = comecou(a.status) ? (a.iniciadaEm ?? a.criadoEm ?? null) : null;
+    for (const t of tipos)
+      mapas.get(a.id)!.set(t, modeloOuGeral(modeloParaTipoOs(modelos.filter((m) => m.tipoEquipamentoId === t), a.tipoOsId, ate), (a.tipoOsId && tipoOs.get(a.tipoOsId)) || null));
+  }
 
-  if (congelar) {
+  const aCongelar = faltam.filter((x) => opcoes.congelar ?? comecou(x.a.status));
+  if (aCongelar.length) {
     await prisma.atividadeChecklistModelo.createMany({
-      data: faltam.map((t) => {
-        const m = mapa.get(t) ?? null;
-        return { empresaId: a.empresaId, atividadeId: a.id, tipoEquipamentoId: t, modeloId: m === SEM_CHECKLIST ? null : m, semChecklist: m === SEM_CHECKLIST };
-      }),
+      data: aCongelar.flatMap(({ a, tipos }) => tipos.map((t) => {
+        const m = mapas.get(a.id)!.get(t) ?? null;
+        return { empresaId, atividadeId: a.id, tipoEquipamentoId: t, modeloId: m === SEM_CHECKLIST ? null : m, semChecklist: m === SEM_CHECKLIST };
+      })),
       skipDuplicates: true,
     });
     // Corrida (dois pedidos ao mesmo tempo): vale o que ficou gravado
-    const agora = await prisma.atividadeChecklistModelo.findMany({
-      where: { atividadeId: a.id, tipoEquipamentoId: { in: faltam } }, select: { tipoEquipamentoId: true, modeloId: true, semChecklist: true },
-    });
-    for (const g of agora) mapa.set(g.tipoEquipamentoId, guardado(g));
+    await lerGuardados(aCongelar);
   }
-  return mapa;
+  return mapas;
 }
 
 /**

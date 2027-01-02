@@ -146,6 +146,37 @@ export async function contasParecidas(
   return mapa;
 }
 
+/**
+ * O fornecedor tem uma COMPRA DE SERVIÇO que esta nota pode estar cobrando: o pedido ainda por receber (a conta nasce no
+ * recebimento) ou já recebido com a conta sem nota ligada. O valor pode ter mudado, então não se compara: quem informa
+ * é a pessoa (Vincular ou Gerar). Sem isto o parceiro ficava com duas contas a pagar pelo mesmo serviço.
+ */
+async function temCompraDeServico(db: Db, empresaId: string, fornecedorId: string, dataEmissao: Date): Promise<boolean> {
+  const criadoEm = janelaDuplicidade(dataEmissao);
+  const p = await db.pedidoCompraInterno.findFirst({
+    where: {
+      empresaId, fornecedorId, tipoCompra: "SERVICO", criadoEm,
+      OR: [
+        { status: { in: ["SOLICITADO", "COTANDO", "COMPRADO", "ENTREGUE", "PARCIAL"] } },
+        { recebimentos: { some: { contasPagar: { some: { status: { not: "CANCELADO" }, notasRecebidas: { none: {} } } } } } },
+      ],
+    },
+    select: { id: true },
+  });
+  return !!p;
+}
+
+/** A NFS-e do fornecedor que já gerou a própria conta a pagar (sozinha ou pelo Gerar), perto desta data: o aviso do Receber */
+export async function contaDaNotaDoFornecedor(db: Db, empresaId: string, fornecedorId: string, perto: Date) {
+  return db.notaRecebida.findFirst({
+    where: {
+      empresaId, fornecedorId, tipo: "NFSE", situacao: "IMPORTADA", situacaoFiscal: { not: "CANCELADA" }, dataEmissao: janelaDuplicidade(perto),
+      contaPagar: { status: { not: "CANCELADO" } },
+    },
+    orderBy: { dataEmissao: "desc" }, select: { numero: true, contaPagar: { select: { numero: true, valorTotal: true } } },
+  });
+}
+
 /* ───────── Gerar ───────── */
 
 export interface ResultadoGerar { contaId: string; numero: string; fornecedorCriado: boolean }
@@ -208,6 +239,7 @@ export async function processarNova(
       id: n.id, fornecedorId: f?.id ?? null, emitenteCnpj: n.emitenteCnpj, valor: Number(n.valor), valorLiquido: num(n.valorLiquido), dataEmissao: n.dataEmissao,
     }]);
     if (parecidas.size) return "a_informar";
+    if (f && (await temCompraDeServico(prisma, empresaId, f.id, n.dataEmissao))) return "a_informar";
     await gerarConta(empresaId, notaId, null);
     return "importada";
   } catch (e) {

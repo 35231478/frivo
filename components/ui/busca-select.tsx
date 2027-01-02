@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { useCaberNaTela } from "@/components/ui/caber-na-tela";
 import { useCampo } from "@/components/ui/campo-contexto";
 import { Search, X, ChevronDown, Plus } from "lucide-react";
+import { TELA_SEM_MOUSE } from "@/lib/layout/menu-lateral";
 import { cursorNoFim, ehDigitacao, seguirParaOProximo } from "@/components/ui/proximo-campo";
 
 export interface OpcaoBusca {
@@ -41,7 +42,7 @@ interface BuscaSelectProps {
   disabled?: boolean;
   /** Rótulo para o leitor de tela (o <label> da tela, quando existe, já basta) */
   rotulo?: string;
-  /** Ação no pé da lista ("＋ Novo produto…"): o chamador abre o cadastro rápido, com o que foi pesquisado sem achar */
+  /** Ação no pé da lista ("＋ Novo produto…"): o chamador abre o cadastro rápido, com o que foi pesquisado */
   acao?: { rotulo: string; onClick: (pesquisado: string) => void };
   /** `data-*` do campo (os testes de cada tela usam) */
   atributos?: Record<string, string | boolean | undefined>;
@@ -52,6 +53,9 @@ interface BuscaSelectProps {
   /** Algo dentro do campo, antes do × (o raio da sugestão, a seta que traz a sugestão de volta) */
   selo?: ReactNode;
 }
+
+/** Até aqui, a lista cabe na tela do celular: abre sem o teclado por cima. A pesquisa continua a um toque */
+export const LISTA_CURTA = 6;
 
 /** Quantas opções a lista desenha de uma vez (o resto espera a busca apertar) */
 const TETO = 60;
@@ -65,7 +69,8 @@ const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLo
  * - digitar filtra a lista (sem acento e sem caixa: "jose" acha "José");
  * - teclado inteiro: a primeira letra (ou ↓) abre, ↑ ↓ andam até o "＋ Novo …", Enter escolhe e segue para o próximo
  *   campo, Esc fecha e devolve o foco ao campo, Tab sai, Delete limpa;
- * - celular: a lista ocupa a largura do campo e o campo de busca já vem com o foco;
+ * - celular: a lista ocupa a largura do campo; com mais de 6 opções, o campo de busca já vem com o foco. Com até 6, a
+ *   lista abre sem o teclado, que tapava as opções;
  * - `acao` põe "＋ Novo …" no pé da lista, para criar sem sair da tela;
  * - lista grande desenha as primeiras 60 e diz quantas ficaram de fora (a busca aperta).
  *
@@ -86,6 +91,10 @@ export function BuscaSelect({
   useCaberNaTela(caixaRef, aberto);
   const reactId = useId();
   const idLista = `busca-${reactId}`;
+
+  // Com mouse, lista longa ou letra já escrita, a pesquisa abre com o foco
+  const semTeclado = aberto && !carregando && !query && options.length <= LISTA_CURTA
+    && typeof window !== "undefined" && !!window.matchMedia?.(TELA_SEM_MOUSE).matches;
 
   const fechar = useCallback((devolverFoco = false) => {
     setAberto(false); setQuery(""); setAtivo(0);
@@ -121,7 +130,7 @@ export function BuscaSelect({
   // Pelo Enter, o foco segue para o próximo campo; pelo mouse e pelo toque, fica neste
   const escolher = (v: string, peloTeclado = false) => { onChange(v); fechar(true); if (peloTeclado) seguirParaOProximo(ref.current); };
   // O foco volta ao campo antes de a janela abrir: é para ele que ela devolve ao fechar
-  const abrirAcao = () => { const pesquisado = visiveis.length ? "" : query.trim(); fechar(true); acao?.onClick(pesquisado); };
+  const abrirAcao = () => { const pesquisado = query.trim(); fechar(true); acao?.onClick(pesquisado); };
   // Dentro de um FormField com erro: borda vermelha + aria-invalid + aria-describedby
   const campo = useCampo();
   // Dentro de um Controller o id do rótulo não chega como prop: vem do FormField (o rótulo vira o nome do seletor)
@@ -188,7 +197,7 @@ export function BuscaSelect({
           <div className="p-2 border-b border-surface-border relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-subtle pointer-events-none" />
             <input
-              autoFocus onFocus={cursorNoFim} value={query} onChange={(e) => { setQuery(e.target.value); setAtivo(0); }}
+              autoFocus={!semTeclado} onFocus={cursorNoFim} value={query} onChange={(e) => { setQuery(e.target.value); setAtivo(0); }}
               placeholder="Pesquisar…" aria-label="Pesquisar na lista" data-campo-busca
               className="w-full bg-surface-alt rounded-md pl-8 pr-2 py-1.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-none"
             />
