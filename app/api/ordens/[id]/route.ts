@@ -486,7 +486,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       data: {
         ordemServicoId: id, usuarioId,
         acao: reabrindo ? "OS reaberta" : ajusteManual ? "Status ajustado manualmente" : "Status alterado",
-        detalhes: `${existente.status} → ${status}`,
+        detalhes: `${existente.status} → ${status}`, criadoEm: new Date(),
         alteracoes: { mudancas: [{ campo: "Status", antes: LABELS_STATUS_OS[existente.status] ?? existente.status, depois: LABELS_STATUS_OS[status] ?? status }] },
       },
     });

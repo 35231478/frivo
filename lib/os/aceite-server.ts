@@ -121,12 +121,12 @@ const navegador = (ua: string | null | undefined) => limpo(ua).slice(0, 300) || 
  * foi o próprio escritório — não há o que avisar no sino (colhido pelo técnico, o sino avisa).
  */
 export async function registrarAceiteLocal(
-  quem: { empresaId: string; usuarioId: string; osId: string; atividadeId?: string | null; exigirOsConcluida: boolean; vistoPeloEscritorio?: boolean },
+  quem: { empresaId: string; usuarioId: string; osId: string; atividadeId?: string | null; exigirOsConcluida: boolean; vistoPeloEscritorio?: boolean; /** D-80: assinado antes de a OS ser cancelada */ osCancelada?: boolean },
   dados: AceiteLocal, origem: OrigemDoAceite = {}, agora: Date = new Date(),
 ): Promise<{ aceite: AceiteDaOs; jaEstava: boolean }> {
   const os = await prisma.ordemServico.findFirst({ where: { id: quem.osId, empresaId: quem.empresaId }, select: { id: true, status: true } });
   if (!os) throw new ErroAceite("OS não encontrada. Atualize a página.", 404);
-  if (os.status === "CANCELADA") throw new ErroAceite(MSG_OS_CANCELADA, 409);
+  if (os.status === "CANCELADA" && !quem.osCancelada) throw new ErroAceite(MSG_OS_CANCELADA, 409);
   if (quem.exigirOsConcluida && os.status !== "CONCLUIDA") throw new ErroAceite(MSG_OS_NAO_CONCLUIDA, 409);
   await garantirAceite(os.id, quem.empresaId);
   const avaliacao = await avaliacaoParaGravar(quem.empresaId, dados);
@@ -409,7 +409,7 @@ export async function aceiteNoLocal(ctx: ContextoExecucao, dados: AceiteLocal, o
   if (ctx.atividade.status !== "CONCLUIDA") return { ok: false, status: 409, erro: "Conclua a atividade antes de colher o aceite do cliente." };
   try {
     const r = await registrarAceiteLocal(
-      { empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, osId: ctx.atividade.ordemServico.id, atividadeId: ctx.atividade.id, exigirOsConcluida: false }, dados, origem, agora,
+      { empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, osId: ctx.atividade.ordemServico.id, atividadeId: ctx.atividade.id, exigirOsConcluida: false, osCancelada: ctx.osCancelada }, dados, origem, agora,
     );
     return { ok: true, status: r.jaEstava ? 200 : 201, dados: { situacao: r.aceite.situacao, nome: r.aceite.nome, confirmadoEm: r.aceite.confirmadoEm, jaEstava: r.jaEstava } };
   } catch (e) {

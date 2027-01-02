@@ -55,6 +55,8 @@ import { toqueSemSinal } from "@/lib/execucao/sem-sinal";
 import { concluirSemEquipamento } from "@/lib/execucao/concluir-sem-equipamento";
 import { motivoSemEquipamentoSchema } from "@/lib/os/sem-equipamento";
 import { lerAoResponderTecnico } from "@/lib/chat/pessoas-servidor";
+import { agendarPush, notificarFeitoAntesDoCancelamento } from "@/lib/push/eventos";
+import { registrarFeitoAntesDoCancelamento } from "@/lib/execucao/feito-antes-do-cancelamento";
 import { registrarNaoEntrou } from "@/lib/tecnico/nao-entrou-server";
 import { conferirSimultanea } from "@/lib/execucao/simultaneas-server";
 import { momentoDaConclusao } from "@/lib/os/conclusao-atividade";
@@ -355,7 +357,7 @@ async function registrarAtrasada(ctx: ContextoExecucao): Promise<void> {
 }
 
 /** Aplica a operação; a que chegou depois da conclusão e entrou fica no histórico da OS */
-async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<ResultadoAcao<unknown>> {
+async function executar(ator: Ator, op: Operacao, lote: OpcoesLote, guardadas: Set<string>): Promise<ResultadoAcao<unknown>> {
   const visto: { ctx?: ContextoExecucao } = {};
   const r = await aplicar(ator, op, lote, visto);
   // O "A caminho" da OS que já é de outro não tem o que resolver: sai da fila sozinho (lib/tecnico/offline/motor)
@@ -364,6 +366,7 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     await registrarNaoEntrou({ empresaId: ator.empresaId, usuarioId: ator.usuarioId, atividadeId: op.atividadeId, oque, em: op.em, agoraAparelho: lote.agoraAparelho, status: r.status, erro: r.erro, solta: NAO_TRAVAM.has(op.tipo) })
       .catch((e) => console.error("[sync técnico] recusa sem histórico", e));
   }
+  if (r.ok && visto.ctx?.osCancelada) guardadas.add(op.atividadeId);
   if (r.ok && visto.ctx?.atrasada) await registrarAtrasada(visto.ctx).catch((e) => console.error("[sync técnico] registro atrasado sem histórico", e));
   return r;
 }
@@ -405,11 +408,14 @@ async function aplicar(ator: Ator, op: Operacao, lote: OpcoesLote, visto: { ctx?
   if (op.tipo === "comentario" && op.atividadeId === SEM_OS) return comentarELer(ator, comentarSemOsDoApp(ator, op.dados));
   const equipamentoId = "equipamentoId" in op ? op.equipamentoId : undefined;
   // OS cancelada: só o que não é execução passa (o comentário tem a regra dele — conversa só para leitura; a despesa
-  // que o técnico já pagou vai para o escritório decidir); o resto volta com MSG_OS_CANCELADA
+  // que o técnico já pagou vai para o escritório decidir) e o que foi feito antes do cancelamento; o resto volta com
+  // MSG_OS_CANCELADA
   const permitirBloqueada = PASSAM_BLOQUEADA.has(op.tipo);
   const ctx = await carregarContexto(ator, op.atividadeId, {
     equipamentoId, permitirBloqueada,
     permitirOsCancelada: op.tipo === "comentario" || op.tipo === "despesa" || op.tipo === "visualizada",
+    // D-80: feito sem sinal antes de a OS ser cancelada
+    ...(op.em && { feitoEm: horarioDoToque(op.em, Date.now(), lote.agoraAparelho).registradoEm }),
     // N9: a gravação atrasada numa atividade já concluída — as fotos e o registro do equipamento entram; o resto diz quem concluiu
     ...(!permitirBloqueada && { depoisDeConcluida: { entra: ENTRAM_DEPOIS_DE_CONCLUIDA.has(op.tipo), oque: OQUE_ATRASADA[op.tipo] ?? "esta gravação" } }),
     // 23/12: trocado sem sinal — o que registrou no equipamento entra. Chat, despesa e assinatura têm regra própria
@@ -621,6 +627,8 @@ export async function processarLote(ator: Ator, operacoes: unknown[], lote: Opco
   const situacaoFalhou = new Set<string>();
   // Um dia inteiro (23/12): falhou agora e volta sozinha, mas não entra depois de concluída: o Concluir espera por ela
   const seguraFechamento = new Set<string>();
+  // D-80: visitas de OS cancelada com algo feito antes do cancelamento neste envio
+  const guardadas = new Set<string>();
   const ids = operacoes.map((o) => (o && typeof o === "object" && typeof (o as { id?: unknown }).id === "string" ? (o as { id: string }).id : "")).filter(Boolean);
   const jaFeitas = new Map((await prisma.syncOperacao.findMany({
     where: { id: { in: ids } }, select: { id: true, empresaId: true, usuarioId: true, resultado: true },
@@ -678,7 +686,7 @@ export async function processarLote(ator: Ator, operacoes: unknown[], lote: Opco
     if (reserva !== "minha") { responderFeita(reserva); continue; }
     let r: ResultadoAcao<unknown>;
     try {
-      r = await executar(ator, op, lote);
+      r = await executar(ator, op, lote, guardadas);
     } catch (e) {
       console.error("[sync técnico] falha ao aplicar operação", op.tipo, e);
       r = { ok: false, status: 500, erro: MSG_FALHA_GRAVAR };
@@ -699,7 +707,14 @@ export async function processarLote(ator: Ator, operacoes: unknown[], lote: Opco
       resultados.push({ id: op.id, ok: false, status: r.status, erro: r.erro, ...(r.extra && { extra: json(r.extra) }) });
     }
   }
+  for (const atividadeId of guardadas) await avisarFeitoAntesDoCancelamento(ator, atividadeId).catch((e) => console.error("[sync técnico] OS cancelada sem aviso", e));
   return resultados;
+}
+
+/** D-80: o histórico da OS cancelada diz o que ficou guardado, e o sino do escritório avisa uma vez por visita */
+async function avisarFeitoAntesDoCancelamento({ empresaId, usuarioId }: Ator, atividadeId: string): Promise<void> {
+  const quem = { empresaId, usuarioId, atividadeId };
+  if (await registrarFeitoAntesDoCancelamento(quem)) agendarPush(() => notificarFeitoAntesDoCancelamento(quem));
 }
 
 /** Limpa as marcas antigas deste usuário (a tabela não cresce sem fim). */
