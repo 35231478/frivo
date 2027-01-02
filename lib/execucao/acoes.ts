@@ -957,7 +957,7 @@ export async function concluirAtividade(ctx: ContextoExecucao, d: z.infer<typeof
     await prisma.osHistorico.create({ data: { ordemServicoId: atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Horário de término informado", detalhes: `"${atividade.titulo}": ${historicoTermino(concluidaEm, toque)}`, criadoEm: toque } });
   }
   atividade.status = "CONCLUIDA";
-  if (visto && vistoEm) await registrarChecklistMudou({ id: atividade.id, titulo: atividade.titulo, ordemServicoId: atividade.ordemServico.id, usuarioId: ctx.usuarioId }, visto.itens, vistoEm, toque);
+  if (visto && vistoEm) await registrarChecklistMudou({ empresaId: ctx.empresaId, id: atividade.id, titulo: atividade.titulo, ordemServicoId: atividade.ordemServico.id, usuarioId: ctx.usuarioId }, visto.itens, vistoEm, toque);
   // F (Pronto pra janeiro 2): a última atividade aberta concluída marca os itens da OS como executados (o escritório desmarca)
   await marcarItensAoConcluirUltima(ctx.empresaId, atividade.ordemServico.id, ctx.usuarioId, concluidaEm);
   await sincronizarStatusOs(atividade.ordemServico.id, ctx.empresaId, ctx.usuarioId, toque);

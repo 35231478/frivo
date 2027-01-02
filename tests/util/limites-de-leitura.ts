@@ -60,6 +60,7 @@ export const LIMITES: Record<string, [quantos: number, tratamento: Tratamento]> 
   "lib/financeiro/conciliacao-server.ts": [1, "amostra"],
   "lib/financeiro/documento-despesa-server.ts": [2, "amostra"],
   "lib/financeiro/perda-estorno-server.ts": [1, "sem tela"],
+  "lib/ia/aceitar-chamado-server.ts": [1, "amostra"],
   "lib/ia/achar-conta-server.ts": [2, "amostra"],
   "lib/ia/achar-equipamento-server.ts": [2, "amostra"],
   "lib/ia/achar-extrato-server.ts": [1, "amostra"],

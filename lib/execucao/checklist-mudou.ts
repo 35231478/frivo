@@ -42,9 +42,9 @@ function semOQueMudou(exec: Execucao, quando: Map<string, number>, vistoEm: Date
 export const conclusaoDoQueViu = async (empresaId: string, exec: Execucao, vistoEm: Date) => semOQueMudou(exec, await mudancas(empresaId, [exec]), vistoEm);
 
 /** Concluiu com itens que o aparelho não conhecia: o corte fica guardado e o histórico da OS diz o que ficou sem resposta */
-export async function registrarChecklistMudou(a: { id: string; titulo: string; ordemServicoId: string; usuarioId: string }, itens: string[], vistoEm: Date, quando: Date): Promise<void> {
+export async function registrarChecklistMudou(a: { empresaId: string; id: string; titulo: string; ordemServicoId: string; usuarioId: string }, itens: string[], vistoEm: Date, quando: Date): Promise<void> {
   if (!itens.length) return;
-  await prisma.atividadeChecklistModelo.updateMany({ where: { atividadeId: a.id, criadoEm: { gt: vistoEm } }, data: { criadoEm: vistoEm } });
+  await prisma.atividadeChecklistModelo.updateMany({ where: { empresaId: a.empresaId, atividadeId: a.id, criadoEm: { gt: vistoEm } }, data: { criadoEm: vistoEm } });
   await prisma.osHistorico.create({ data: {
     ordemServicoId: a.ordemServicoId, usuarioId: a.usuarioId, acao: ACAO_CHECKLIST_MUDOU, criadoEm: quando,
     detalhes: `"${a.titulo}": a visita já estava no celular. Sem resposta: ${itens.join("; ")}.`,
@@ -56,7 +56,7 @@ export async function conferirConcluidas(empresaId: string, execs: Execucao[]): 
   const rever = execs.filter((x) => x.atividade.status === "CONCLUIDA" && x.conclusao.pendencias.length);
   if (!rever.length) return execs;
   const [cortes, quando] = await Promise.all([
-    prisma.atividadeChecklistModelo.groupBy({ by: ["atividadeId"], where: { atividadeId: { in: rever.map((x) => x.atividade.id) } }, _min: { criadoEm: true } })
+    prisma.atividadeChecklistModelo.groupBy({ by: ["atividadeId"], where: { empresaId, atividadeId: { in: rever.map((x) => x.atividade.id) } }, _min: { criadoEm: true } })
       .then((gs) => new Map(gs.map((g) => [g.atividadeId, g._min.criadoEm]))),
     mudancas(empresaId, rever),
   ]);
