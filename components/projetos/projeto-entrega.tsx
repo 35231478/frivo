@@ -21,7 +21,7 @@ import { cancelarFuturasDaObra, urlFuturasDaObra } from "@/components/projetos/f
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
 import { Dica } from "@/components/ui/dica";
-import { cn } from "@/lib/utils";
+import { cn, LABELS_STATUS_OS } from "@/lib/utils";
 import { colarNaGrade, podeSeguirTag, seguirTag, type CampoColavel } from "@/lib/projetos/lote-equipamentos";
 import { dataBR, type Situacao } from "@/lib/projetos/regras";
 import {
@@ -722,6 +722,29 @@ function TermoAcoes({ projetoId, modo, temLink, onFeito, onFechar, garantia, err
 
 /* ───────── o modal da entrega (o botão "Marcar como entregue" do cabeçalho) ───────── */
 
+/** Quantas OS abertas a entrega mostra uma a uma (o resto fica na aba OS) */
+const MAX_OS_NA_ENTREGA = 5;
+
+/** A entrega com OS ainda aberta: avisa e mostra quais (a entrega segue liberada) */
+function AvisoOsAbertas({ os }: { os: EntregaTela["osAbertas"] }) {
+  const mostra = os.lista.slice(0, MAX_OS_NA_ENTREGA);
+  const resto = os.total - mostra.length;
+  return (
+    <div className="rounded-lg border border-atencao/30 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto space-y-1" role="status" data-aviso-os-abertas={os.total}>
+      <p className="font-medium">{os.total === 1 ? "1 OS da obra em aberto." : `${os.total} OS da obra em aberto.`}</p>
+      <ul className="space-y-0.5">
+        {mostra.map((o) => (
+          <li key={o.id} data-os-aberta={o.numero}>
+            <Link href={`/ordens/${o.id}`} target="_blank" className="font-semibold underline underline-offset-2 tabular-nums">{o.numero}</Link>
+            {` · ${LABELS_STATUS_OS[o.status] ?? o.status}${o.dia ? ` · ${dataBR(o.dia)}` : ""}`}
+          </li>
+        ))}
+        {resto > 0 && <li>{mostra.length ? `E mais ${resto}.` : "Sem permissão para ver quais."}</li>}
+      </ul>
+    </div>
+  );
+}
+
 const OPCOES_ENTREGA = [
   { id: "ENVIAR", rotulo: "Enviar o termo para assinatura" },
   { id: "ANEXAR", rotulo: "Anexar o termo assinado" },
@@ -744,11 +767,13 @@ export function EntregaModal({ projetoId, situacao, onFechar }: { projetoId: str
   const [salvando, setSalvando] = useState(false);
   const erros = useErrosDoFormulario();
   const carregou = useRef(false);
+  const [osAbertas, setOsAbertas] = useState<EntregaTela["osAbertas"] | null>(null);
   useEffect(() => {
     if (carregou.current) return;
     carregou.current = true;
     void fetch(`/api/projetos/${projetoId}/entrega`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d: EntregaTela | null) => {
       if (!d) return;
+      setOsAbertas(d.osAbertas ?? null);
       if (d.projeto.garantiaMeses) setMeses(String(d.projeto.garantiaMeses));
       setTemLink(!!d.termo);
       setDoCampo(d.doCampo.map((e) => e.id));
@@ -802,6 +827,7 @@ export function EntregaModal({ projetoId, situacao, onFechar }: { projetoId: str
     <Modal aberto onFechar={onFechar} titulo="Marcar como entregue" tamanho="sm">
       <ErrosDoFormulario valor={erros}>
         <div ref={erros.ref} className="space-y-4" data-modal-entrega={situacao}>
+          {!!osAbertas?.total && <AvisoOsAbertas os={osAbertas} />}
           {erros.temErros && <ResumoDeErros />}
           {doCampo.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-atencao/30 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" role="status" data-aviso-do-campo={doCampo.length}>
