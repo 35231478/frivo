@@ -324,8 +324,8 @@ describe.skipIf(!URL_PG)("Orçamento a fazer: conclusão, técnico, OS, orçamen
     expect(dados.json.destinatarioInicial.unidadeId).toBe("un1");
     // os itens que a OS pede, do catálogo DESTA empresa, com o motivo; e o nome feito do contexto (sem o tipo da OS)
     expect(dados.json.itensDaOs).toEqual([
-      { tipo: "SERVICO", catalogoId: "sGab", nome: "Troca de gabinete", quantidade: 1, valorUnitario: 300, motivo: "Observação no equipamento: “Gabinete trincado”" },
-      { tipo: "PRODUTO", catalogoId: "pGab", nome: "Gabinete da evaporadora", quantidade: 1, valorUnitario: 180, motivo: "Observação no equipamento: “Gabinete trincado”" },
+      { tipo: "SERVICO", catalogoId: "sGab", equipamentoIds: ["eqA"], nome: "Troca de gabinete", quantidade: 1, valorUnitario: 300, motivo: "Observação no equipamento: “Gabinete trincado”" },
+      { tipo: "PRODUTO", catalogoId: "pGab", equipamentoIds: ["eqA"], nome: "Gabinete da evaporadora", quantidade: 1, valorUnitario: 180, motivo: "Observação no equipamento: “Gabinete trincado”" },
     ]);
     expect(dados.json.nomeInicial).toMatch(/^Troca de gabinete \+1 · .*Split Sala 1.* — Hospital Santa Luzia$/);
     // o orçamento comum (sem OS de origem) não traz nada disso
