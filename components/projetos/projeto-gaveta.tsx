@@ -96,7 +96,7 @@ export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
       if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar a obra. Tente de novo."); return; }
       onFechar();
       if (editando) { toast(d?.mudou === false ? "Nada mudou." : "Obra salva."); router.refresh(); }
-      else { toast(`Obra ${d.numero} criada.`); router.push(`/projetos/${d.id}`); }
+      else { toast(d.os ? `Obra ${d.numero} criada, com a ${d.os} ligada.` : `Obra ${d.numero} criada.`); router.push(`/projetos/${d.id}`); }
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
 

@@ -92,6 +92,29 @@ describe.skipIf(!URL_PG)("PRJ-09: Gerar obra do orçamento aprovado (PostgreSQL 
     expect(trilha).toEqual([{ acao: "CRIOU", detalhes: expect.stringContaining("do orçamento ORC-oAprovado") }]);
   });
 
+  it("a OS nascida na aprovação se liga à obra; a cancelada e a de outra obra ficam como estão", async () => {
+    como();
+    const orc = (id: string) => ({ id, empresaId: "e1", clienteId: "c1", codigo: `ORC-${id}`, nome: "Com OS (fictícia)", criadoPorId: "uA", status: "APROVADO", tokenPublico: `tok-${id}`, unidadeId: "u1", totalGeral: 900 });
+    await prisma.orcamento.createMany({ data: [orc("oComOs"), orc("oOsCancelada")] });
+    const os = (numero: string, orcamentoOrigemId: string, status: string) => prisma.ordemServico.create({ data: { empresaId: "e1", numero, clienteId: "c1", criadoPorId: "uA", descricao: "x", status, orcamentoOrigemId } });
+    const viva = await os("OS-71", "oComOs", "ABERTA");
+    const morta = await os("OS-72", "oOsCancelada", "CANCELADA");
+    const r = await criarObra(corpo({ orcamentoId: "oComOs" }));
+    expect(r).toMatchObject({ status: 201, json: { os: "OS-71" } });
+    expect(await prisma.projetoOs.findMany({ where: { projetoId: r.json.id }, select: { ordemServicoId: true, origem: true, etapaId: true } })).toEqual([{ ordemServicoId: viva.id, origem: "VINCULADA", etapaId: null }]);
+    expect(await prisma.osHistorico.count({ where: { ordemServicoId: viva.id, acao: "OS ligada à obra" } })).toBe(1);
+    expect(await prisma.projetoHistorico.count({ where: { projetoId: r.json.id, acao: "OS_VINCULADA" } })).toBe(1);
+    const s = await criarObra(corpo({ orcamentoId: "oOsCancelada" }));
+    expect(s.status).toBe(201);
+    expect(s.json.os).toBeUndefined();
+    expect(await prisma.projetoOs.count({ where: { ordemServicoId: morta.id } })).toBe(0);
+    // A obra inativada e refeita: a OS já está na outra e fica lá (o escritório decide)
+    await prisma.projeto.update({ where: { id: r.json.id }, data: { ativo: false } });
+    const t = await criarObra(corpo({ orcamentoId: "oComOs" }));
+    expect(t.status).toBe(201);
+    expect(t.json.os).toBeUndefined();
+  });
+
   it("o mesmo orçamento não gera outra obra", async () => {
     como();
     const primeira = await criarObra(corpo({ orcamentoId: "oDuplo" }));

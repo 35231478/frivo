@@ -18,6 +18,8 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { gerarQrCodeEquipamento } from "@/lib/qrcode-server";
 import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
 import { prazoAoCriar } from "@/lib/os/prazo-execucao";
+import { STATUS_OS_EM_ABERTO } from "@/lib/os/sem-tecnico";
+import { comEscopo } from "@/lib/escopo/proprios";
 import { criarPrimeiraAtividade, prepararExecucao, proximoNumeroOs } from "@/lib/os/abertura";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { FormularioInvalido, definirFormulariosDaAtividade, formulariosParaEscolher, semChecklistGeral } from "@/lib/formularios/da-atividade-server";
@@ -129,16 +131,36 @@ const equipamentoTela = (e: { id: string; nome: string | null; tipo: string; mar
 });
 
 /** Tudo da aba Entrega. Nunca custo: as linhas do contrato vão sem valor. */
-export async function carregarEntrega(empresaId: string, projetoId: string, agora = new Date()) {
+/**
+ * As OS da obra que ainda não terminaram, para a entrega avisar quais são (avisa, não trava). `total` conta todas;
+ * `lista` traz só as que a pessoa pode ver ("Ver só os próprios" em OS).
+ */
+async function osAbertasDaObra(empresaId: string, projetoId: string, escopo: Prisma.OrdemServicoWhereInput) {
+  const abertas = { empresaId, status: { in: [...STATUS_OS_EM_ABERTO] }, projetoVinculo: { projetoId } } satisfies Prisma.OrdemServicoWhereInput;
+  const [total, l] = await Promise.all([
+    prisma.ordemServico.count({ where: abertas }),
+    prisma.ordemServico.findMany({
+      where: comEscopo(abertas, escopo), orderBy: { criadoEm: "asc" },
+      select: { id: true, numero: true, status: true, previsaoConclusao: true, atividades: { orderBy: { criadoEm: "asc" }, take: 1, select: { dataAgendada: true } } },
+    }),
+  ]);
+  return { total, lista: l.map((o) => {
+    const d = o.atividades[0]?.dataAgendada ?? o.previsaoConclusao;
+    return { id: o.id, numero: o.numero, status: o.status as string, dia: d ? chaveDiaBR(d) : null };
+  }) };
+}
+
+export async function carregarEntrega(empresaId: string, projetoId: string, agora = new Date(), escopoOs: Prisma.OrdemServicoWhereInput = {}) {
   const p = await obra(prisma, empresaId, projetoId, false);
   const hoje = hojeISO(agora);
-  const [equipamentos, doCampo, itens, pendencias, termo, tipos] = await Promise.all([
+  const [equipamentos, doCampo, itens, pendencias, termo, tipos, osAbertas] = await Promise.all([
     prisma.equipamento.findMany({ where: { empresaId, projetoId }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: SELECT_EQUIP }),
     equipamentosDoCampo(empresaId, p),
     prisma.projetoItem.findMany({ where: { empresaId, projetoId, planilha: "CONTRATO", quantidade: { gte: 1 } }, orderBy: [{ capitulo: { ordem: "asc" } }, { ordem: "asc" }], select: { id: true, codigo: true, descricao: true, unidade: true, quantidade: true } }),
     prisma.projetoPendencia.findMany({ where: { empresaId, projetoId }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: { id: true, descricao: true, responsavelId: true, prazo: true, situacao: true, justificativa: true, resolvidaPorNome: true, resolvidaEm: true, criadoPorNome: true, criadoEm: true, responsavel: { select: { nome: true } } } }),
     prisma.projetoTermoEntrega.findUnique({ where: { projetoId }, select: { situacao: true, assinadoEm: true, nome: true, documento: true, enviadoEm: true, documentoId: true, assinaturaUrl: true } }),
     prisma.tipoEquipamentoCustom.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
+    osAbertasDaObra(empresaId, projetoId, escopoOs),
   ]);
   const startup = await startupDosEquipamentos(empresaId, projetoId, equipamentos.map((e) => e.id));
   const entrega = dataISO(p.dataEntrega);
@@ -162,7 +184,7 @@ export async function carregarEntrega(empresaId: string, projetoId: string, agor
       situacao: termo.situacao, assinadoEm: termo.assinadoEm?.toISOString() ?? null, nome: termo.nome, documento: termo.documento,
       enviadoEm: termo.enviadoEm?.toISOString() ?? null, documentoId: termo.documentoId, comAssinatura: !!termo.assinaturaUrl,
     } : null,
-    tiposEquipamento: tipos,
+    tiposEquipamento: tipos, osAbertas,
   };
 }
 export type EntregaTela = Awaited<ReturnType<typeof carregarEntrega>>;
