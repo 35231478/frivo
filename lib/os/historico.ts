@@ -193,7 +193,7 @@ export const FILTROS_HISTORICO: readonly { id: FiltroHistorico; rotulo: string }
 const REGRAS_CATEGORIA: readonly [CategoriaHistorico, RegExp][] = [
   ["valores", /fatur|cobran|pre[çc]o|or[çc]amento|\bitens?\b.*(os|executad|adicionad|editad)|\bitem\b|material de campo (conferido|removido)|materiais (de campo faturados|conferidos)|confer[êe]ncia|medi[çc][ãa]o|nfs-?e|nota fiscal|boleto|pagament|recebiment|quantidade executada/i],
   ["sistema", /^os (criada|gerada|cancelada|inativada|ligada|desligada|corretiva)|^status (autom[áa]tico|ajustado|voltou)|urg[êe]ncia|prazo|atraso|conversa do whatsapp|\bobra\b|portal|chamado aberto|pedido do cliente|liberada sem pedido|lembrete do pedido|solicita[çc][ãa]o aceita|emerg[êe]ncia/i],
-  ["atendimento", /atividade|visita|reagend|t[ée]cnico|chegad|chegou|caminho|equipamento|foto|documento|arquivo|anex|checklist|formul[áa]rio|material|consumo|devolu|separa|hor[áa]rio|conclus|conclu[íi]d|confirma|assinatura|relat[óo]rio|etiqueta|\bqr\b|s[ée]rie|posi[çc][ãa]o|dia (inclu|retirad)/i],
+  ["atendimento", /atividade|visita|sem sinal|reagend|t[ée]cnico|chegad|chegou|caminho|equipamento|foto|documento|arquivo|anex|checklist|formul[áa]rio|material|consumo|devolu|separa|hor[áa]rio|conclus|conclu[íi]d|confirma|assinatura|relat[óo]rio|etiqueta|\bqr\b|s[ée]rie|posi[çc][ãa]o|dia (inclu|retirad)/i],
 ];
 
 /** A categoria de um registro do histórico, pela ação gravada */

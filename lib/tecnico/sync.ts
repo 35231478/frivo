@@ -54,6 +54,7 @@ import { ENTRAM_DEPOIS_DA_TROCA, ENTRAM_DEPOIS_DE_CONCLUIDA, FECHAM_ATIVIDADE, N
 import { concluirSemEquipamento } from "@/lib/execucao/concluir-sem-equipamento";
 import { motivoSemEquipamentoSchema } from "@/lib/os/sem-equipamento";
 import { lerAoResponderTecnico } from "@/lib/chat/pessoas-servidor";
+import { registrarNaoEntrou } from "@/lib/tecnico/nao-entrou-server";
 import { conferirSimultanea } from "@/lib/execucao/simultaneas-server";
 import { precisaOrcamentoSchema } from "@/lib/tecnico/precisa-orcamento";
 import { acompanhanteSchema } from "@/lib/tecnico/acompanhante";
@@ -280,6 +281,14 @@ const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
   precisaOrcamento: "o pedido de orçamento",
   presentes: "quem estava junto", concluir: "a conclusão",
 };
+/** O nome da gravação no histórico do que não entrou; null = não é do serviço da visita (chat, despesa, cadastro próprio) */
+function oqueDaGravacao(op: Operacao): string | null {
+  if (op.tipo === "avisoCliente") return op.dados.evento === "CHEGOU" ? "a chegada" : "o “A caminho”";
+  if (op.tipo === "foto") return "a foto do equipamento";
+  if (op.tipo === "resposta") return "a resposta do checklist";
+  if (op.tipo === "aceite") return "a assinatura do cliente";
+  return OQUE_ATRASADA[op.tipo] ?? null;
+}
 /**
  * O que passa a atividade concluída (ou cancelada) por regra própria — quem decide é a ação. A23: a etiqueta lida
  * depois do cadastro também (o técnico pode ter concluído sem sinal antes de a leitura sair; só a cancelada recusa)
@@ -345,6 +354,12 @@ async function registrarAtrasada(ctx: ContextoExecucao): Promise<void> {
 async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<ResultadoAcao<unknown>> {
   const visto: { ctx?: ContextoExecucao } = {};
   const r = await aplicar(ator, op, lote, visto);
+  // O "A caminho" da OS que já é de outro não tem o que resolver: sai da fila sozinho (lib/tecnico/offline/motor)
+  const oque = !r.ok && !(r.status === STATUS_TECNICO_TROCADO && op.tipo === "avisoCliente" && op.dados.evento !== "CHEGOU") ? oqueDaGravacao(op) : null;
+  if (!r.ok && oque) {
+    await registrarNaoEntrou({ empresaId: ator.empresaId, usuarioId: ator.usuarioId, atividadeId: op.atividadeId, oque, em: op.em, agoraAparelho: lote.agoraAparelho, status: r.status, erro: r.erro, solta: NAO_TRAVAM.has(op.tipo) })
+      .catch((e) => console.error("[sync técnico] recusa sem histórico", e));
+  }
   if (r.ok && visto.ctx?.atrasada) await registrarAtrasada(visto.ctx).catch((e) => console.error("[sync técnico] registro atrasado sem histórico", e));
   return r;
 }

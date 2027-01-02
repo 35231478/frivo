@@ -20,7 +20,7 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
 
 export type TipoPush =
   | "OS_NOVA" | "OS_REAGENDADA" | "OS_CANCELADA" | "ATIVIDADE_ESQUECIDA" | "OS_COMENTARIO" | "ACEITE"
-  | "DESPESA" | "SOLICITACAO_PORTAL" | "ORCAMENTO_RESPOSTA" | "ORCAMENTO_DESCONTO" | "FATURA_APROVADA" | "ESTOQUE_NEGATIVO" | "NOTA_CANCELADA" | "PEDIDO_CLIENTE" | "IMPEDIMENTO" | "VISITA_ASSUMIDA" | "WHATSAPP_ALARME" | "OCORRENCIA" | "PAGAMENTO_RECEBIDO" | "CONTA_VENCE" | "IA_LIMITE" | "ASSINATURA" | "TESTE";
+  | "DESPESA" | "SOLICITACAO_PORTAL" | "ORCAMENTO_RESPOSTA" | "ORCAMENTO_DESCONTO" | "FATURA_APROVADA" | "ESTOQUE_NEGATIVO" | "NOTA_CANCELADA" | "PEDIDO_CLIENTE" | "IMPEDIMENTO" | "VISITA_ASSUMIDA" | "NAO_ENTROU" | "WHATSAPP_ALARME" | "OCORRENCIA" | "PAGAMENTO_RECEBIDO" | "CONTA_VENCE" | "IA_LIMITE" | "ASSINATURA" | "TESTE";
 
 export interface QuemRecebe {
   permissoes: Permissoes | null | undefined;
@@ -62,6 +62,7 @@ export const TIPOS_PUSH: DefTipo[] = [
   { id: "OS_CANCELADA", rotulo: "OS cancelada", dica: "Uma OS com atividade do colaborador foi cancelada.", podeReceber: tecnico },
   { id: "IMPEDIMENTO", rotulo: "Atividade pausada por impedimento", dica: "O técnico pausou a atividade por um impedimento (falta de peça, cliente ausente, acesso negado…). Pausa de almoço não avisa.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   { id: "VISITA_ASSUMIDA", rotulo: "Visita assumida por um colega", dica: "Pelo app, um técnico assumiu a visita de um colega da mesma equipe, ou a devolveu.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
+  { id: "NAO_ENTROU", rotulo: "Registro do app que não entrou", dica: "O técnico fez o serviço sem sinal, e a OS foi cancelada ou mudou de técnico antes do envio. O motivo fica no histórico da OS.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   { id: "ATIVIDADE_ESQUECIDA", rotulo: "Atividade esquecida em andamento", dica: "Atividade em andamento além do limite da empresa ou desde outro dia. O técnico recebe a dele; o escritório, todas.", podeReceber: (q) => tecnico(q) || veOrdens(q) },
   { id: "OS_COMENTARIO", rotulo: "Mensagem nova no chat", dica: "Mensagem nova no chat: no app, a escrita para o técnico; no escritório, a de uma conversa ligada a esta pessoa.", podeReceber: (q) => tecnico(q) || veOrdens(q) || veConversas(q) },
   { id: "ACEITE", rotulo: "Aceite com ressalva e relatório aprovado", dica: "O cliente confirmou o serviço com ressalva, comentário ou nota de 1 ou 2 estrelas, ou aprovou o relatório. O técnico recebe só o aceite da OS dele.", podeReceber: (q) => tecnico(q) || veOrdens(q) },
@@ -377,6 +378,11 @@ export function msgAjusteOrcamento(a: { id: string; codigo: string; cliente?: st
 
 export function msgImpedimento(a: { osNumero: string; tecnico?: string | null; motivo: string; observacao?: string | null; osId: string }): MensagemPush {
   return { titulo: `Atividade pausada: ${curto(a.motivo, 60)}`, corpo: juntar(rotuloDaOs(a.osNumero), a.tecnico, a.observacao ? curto(a.observacao, 80) : null), url: urlOs(a.osId), tag: `impedimento-${a.osId}`, acao: "Ver a OS" };
+}
+
+/** O serviço feito sem sinal que voltou recusado: o escritório decide o que fazer com ele */
+export function msgNaoEntrou(a: { osNumero: string; osId: string; quem?: string | null; motivo: string }): MensagemPush {
+  return { titulo: `Registro do app não entrou: ${rotuloDaOs(a.osNumero)}`, corpo: juntar(curto(a.quem, 40), curto(a.motivo, 120)), url: urlOs(a.osId), tag: `nao-entrou-${a.osId}`, acao: "Ver a OS" };
 }
 
 /** Assumir visita: para o escritório (de quem para quem) e para o colega (com quem ficou, ou que voltou para ele) */
