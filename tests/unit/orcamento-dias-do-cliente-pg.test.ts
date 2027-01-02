@@ -16,7 +16,9 @@ const SCHEMA = `teste_dias_cliente_${process.pid}`;
 const RAIZ = path.resolve(__dirname, "../..");
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
 
-const fila = vi.hoisted(() => [] as (() => unknown)[]), push = vi.hoisted(() => [] as any[]), emails = vi.hoisted(() => [] as string[]);
+const fila = vi.hoisted(() => [] as (() => unknown)[]);
+const push = vi.hoisted(() => [] as any[]);
+const emails = vi.hoisted(() => [] as string[]);
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => null) }));
 vi.mock("@/lib/auth-portal", () => ({ getPortalSession: async () => null }));
 vi.mock("next/server", async (orig) => ({ ...(await orig<object>()), after: (f: () => unknown) => { fila.push(f); } }));
@@ -33,7 +35,10 @@ describe.skipIf(!URL_PG)("dias indicados pelo cliente (PostgreSQL real)", () => 
     (globalThis as any).prisma = undefined;
     ({ prisma } = await import("@/lib/prisma"));
     await prisma.empresa.create({ data: { id: "e1", nome: "Empresa Fictícia", cnpj: "12345678000190", email: "e1@ficticio.test" } });
-    const usuario = (id: string, permissoes: object) => prisma.usuario.create({ data: { id, empresaId: "e1", nome: id, email: `${id}@ficticio.test`, senha: "x", role: "OPERADOR", permissoes: montarPermissoes(permissoes as any) } });
+    const usuario = async (id: string, permissoes: Parameters<typeof montarPermissoes>[0]) => {
+      await prisma.perfilAcesso.create({ data: { id: `p-${id}`, empresaId: "e1", nome: id, tipo: "SUPERVISOR", permissoes: montarPermissoes(permissoes) } });
+      await prisma.usuario.create({ data: { id, empresaId: "e1", nome: id, email: `${id}@ficticio.test`, senha: "x", role: "OPERADOR", perfilAcessoId: `p-${id}` } });
+    };
     await usuario("vende", { orcamentos: ["visualizar", "criar", "editar"] });
     await usuario("agenda", { ordens: ["visualizar", "editar"] });
     await usuario("soVe", { ordens: ["visualizar"] });
@@ -78,7 +83,7 @@ describe.skipIf(!URL_PG)("dias indicados pelo cliente (PostgreSQL real)", () => 
   it("o valor e a cobrança são os mesmos com e sem os dias", async () => {
     const a = await criar(), b = await criar();
     await aprovar(a); await aprovar(b, { dias: [chaveHojeBR(3)] });
-    const contas = (id: string) => prisma.medicao.findMany({ where: { orcamentoId: id }, select: { valorBruto: true, valorLiquido: true, status: true } });
+    const contas = (id: string) => prisma.medicao.findMany({ where: { itens: { some: { orcamentoId: id } } }, select: { valorTotal: true, valorLiquido: true, status: true } });
     expect(await contas(b.id)).toEqual(await contas(a.id));
     expect((await contas(a.id)).length).toBe(1);
   });
