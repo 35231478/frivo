@@ -26,7 +26,7 @@ export async function TelaOrcamento() {
       orcamentoMostrarMateriais: true, orcamentoCobrancaMateriais: true, pedidoClienteDiasAlerta: true,
       pedidoLembretesAtivo: true, pedidoLembretesDias: true, orcamentoPendenciaDias: true,
       // CF-07: o ISS do orçamento e "Quando o orçamento é aprovado" vieram das Preferências para cá
-      issAliquota: true, aprovacaoGeraOs: true, aprovacaoGeraCobranca: true,
+      issAliquota: true, aprovacaoGeraOs: true, aprovacaoGeraCobranca: true, orcamentoPagamentoNoLink: true,
     },
   });
   // Os custos da formação de preço, só para quem pode ver custo de compra: valem no cadastro do serviço e na lista da IA

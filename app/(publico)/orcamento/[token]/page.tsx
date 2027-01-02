@@ -27,6 +27,8 @@ import { travaDoDesconto } from "@/lib/orcamentos/aprovacao-desconto";
 import { ajusteEmAberto } from "@/lib/orcamentos/ajuste";
 import { enviosDoOrcamento, linkVencidoParaQuemAbre } from "@/lib/publico/validade-server";
 import { empresaDoLink } from "@/lib/publico/empresa-do-link";
+import { PagamentoOrcamento } from "@/components/orcamento/pagamento-orcamento";
+import { pagamentoParaQuemAbre } from "@/lib/orcamentos/pagamento-publico-server";
 import { LinkVencido } from "@/components/public/link-vencido";
 
 export const dynamic = "force-dynamic";
@@ -89,6 +91,7 @@ export default async function OrcamentoPublicoPage({
   // Quem está logado no portal DESTE cliente já vem com o nome e ganha o caminho de volta (como no aceite do serviço)
   const contato = (await getPortalSession().catch(() => null))?.user;
   const noPortal = !!contato && contato.clienteId === orcamento.clienteId && contato.empresaId === orcamento.empresaId;
+  const pagamento = aprovado ? await pagamentoParaQuemAbre(orcamento, noPortal ? contato : null) : null;
   // PC2-13: o cliente pediu ajuste e o orçamento voltou para a revisão da empresa
   const ajuste = orcamento.status === "RASCUNHO"
     ? ajusteEmAberto(orcamento.status, await prisma.orcamentoEvento.findMany({
@@ -143,6 +146,7 @@ export default async function OrcamentoPublicoPage({
               <p className="font-bold" data-aviso-aprovado>Orçamento aprovado.</p>
             </ResultadoDaResposta>
           )}
+          {pagamento && <PagamentoOrcamento pagamento={pagamento} />}
 
           {recusado && (
             <ResultadoDaResposta className="bg-surface-alt border border-surface-border text-ink rounded-card px-5 py-4 flex items-center gap-3" data-aviso-recusado>

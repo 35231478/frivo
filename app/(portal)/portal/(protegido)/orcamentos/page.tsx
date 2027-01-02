@@ -10,7 +10,8 @@ import { FiltroLocalPortal } from "@/components/portal/filtro-local-portal";
 import { PortalDesligado } from "@/components/portal/portal-desligado";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { StatusPill } from "@/components/ui/status-pill";
-import { formatarMoeda } from "@/lib/utils";
+import { formatarData, formatarMoeda } from "@/lib/utils";
+import { cobrancasDosOrcamentos, contatoVePagamento, type CobrancasDoOrcamento } from "@/lib/orcamentos/pagamento-publico-server";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Portal · Orçamentos" };
@@ -45,6 +46,8 @@ export default async function PortalOrcamentos(props: { searchParams?: Promise<R
     orderBy: { atualizadoEm: "desc" },
   });
   const grupos = historicoDeOrcamentos(orcamentos);
+  // O pagamento do aprovado (o mesmo quadro da página do orçamento): o que vence primeiro, ou o que já foi pago
+  const pagamentos = await contatoVePagamento(user.empresaId, user) ? await cobrancasDosOrcamentos(user.empresaId, grupos.aprovados.map((o) => o.id)) : null;
   const total = GRUPOS_HISTORICO.reduce((t, g) => t + grupos[g.id].length, 0);
 
   return (
@@ -71,11 +74,28 @@ export default async function PortalOrcamentos(props: { searchParams?: Promise<R
                     <StatusPill tom={o.situacao.tom} tamanho="sm">{o.situacao.texto}</StatusPill>
                   </div>
                 </a>
+                <PagamentoDaLinha cobrancas={pagamentos?.get(o.id)} href={`${o.href}#pagamento`} verValores={verValores} />
               </li>
             ))}
           </ul>
         </PortalSecao>
       ))}
+    </div>
+  );
+}
+
+/** Embaixo do orçamento aprovado: a cobrança em aberto com o Pagar (abre o quadro Pagamento) ou a última paga */
+function PagamentoDaLinha({ cobrancas, href, verValores }: { cobrancas?: CobrancasDoOrcamento; href: string; verValores: boolean }) {
+  const atual = cobrancas?.atual, paga = cobrancas?.pagas.at(-1);
+  if (!atual && !paga) return null;
+  const quanto = (v: number) => (verValores ? ` de ${formatarMoeda(v)}` : "");
+  return (
+    <div className="-mt-1 flex items-center justify-between gap-3 px-5 pb-3 text-sm" data-pagamento-portal={atual ? "aberta" : "paga"}>
+      <p className="min-w-0 text-ink-muted tabular-nums">
+        {atual ? <>{atual.rotulo}{quanto(atual.valor)}{atual.vencimento && ` · ${atual.vencida ? "venceu" : "vence"} em ${formatarData(atual.vencimento)}`}</>
+          : <>{paga!.rotulo}{quanto(paga!.valor)} · Pago{paga!.em ? ` em ${formatarData(paga!.em)}` : ""}</>}
+      </p>
+      {atual && <a href={href} target="_blank" rel="noopener noreferrer" className="btn-secondary shrink-0 min-h-[44px] sm:min-h-0" data-pagar-orcamento>Pagar</a>}
     </div>
   );
 }

@@ -911,6 +911,9 @@ model Configuracao {
   /// Orçamentos 18d: o orçamento aprovado gera sozinho a cobrança (fatura avulsa + conta a receber, 100%).
   /// Desligado: fatura pela OS ou em partes pelo Faturar, como antes
   aprovacaoGeraCobranca     Boolean @default(true) @map("aprovacao_gera_cobranca")
+  /// O quadro Pagamento na página do orçamento aprovado (lib/orcamentos/pagamento-publico-server): a primeira cobrança em
+  /// aberto, com o boleto emitido ou o Pix da empresa. Desligado: o cliente paga pelo que a empresa enviar, como antes
+  orcamentoPagamentoNoLink  Boolean @default(true) @map("orcamento_pagamento_no_link")
 
   // ─────────────────────────────────────────────
   // App do colaborador (modo técnico) — o que o colaborador VÊ e PODE FAZER no app.
