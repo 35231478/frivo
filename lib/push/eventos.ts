@@ -25,7 +25,7 @@ import { comResumoDePush, enviarPush, quemSao, usuarioDeCadaTecnico, usuariosCom
 import { aDesfazerDaNota, quemLancouANota } from "@/lib/compras/nota-cancelada-server";
 import { pode } from "@/lib/permissoes";
 import {
-  aceiteMereceAviso, clienteNoAviso, msgAceite, msgComentario, msgConversaOs, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgNotaCancelada, msgImpedimento, msgVisitaAssumida, msgVisitaDoColega, quandoBR, msgOsCancelada, msgOsNova,
+  aceiteMereceAviso, clienteNoAviso, msgAceite, msgComentario, msgConversaOs, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgNotaCancelada, msgImpedimento, msgNaoEntrou, msgVisitaAssumida, msgVisitaDoColega, quandoBR, msgOsCancelada, msgOsNova,
   msgAlarmeWhatsapp, msgOsOutroLocal, msgOsReagendada, msgPedidoRecebido, msgPedidoRetirado, msgDespesaCorrigida, msgCancelamentoPortal, msgComentarioCorrigido, msgRespostaOrcamento, msgAjusteOrcamento, msgOrcamentoAberto, msgDescontoDecidido, msgDescontoPedido, msgRespostaPortal, msgSolicitacaoPortal, msgFaturaAprovada, msgRelatorioAprovado, msgRelatorioParaAssinar, urlAppAtividade, urlOs,
   TIPOS_PUSH, type MensagemPush, type QuemRecebe, type SituacaoDespesa,
 } from "@/lib/push/tipos";
@@ -755,6 +755,17 @@ export function notificarImpedimento(pausaId: string) {
     await enviarPush({ empresaId: p.empresaId, tipo: "IMPEDIMENTO", alcance: "escritorio", registro: { tipo: "ordem", id: p.atividade.ordemServicoId }, usuarios: await usuariosDaEmpresa(p.empresaId), chave: `impedimento:${pausaId}`,
       mensagem: msgImpedimento({ osNumero: p.atividade.ordemServico.numero, tecnico: p.atividade.tecnico?.nome, motivo: p.motivo, observacao: p.observacao, osId: p.atividade.ordemServicoId }) });
   });
+}
+
+/** O que o técnico fez sem sinal voltou recusado: avisa o escritório uma vez por visita (o detalhe fica no histórico da OS). */
+export async function notificarNaoEntrou(p: { empresaId: string; atividadeId: string; usuarioId: string; motivo: string }) {
+  const [a, quem] = await Promise.all([
+    prisma.atividadeOs.findFirst({ where: { id: p.atividadeId, empresaId: p.empresaId }, select: { ordemServicoId: true, ordemServico: { select: { numero: true } } } }),
+    prisma.usuario.findFirst({ where: { id: p.usuarioId, empresaId: p.empresaId }, select: { nome: true } }),
+  ]);
+  if (!a) return;
+  await enviarPush({ empresaId: p.empresaId, tipo: "NAO_ENTROU", alcance: "escritorio", registro: { tipo: "ordem", id: a.ordemServicoId }, usuarios: await usuariosDaEmpresa(p.empresaId), chave: `nao-entrou:${p.atividadeId}:${p.usuarioId}`,
+    mensagem: msgNaoEntrou({ osNumero: a.ordemServico.numero, osId: a.ordemServicoId, quem: quem?.nome, motivo: p.motivo }) });
 }
 
 /** Assumir visita (24/12): o colega que saiu (ou para quem ela voltou) e o escritório. Cada toque é um evento. */
