@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
+import { chaveHojeBR } from "@/lib/fuso";
 import { avisoUnidadeDoItem } from "@/lib/compras/unidade-do-item";
 import { NextRequest } from "next/server";
 import { PRESETS, permissoesTotais } from "@/lib/permissoes";
@@ -17,7 +18,7 @@ async function api(rota: string, metodo: string, params: Record<string, string> 
   const res: Response = await mod[metodo](new NextRequest("http://localhost/api/x" + q, { method: metodo, headers: { "Content-Type": "application/json" }, body: corpo === undefined ? undefined : JSON.stringify(corpo) }), { params: Promise.resolve(params) });
   return { s: res.status, j: await res.json().catch(() => null) as any };
 }
-const hojeIso = new Date().toISOString().slice(0, 10);
+const hojeIso = chaveHojeBR();
 describe.skipIf(!URL_PG)("Sem NF, a compra entra na unidade do estoque (PostgreSQL real)", () => {
   let prisma: any;
   let seq = 6000;

@@ -405,7 +405,7 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: banco, boleto, nota e con
   });
 
   describe("permissão e empresa", () => {
-    const NOVAS = ["preparar_transferencia", "preparar_extrato", "preparar_boleto", "preparar_nota", "preparar_acordo", "preparar_mudanca_conta", "preparar_contador"];
+    const NOVAS = ["preparar_transferencia", "preparar_extrato", "preparar_boleto", "preparar_nota", "preparar_acordo", "preparar_lembrete", "preparar_mudanca_conta", "preparar_contador"];
     it("cada perfil recebe só o que a tela dele faz; o técnico, nada", async () => {
       const { ferramentasDisponiveis } = await import("@/lib/ia/ferramentas");
       const tem = (p: Persona) => ferramentasDisponiveis(ctxDe(p)).map((f: any) => f.nome).filter((n: string) => NOVAS.includes(n));

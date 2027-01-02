@@ -47,7 +47,7 @@ describe("o dia de hoje é o do escritório", () => {
   }
   it("a hora da lista guardada sai certa", () => {
     aparelhoCom(3 * H);
-    expect(avisoDaConexao({ situacao: "offline", pendentes: 0, erros: 0, recusaEnvio: null } as any, { baixadoEm: Date.now() - H, doAparelho: true, dados: {} })!.texto).toBe("Sem internet. Lista guardada às 08:00.");
+    expect(avisoDaConexao({ situacao: "offline", pendentes: 0, erros: 0, recusaEnvio: null } as any, { baixadoEm: Date.now() - H, doAparelho: true, dados: {} })!.texto).toBe("Sem sinal. Lista guardada às 08:00.");
   });
   it("o pedido adiantado da lista também usa o dia do escritório", () => {
     aparelhoCom(26 * H);

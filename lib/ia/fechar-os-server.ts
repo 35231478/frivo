@@ -534,3 +534,6 @@ export async function prepararFechamento(i: EntradaFechar, sessao: ContextoIA): 
   ], [], registroDaOs(os));
   return "proposta" in r ? { proposta: { ...r.proposta, fechamento } } : r;
 }
+
+/** O pedido de compra acha a OS com a mesma busca */
+export { acharOsDoFechamento };

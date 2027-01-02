@@ -1,5 +1,6 @@
 import { Dica } from "@/components/ui/dica";
 import type { MudouSo } from "@/lib/contratos/valor-e-equipamentos";
+import { anosDecididos } from "@/lib/contratos/reajuste";
 import Link from "next/link";
 import { rotuloDiaCurto } from "@/lib/orcamentos/recorrencia";
 import { categoriaDoContrato, textoCategoriaDoContrato } from "@/lib/contratos/categoria";
@@ -432,7 +433,7 @@ function ReajusteEMulta({ contrato: c, podeEditar }: ContratoVisualizacaoProps) 
             ]} />
             <ProximoReajuste
               c={{ ...c, itens: c.itens?.map((i) => ({ ...i, servicoId: null })), desconto: { tipo: c.descontoTipo ?? null, valor: c.desconto ?? null } }} podeDecidir={podeEditar}
-              decididos={c.reajustes.map((r) => r.anoReferencia).filter((a): a is number => typeof a === "number")}
+              decididos={anosDecididos(c.reajustes)}
             />
           </div>
         )}

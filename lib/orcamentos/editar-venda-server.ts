@@ -146,7 +146,7 @@ export async function editarVendaAprovada(p: {
         if (os) await refazerItensDaOs(tx, os.id, id, usuarioId, empresaId, depois.codigo);
       }
       await p.registrar?.(tx);
-      await registrarMudancaDeTotal({ empresaId, orcamentoId: id, usuarioId, antes: antes.totalGeral, depois: depois.totalGeral }, tx);
+      await registrarMudancaDeTotal({ empresaId, orcamentoId: id, usuarioId, antes, depois }, tx);
       await registrarCampos(tx, { empresaId, orcamentoId: id, usuarioId, antes: retrato });
       if (mudou.itens || mudou.valor) await comissoesDaVendaEditada(tx, empresaId, id);
 

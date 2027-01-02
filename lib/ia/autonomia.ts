@@ -36,7 +36,7 @@ const NATUREZA_ATE_2: readonly Natureza[] = ["dinheiro", "nota", "boleto", "mens
 export const TIPOS_AUTONOMIA = [
   "gerar_os_pmoc", "abrir_os", "agendar_visita", "renovar_contrato", "criar_cobranca", "faturar_mes", "lembrete_cobranca",
   "lancar_despesa", "dar_baixa", "mudar_vencimento", "mudar_os", "fazer_orcamento", "cadastrar",
-  "transferir", "conciliar", "emitir_boleto", "emitir_nota", "renegociar", "mudar_conta", "enviar_contador",
+  "transferir", "conciliar", "emitir_boleto", "emitir_nota", "renegociar", "mudar_conta", "enviar_contador", "pedir_compra",
 ] as const;
 export type TipoAutonomia = (typeof TIPOS_AUTONOMIA)[number];
 
@@ -56,7 +56,7 @@ export const AUTONOMIA: Record<TipoAutonomia, DefAutonomia> = {
   renovar_contrato: { rotulo: "Renovar contrato", onde: "Chat e Sua semana: contratos vencendo", natureza: ["operacao", "dinheiro"], temRotina: false },
   criar_cobranca: { rotulo: "Lançar cobrança", onde: "Chat", natureza: ["dinheiro"], temRotina: false },
   faturar_mes: { rotulo: "Gerar fatura", onde: "Chat: faturar a OS. Sua semana: faturamento do mês", natureza: ["dinheiro", "nota", "boleto"], temRotina: false },
-  lembrete_cobranca: { rotulo: "Lembrete de cobrança ao cliente", onde: "Sua semana: quem está devendo", natureza: ["mensagem"], temRotina: false },
+  lembrete_cobranca: { rotulo: "Lembrete de cobrança ao cliente", onde: "Chat e Sua semana: quem está devendo", natureza: ["mensagem"], temRotina: false },
   lancar_despesa: { rotulo: "Lançar despesa", onde: "Chat: conta a pagar e despesa da OS", natureza: ["dinheiro"], temRotina: false },
   dar_baixa: { rotulo: "Informar pagamento ou recebimento", onde: "Chat: baixa e estorno", natureza: ["dinheiro"], temRotina: false },
   mudar_vencimento: { rotulo: "Alterar vencimento", onde: "Chat: contas a pagar e a receber", natureza: ["dinheiro"], temRotina: false },
@@ -70,6 +70,7 @@ export const AUTONOMIA: Record<TipoAutonomia, DefAutonomia> = {
   renegociar: { rotulo: "Renegociar", onde: "Chat: contas vencidas do cliente", natureza: ["dinheiro"], temRotina: false },
   mudar_conta: { rotulo: "Editar conta a pagar ou a receber", onde: "Chat: conta bancária, exclusão e anexo", natureza: ["dinheiro"], temRotina: false },
   enviar_contador: { rotulo: "Enviar o mês ao contador", onde: "Chat", natureza: ["mensagem"], temRotina: false },
+  pedir_compra: { rotulo: "Solicitar compra", onde: "Chat: peça que falta na OS e reposição de estoque", natureza: ["operacao"], temRotina: false },
 };
 
 export const ehTipoAutonomia = (v: unknown): v is TipoAutonomia => typeof v === "string" && (TIPOS_AUTONOMIA as readonly string[]).includes(v);
@@ -169,6 +170,7 @@ export const AUTONOMIA_DA_ACAO: Record<string, TipoAutonomia> = {
   anexar_pagar: "mudar_conta",
   anexar_receber: "mudar_conta",
   enviar_contador: "enviar_contador",
+  pedir_compra: "pedir_compra",
 };
 
 export const MSG_NIVEL_SEM_PREPARO = "A empresa deixou esta ação só para mostrar. Faça pela tela de origem.";

@@ -8,6 +8,8 @@
  *   percentual informado, segue até a decisão (`semRegra`);
  * - o mês seguinte já pode ser aplicado: a parcela de janeiro sai no dia 1º, antes de alguém abrir a tela. O valor novo
  *   vale só da cobrança do aniversário em diante (`valeDesde`); a do mês corrente fica como está;
+ * - junto da renovação (01/01, como no Conta Azul), o valor novo começa na primeira cobrança da vigência nova: os meses
+ *   que faltam da atual ficam no valor antigo;
  * - contrato com "Pede o aceite do cliente" só é aplicado com o aceite registrado para aquele valor;
  * - no mês do aniversário (ou depois, enquanto ninguém decidir), a sugestão fica pendente: aplicar,
  *   adiar ou dispensar. Uma decisão por contrato × ano; o ano que passou sem decisão não acumula;
@@ -15,7 +17,7 @@
  * Nada aqui grava: o servidor aplica, com trava, e a sincronização das previsões (PR1) leva o valor
  * novo só ao que ainda é previsão, da competência corrente em diante.
  */
-import { chaveDiaCivil } from "@/lib/fuso";
+import { chaveDiaCivil, partesBR } from "@/lib/fuso";
 import { round2 } from "@/lib/orcamentos/calculo";
 import { formatarMoeda, LABELS_INDICE_REAJUSTE } from "@/lib/utils";
 import { contratoCobraNaCompetencia, passoCobranca, somarMeses } from "@/lib/financeiro/contrato-previsao";
@@ -171,6 +173,45 @@ const maior = (a: Competencia, b: Competencia) => (indice(a) >= indice(b) ? a : 
 export const desdeDoReajuste = (c: Pick<ContratoReajuste, "periodicidade" | "intervaloMeses" | "nfseReferencia">, aniversario: Competencia, aplicadoEm: Competencia) =>
   maior(inicioDoReajuste(c, aniversario), aplicadoEm);
 
+/** Onde o reajuste aplicado começa, guardado com ele quando veio junto da renovação (`itensAntes.desde`) */
+export type ReajusteGravado = { data: Date; anoReferencia: number | null; mesReferencia: number | null; itensAntes?: unknown };
+const desdeGravado = (r: { itensAntes?: unknown }): Competencia | null => {
+  const d = (r.itensAntes as { desde?: Competencia } | null | undefined)?.desde;
+  return d && Number.isInteger(d.ano) && d.mes >= 1 && d.mes <= 12 ? { ano: d.ano, mes: d.mes } : null;
+};
+/**
+ * Os anos de aniversário já decididos. O reajuste que começou com a vigência nova decide todos até ela: o de maio de 2026
+ * aplicado na renovação de maio de 2027 não deixa o de 2027 pedir outro aumento no mesmo mês.
+ */
+export function anosDecididos(reajustes: readonly { anoReferencia?: number | null; mesReferencia?: number | null; itensAntes?: unknown }[]): number[] {
+  return reajustes.flatMap((r) => {
+    if (typeof r.anoReferencia !== "number") return [];
+    const desde = desdeGravado(r), ultimo = desde && r.mesReferencia ? (r.mesReferencia <= desde.mes ? desde.ano : desde.ano - 1) : r.anoReferencia;
+    return Array.from({ length: Math.max(1, ultimo - r.anoReferencia + 1) }, (_, i) => r.anoReferencia! + i);
+  });
+}
+/** De que competência em diante as cobranças levam o valor deste reajuste; null = avulso, do mês em que foi aplicado em diante */
+export function desdeDoAplicado(r: ReajusteGravado, c: Pick<ContratoReajuste, "periodicidade" | "intervaloMeses" | "nfseReferencia">): Competencia | null {
+  const gravado = desdeGravado(r);
+  if (gravado || !r.anoReferencia || !r.mesReferencia) return gravado;
+  const p = partesBR(r.data);
+  return desdeDoReajuste(c, { ano: r.anoReferencia, mes: r.mesReferencia }, { ano: p.ano, mes: p.mes + 1 });
+}
+
+/**
+ * A 1ª cobrança da vigência nova: a que a vigência de agora (até `fimAtual`) não alcança. Na cobrança vencida, a seguinte:
+ * a primeira ainda descreve o período de antes.
+ */
+function inicioDaVigenciaNova(c: ContratoReajuste, fimAtual: string): Competencia {
+  const inicio = new Date(c.dataInicio), fim = new Date(`${fimAtual.slice(0, 10)}T00:00:00.000Z`), passo = passoCobranca(c);
+  const mesDoFim = { ano: Number(fimAtual.slice(0, 4)), mes: Number(fimAtual.slice(5, 7)) };
+  for (let n = 0; n <= passo; n++) {
+    const m = somarMeses(mesDoFim.ano, mesDoFim.mes, n);
+    if (contratoCobraNaCompetencia(inicio, null, m.ano, m.mes, passo) && !contratoCobraNaCompetencia(inicio, fim, m.ano, m.mes, passo)) return inicioDoReajuste(c, m);
+  }
+  return somarMeses(mesDoFim.ano, mesDoFim.mes, 1);
+}
+
 /** A 1ª cobrança com o valor novo: dentro da vigência, na periodicidade do contrato e ainda não cobrada */
 export function primeiraComValorNovo(c: ContratoReajuste, desde: Competencia): Competencia | null {
   const cobradas = new Set((c.cobradas ?? []).map(indice));
@@ -246,18 +287,27 @@ function aniversarioSemPrevisao(c: ContratoReajuste, decididos: Iterable<number>
   return !aniversarioDevido(c, hoje) && primeiraComValorNovo(c, desdeDoReajuste(c, proximo, hoje)) ? proximo : null;
 }
 
-/** O que o percentual digitado alcança: o aniversário que ele decide (ou nenhum) e a 1ª cobrança com o valor novo */
-export function alcanceDoPercentual(c: ContratoReajuste, decididos: readonly number[], hoje: HojeReajuste) {
-  const s = sugestaoReajuste(c, decididos, hoje);
-  const aniversario = s && indice(s.aniversario) - indice(hoje) <= MESES_DE_ANTECEDENCIA ? s.aniversario : aniversarioSemPrevisao(c, decididos, hoje);
-  const desde = aniversario ? desdeDoReajuste(c, aniversario, hoje) : { ano: hoje.ano, mes: hoje.mes };
+/**
+ * O que o percentual digitado alcança: o aniversário que ele decide (ou nenhum) e a 1ª cobrança com o valor novo.
+ * `fimAtual` ("AAAA-MM-DD"): renovando junto, o fim da vigência de agora. O valor novo começa na vigência nova, e o
+ * aniversário que chega até ela já fica decidido. Com menos de 12 meses, continua esperando o primeiro aniversário.
+ */
+export function alcanceDoPercentual(c: ContratoReajuste, decididos: readonly number[], hoje: HojeReajuste, fimAtual?: string | null) {
+  const s = sugestaoReajuste(c, decididos, hoje), nova = fimAtual ? inicioDaVigenciaNova(c, fimAtual) : null;
+  let aniversario = s && indice(s.aniversario) - indice(hoje) <= MESES_DE_ANTECEDENCIA ? s.aniversario : aniversarioSemPrevisao(c, decididos, hoje);
+  if (nova && !aniversario) {
+    const proximo = proximoAniversario(c, hoje);
+    if (!decididos.includes(proximo.ano) && indice(proximo) <= indice(nova)) aniversario = proximo;
+  }
+  const doAniversario = aniversario ? desdeDoReajuste(c, aniversario, hoje) : { ano: hoje.ano, mes: hoje.mes };
+  const desde = nova ? maior(nova, doAniversario) : doAniversario;
   return { aniversario, desde, valeDesde: primeiraComValorNovo(c, desde) };
 }
 
 /** O alcance nas palavras da janela: a cobrança que estreia o valor novo (null = a deste mês) e o aniversário decidido */
 export type AlcanceNaJanela = { cobranca: string | null; aniversario: string | null };
-export function alcanceNaJanela(c: ContratoReajuste, decididos: readonly number[], hoje: HojeReajuste): AlcanceNaJanela {
-  const { aniversario, valeDesde } = alcanceDoPercentual(c, decididos, hoje);
+export function alcanceNaJanela(c: ContratoReajuste, decididos: readonly number[], hoje: HojeReajuste, fimAtual?: string | null): AlcanceNaJanela {
+  const { aniversario, valeDesde } = alcanceDoPercentual(c, decididos, hoje, fimAtual);
   return {
     cobranca: valeDesde && indice(valeDesde) > indice(hoje) ? textoCompetencia(valeDesde) : null,
     aniversario: aniversario && textoCompetencia(aniversario),

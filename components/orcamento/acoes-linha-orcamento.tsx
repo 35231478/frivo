@@ -6,7 +6,7 @@ import { Download, Loader2, Mail, MessageCircle } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
 import { ALVO_TOQUE, ENTRE_ALVOS } from "@/lib/listas/alvo-toque";
-import { abaPendente, pedirEnvio, resultadoEmail, SEM_WHATSAPP, type CanalEnvio } from "@/components/orcamento/envio-proposta";
+import { abaPendente, enviarPeloAparelho, pedirEnvio, resultadoEmail, SEM_WHATSAPP, type CanalEnvio } from "@/components/orcamento/envio-proposta";
 
 interface Props {
   orcamentoId: string;
@@ -38,8 +38,8 @@ export function AcoesLinhaOrcamento({ orcamentoId, codigo, tokenPublico, podeEnv
       if (!ok) { aba?.fechar(); toast(dados.erro ?? "Não foi possível enviar. Tente de novo.", "erro"); return; }
       if (canal === "EMAIL") {
         const r = resultadoEmail(dados);
-        toast(r.msg, r.tipo === "ok" ? "sucesso" : "erro");
-        if (r.abrirMailto && dados.mailtoUrl) window.location.href = dados.mailtoUrl;
+        const fim = r.abrirMailto ? await enviarPeloAparelho(orcamentoId, dados) : r;
+        toast(fim.msg, fim.tipo === "ok" ? "sucesso" : fim.tipo);
       } else if (dados.whatsappUrl) {
         aba?.ir(dados.whatsappUrl);
       } else {

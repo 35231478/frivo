@@ -74,6 +74,36 @@ async function digitar(el: Element | null | undefined, v: string) {
 const erroDoCampo = (nome: string) => $(`[data-campo-nome="${nome}"]`)?.querySelector("[data-erro-campo]")?.textContent ?? null;
 const escritas = () => chamadas.filter((c) => c.metodo !== "GET");
 
+describe("Nova OS da próxima manutenção (Cliente confirmou)", () => {
+  it("abre no dia combinado, não em hoje", async () => {
+    respostas["GET /api/retornos/r1/preenchimento"] = { status: 200, corpo: { id: "r1", clienteId: "c1", unidadeId: null, tipoOsId: null, equipamentoIds: [], descricao: "Manutenção Preventiva programada", rotulo: "Manutenção Preventiva", dataPrevista: "2099-02-20" } };
+    window.history.replaceState(null, "", "/ordens/nova?retornoId=r1");
+    const { default: NovaOrdemPage } = await import("@/app/(dashboard)/ordens/nova/page");
+    await montar(createElement(NovaOrdemPage));
+    window.history.replaceState(null, "", "/ordens/nova");
+    const agenda = [...document.querySelectorAll<HTMLInputElement>('[data-campo-nome="agendarPara"] input')].map((i) => i.value).join(" ");
+    expect(agenda).toMatch(/20\/02\/2099|2099-02-20/);
+  });
+});
+
+describe("Nova OS: aviso de garantia", () => {
+  it("Usar o técnico do serviço some depois de escolhido; no celular o aviso sobe para logo abaixo do cliente", async () => {
+    respostas["GET /api/tipos-os"] = { status: 200, corpo: [{ id: "tp1", nome: "Corretiva", ativo: true }] };
+    respostas["GET /api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [{ id: "tp1" }] }, { id: "t2", nome: "Ana Lima", competencias: [{ id: "tp1" }] }] };
+    respostas["GET /api/garantia/consulta"] = { status: 200, corpo: { servico: { osId: "os1", rotulo: "OS-1", situacao: "vigente", fim: "2099-01-01", data: "2026-12-01", porLocal: true, tecnicos: [{ id: "t1", nome: "João Silva" }], pecas: [] }, equipamentos: [], podeCortesia: false } };
+    window.history.replaceState(null, "", "/ordens/nova?clienteId=c1&unidadeId=un1&tipoOsId=tp1");
+    const { default: NovaOrdemPage } = await import("@/app/(dashboard)/ordens/nova/page");
+    await montar(createElement(NovaOrdemPage));
+    window.history.replaceState(null, "", "/ordens/nova");
+    const aviso = $("[data-aviso-garantia-nova-os]")!;
+    expect(aviso.className).toContain("max-lg:-order-1");
+    expect(aviso.parentElement!.className).toContain("max-lg:contents");
+    await clicar($("[data-usar-tecnico-do-servico]"));
+    expect($("[data-usar-tecnico-do-servico]")).toBeNull();
+    expect($("[data-abrir-como-garantia]")).not.toBeNull();
+  });
+});
+
 describe("Nova OS: cada erro no seu campo", () => {
   it("sem cliente, sem tipo de OS, sem quem executa e sem descrição: os quatro marcados, a faixa resume e o foco vai ao cliente; nada vai ao servidor", async () => {
     const { default: NovaOrdemPage } = await import("@/app/(dashboard)/ordens/nova/page");

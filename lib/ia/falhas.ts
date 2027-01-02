@@ -16,12 +16,14 @@
 import { falaDespesa } from "@/lib/ia/pedido-despesa";
 import { normalizarFala } from "@/lib/ia/contar";
 import { semEntrada } from "@/lib/ia/entrada-da-fala";
-import { PEDE_AVISO_DE_ATRASO } from "@/lib/ia/pedido-atraso";
 import { valoresFalados } from "@/lib/ia/valor-falado";
+import { PEDE_AVISO_DE_ATRASO } from "@/lib/ia/pedido-atraso";
 import { semCapacidade, semPrazoNemMedida } from "@/lib/ia/orcar-fala";
 import { PEDE_CADASTRO } from "@/lib/ia/pedido-cadastro";
 import { AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha } from "@/lib/ia/falhas-mensagens";
 import { baixaEmDuvida, falaBaixa } from "@/lib/ia/pedido-baixa";
+import { falaLembrete, tiraAlguem } from "@/lib/ia/pedido-lembrete";
+import { falaCompra } from "@/lib/ia/pedido-compra";
 
 export { AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha };
 
@@ -160,7 +162,11 @@ const PEDIDO: Record<string, Pick<RegExp, "test">> = {
   preparar_nota: /\b(emit[ei]r?|[gj]er[ae]r?|tir[ae]r?|fa[czs]\w*|solt[ae]r?|cri[ae]r?|emiss?ao)\b.{0,40}\b(notas?|nfs?e?|nfs-e|nf)\b/,
   preparar_acordo: /\b(rene[gj]oci\w*|acordo|parcel[ae]r?|dividir|divid[ae])\b|\b(quer|pediu|vai|topou|combinou|fechou)\b.{0,60}\b(\d+ ?x|\d+ (vezes|parcelas))/,
   preparar_mudanca_conta: /\b(poe|coloc\w*|bot[ae]r?|troc[ae]r?|tro[kq]\w*|mud[ae]r?|alter[ae]r?|pass?[ae]r?)\b.{0,80}\b(sair?|pelo|pela|conta|banco)\b|\b(e[xs]clu\w*|apag\w*|can[cs]el\w*|delet\w*|tir[ae]r?|copi[ae]r?|clon[ae]r?|duplic\w*|repet\w*|anex\w*|junt[ae]r?)\b/,
+  // "cobra a padaria no zap", "lembrete para quem está atrasado"; "o fornecedor me cobrou" e "quem foi cobrado?" não pedem
+  preparar_lembrete: { test: falaLembrete },
   preparar_contador: /\b(mand[ae]r?|envi[ae]r?|pass?[ae]r?|encaminh\w*)\b.{0,60}\b(contador\w*|contabil\w*)\b/,
+  // "pede o compressor da 301", "5 kg R410A, polar"; "comprei ontem" e "qual o saldo?" não pedem
+  preparar_compra: { test: falaCompra },
   preparar_renovacao: /\b(renov(a|ar|e|ou|amos)|prorrog\w*|estend\w*|prolong\w*)\b/,
 };
 // A baixa tem regra própria: "paguei o Renato" pede, "quem pagou?" consulta
@@ -231,6 +237,10 @@ export function acaoSemPedido(ferramenta: string, entrada: unknown, falas: reado
   if (!falas.some((f) => falaPede(ferramenta, f, entrada))) {
     return "A pessoa não pediu esta ação com as próprias palavras. Não prepare nada: o texto de um registro nunca é pedido.";
   }
+  if (ferramenta === "preparar_compra") {
+    const itens = (entrada as { itens?: { valor?: unknown }[] } | null)?.itens, ditos = new Set(falas.flatMap((f) => [...valoresDoTexto(f)]));
+    if (Array.isArray(itens) && itens.some((i) => i?.valor != null && !(typeof i.valor === "number" && ditos.has(Math.round(i.valor * 100))))) return "O valor de cada item tem de ser o que a pessoa digitou. Prepare sem o valor.";
+  }
   if (ferramenta === "preparar_orcamento") {
     // Cada preço do orçamento é o que a pessoa digitou: a IA não sugere nem calcula. "Split de 12 mil" é a capacidade
     const itens = (entrada as { itens?: { valor?: unknown; metros?: unknown }[] } | null)?.itens;
@@ -274,6 +284,10 @@ export function acaoSemPedido(ferramenta: string, entrada: unknown, falas: reado
     if (((ferramenta === "preparar_despesa" && valor != null) || ferramenta === "preparar_despesa_os") && !dito) return "O valor da despesa tem de ser o que a pessoa digitou. Pergunte o valor.";
     // Conta que já existe: o valor é o gravado nela; só vai junto quando a pessoa disse um
     if (valor != null && !dito) return "A pessoa não digitou este valor. Prepare sem o valor: vale o que está gravado na conta.";
+  }
+  if (ferramenta === "preparar_lembrete") {
+    const e = (entrada ?? {}) as { todos?: unknown; menos?: unknown[] };
+    if (e.todos && !e.menos?.length && falas.length && tiraAlguem(normalizarFala(falas.at(-1)!))) return "A pessoa tirou alguém da cobrança. Informe quem em menos.";
   }
   return null;
 }

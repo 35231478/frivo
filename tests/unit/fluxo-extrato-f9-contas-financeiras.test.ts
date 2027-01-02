@@ -176,7 +176,7 @@ describe("As telas", () => {
     expect(t).toMatch(/Editar conta e integração/);
     expect(t).toMatch(/Editar saldo da conta/);
     expect(t).toMatch(/Saldo atual no Frivo/);
-    expect(t).toMatch(/<BarraPeriodo periodo=\{periodo\} navegar=\{navegar\} somenteMes rotulo="Mês" \/>/);
+    expect(t).toMatch(/<BarraPeriodo periodo=\{periodo\} navegar=\{navegar\} somenteMes rotulo="Mês" /);
     expect(t).toMatch(/foco="saldo"/);
   });
 

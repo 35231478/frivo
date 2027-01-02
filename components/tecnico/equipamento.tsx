@@ -68,10 +68,11 @@ import { MAX_FOTOS_EQUIPAMENTO_ATIVIDADE, MSG_LIMITE_FOTOS_EQUIPAMENTO, MSG_MEDI
 import { podeSerNegativa, SinalDeMenos, trocarSinal } from "@/components/tecnico/sinal-de-menos";
 import { avaliarFaixa, avisoFaixa, ehCalculada, faixaNaUnidade, GRANDEZA, grandezaDoItem, textoFaixa } from "@/lib/checklist/faixas";
 import { listaCurta, progressoDoChecklist, ROTULO_STATUS, type StatusItem } from "@/lib/execucao/pendencias";
-import { secaoAbertaAoAbrir, secaoDoItem, secoesDoChecklist, type ChaveSecaoChecklist } from "@/lib/tecnico/secoes-checklist";
+import { ROTULO_MEDICOES_NA, ROTULO_MEDIR, acaoDasMedicoes, secaoAbertaAoAbrir, secaoDoItem, secoesDoChecklist, textoMedicoesNa, type ChaveSecaoChecklist } from "@/lib/tecnico/secoes-checklist";
 import { ROTULO_ESTADO_EQUIPAMENTO, estadoDoEquipamento, type EstadoEquipamento } from "@/lib/tecnico/estado-do-equipamento";
 import { contagemDoEquipamento, progressoComFotos, textoFaltam } from "@/lib/tecnico/contagem-equipamento";
 import { useAoSairDaTela } from "@/lib/tecnico/ao-sair-da-tela";
+import { responderSemFoto, semFotoRespondidos } from "@/lib/tecnico/sem-foto-respondido";
 import type { EquipamentoInfo, EquipamentoTela, ExecucaoTela, FotoTela, ItemTela, NovaOperacao, OperacaoFila, RespostaTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 /** O que o "N de M" do topo conta (o mesmo número do "Faltam N" do rodapé) */
@@ -387,6 +388,23 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
     if (cameraAoVivoDisponivel()) setSequencia(passosDesde(primeira));
     else { abrirSecaoDoItem(primeira.id); window.setTimeout(() => document.querySelector(`[data-item="${primeira.id}"]`)?.scrollIntoView?.({ block: "center", behavior: "smooth" }), 0); }
   }
+  // N/A em todas as medições num toque (limpeza simples); "Medir" as devolve em branco. Cada linha continua com o N/A dela
+  const medicoes = so ? null : acaoDasMedicoes(e.itens, e.respostas);
+  async function todasAsMedicoes() {
+    if (!medicoes) return;
+    const gravar = (status: "NAO_SE_APLICA" | null, ids: string[]) =>
+      registrar(ids.map((itemId) => op({ tipo: "resposta", itemId, dados: status ? { status } : { status, de: "NAO_SE_APLICA" } })));
+    if (medicoes.tipo === "medir") { await gravar(null, medicoes.itens); return; }
+    // O número digitado agora fica: sai do campo (grava) e a linha dele não entra
+    const ativo = document.activeElement;
+    if (ativo instanceof HTMLInputElement && ativo.matches("[data-campo-medicao]")) ativo.blur();
+    await gravacao.current.catch(() => undefined);
+    const agora = ultimaResposta.current;
+    const ids = medicoes.itens.filter((id) => (ultimo.current.respostas[id]?.valor ?? null) === null && !(agora?.itemId === id && agora.valor !== null));
+    if (!ids.length) return;
+    await gravar("NAO_SE_APLICA", ids);
+    mostrarDesfazer(textoMedicoesNa(ids.length), async () => { await gravar(null, ids); });
+  }
   const tirarFoto = (f: FotoTela) => registrar([{ tipo: "fotoRemover", atividadeId, dados: f.clientId ? { clientId: f.clientId } : { id: f.id! } }]);
   // A1: a foto no grupo errado muda de grupo (arrastando ou pelo menu da foto) — gravação na fila, sem sinal também
   const moverFoto = (f: FotoTela, para: "ANTES" | "DEPOIS") => {
@@ -463,13 +481,16 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
     }
     // Item 16 (2ª rodada): abaixo das fotos mínimas do tipo de OS, o aviso curto com as salas sem foto (esta e as atendidas
     // antes), cada uma um atalho; "Seguir sem foto" segue (o equipamento só não conta como concluído no contador)
-    if (regraFotos && !seguirSemFoto && faltaFotos(e.fotos, regraFotos)) {
-      setSalasAviso(salasSemFotos(x.equipamentos.map((q) => (q.equipamento.id === equipamentoId ? e : q)), regraFotos, equipamentoId));
+    // Uma pergunta só por equipamento: o que já foi respondido não volta na lista nem ao tocar de novo
+    const respondidos = semFotoRespondidos(atividadeId);
+    const faltaFoto = !!regraFotos && !!faltaFotos(e.fotos, regraFotos);
+    if (regraFotos && faltaFoto && !seguirSemFoto && !respondidos.has(equipamentoId)) {
+      setSalasAviso(salasSemFotos(x.equipamentos.map((q) => (q.equipamento.id === equipamentoId ? e : q)), regraFotos, equipamentoId).filter((s) => !respondidos.has(s.equipamentoId)));
       return;
     }
-    // Item 9 (A33): Atenção/Parado sem a foto do problema (opcional) — um lembrete só, e o técnico decide (depois do aviso
-    // das fotos mínimas: com "Seguir sem foto" nele, o lembrete ainda vale para a foto do problema)
-    if (await lembreteFotoProblema(e)) return;
+    // Item 9 (A33): Atenção/Parado sem a foto do problema (opcional) — um lembrete só, e o técnico decide. Quem acabou de
+    // responder "Seguir sem foto" no aviso das fotos mínimas não responde outra pergunta de foto em seguida
+    if (!(faltaFoto && (seguirSemFoto || respondidos.has(equipamentoId))) && await lembreteFotoProblema(e)) return;
     if (!e.feito) await registrar([op({ tipo: "equipamento", dados: { feito: true } })]);
     // T2 (20): sem foto de antes ou de depois (o tipo de OS tem essas abas) avisa, mas não trava — sem as fotos mínimas
     // do item 16 (tipo com 0 e 0, ou retrato antigo), como antes
@@ -726,6 +747,14 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
                 {/* Uma caixa, um item por linha; o que falta fica com o fundo do estado "atrasada" (cor só para estado). A seção
                     recolhida continua na página (hidden): o que já foi respondido não se perde nem muda */}
                 <ol id={`secao-checklist-${sc.chave}`} hidden={!aberta} className="border-t border-surface-border divide-y divide-surface-border" data-lista-checklist={sc.chave}>
+                  {sc.chave === "medicoes" && medicoes && (
+                    <li className="p-3">
+                      <button type="button" onClick={() => void todasAsMedicoes()} data-todas-medicoes={medicoes.tipo}
+                        className="w-full min-h-[48px] rounded-card border border-surface-border bg-white px-3 text-base font-semibold text-ink active:bg-surface-alt touch-target">
+                        {medicoes.tipo === "na" ? ROTULO_MEDICOES_NA : ROTULO_MEDIR}
+                      </button>
+                    </li>
+                  )}
                   {sc.itens.map((it) => (
                     <li key={it.id} data-item={it.id} data-falta-item={(mostrarFaltas && faltando.has(it.texto)) || undefined}
                       className={cn("p-3 space-y-2", mostrarFaltas && faltando.has(it.texto) && "bg-atrasado-claro", !it.ativo && "opacity-70")}>
@@ -911,7 +940,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
               const f = faltaFotos(ultimo.current.fotos, regraFotos);
               irParaEtapa(temEtapa("antesDepois") ? "antesDepois" : f && f.antes.tem < f.antes.minimo ? "antes" : "depois");
             }}>
-            <button type="button" onClick={() => { setSalasAviso(null); void concluirEquipamento(true); }} data-seguir-sem-foto
+            <button type="button" onClick={() => { responderSemFoto(atividadeId, salasAviso.map((s) => s.equipamentoId)); setSalasAviso(null); void concluirEquipamento(true); }} data-seguir-sem-foto
               className="w-full rounded-card border border-surface-border bg-white text-ink py-3 font-semibold touch-target">{podePularFotos ? ROTULO_SEGUIR_SEM_FOTO : ROTULO_FOTOS_DEPOIS}</button>
           </AvisoFotosMinimas>
         </Modal>

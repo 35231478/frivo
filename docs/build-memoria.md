@@ -23,13 +23,13 @@ de tipos (4,4 GB). Somando o resto do container da Vercel, os 8 GB acabavam. A p
 3. **`experimental.webpackMemoryOptimizations: true`:** ganho pequeno, cerca de 0,1 GB a menos e uns 6 s mais rápido.
    Fica ligado por ser de graça.
 4. **Heap por lugar** (`scripts/build.mjs`, chamado pelo `npm run build`):
-   - na Vercel, **5632 MB** (era 4096 MB até 24/12, ver "24/12: a compilação passou do teto na Vercel");
+   - na Vercel, **4608 MB** (era 5632 MB até 01/01/2027, ver "01/01/2027: teto de 4608 MB e aviso de crescimento");
    - no job de build do CI, o mesmo da Vercel (`FRIVO_BUILD_COMO_VERCEL=1`, desde 24/12, ver abaixo);
    - local, **12288 MB** (era 8192 MB desde 06/12; antes, 6144 MB). Em 06/12 a checagem de tipos chegou a
      6,6 GB de RSS na master e um build do CI morreu com "heap out of memory" no teto de 6 GB. Em 20/12 aconteceu o
      mesmo no teto de 8 GB (ver abaixo). O runner do GitHub tem 16 GB, e o processo da compilação já terminou quando
      os tipos são checados.
-   - O job Typecheck (`npm run typecheck`) usa o mesmo teto, **12288 MB**, em cada uma das partes (desde 01/01/2027,
+   - O job Typecheck (`npm run typecheck`) confere em partes, com teto de **7168 MB** em cada uma (desde 01/01/2027,
      ver "01/01/2027: a checagem de tipos em partes", no fim).
    - Na Vercel o teto é sempre o do script (desde 16/12, ver abaixo): qualquer `--max-old-space-size` ou
      `--max_old_space_size` herdado do painel sai, e todos os processos (o build worker herda o `NODE_OPTIONS`)
@@ -285,6 +285,54 @@ Na primeira rodada das medições o início do portal deu +9 ms, e Notificaçõe
 
 **Respostas:** 1.479 telas e rotas abertas nos dois builds, com o mesmo status e o mesmo tipo, sem erro de servidor.
 
+## 01/01/2027: teto de 4608 MB e aviso de crescimento
+
+**Problema:** o pico na Vercel foi de 5.608 MB, depois do #2568, para 6.086 MB no Pacote BM.
+
+**Não foi o código.** Entre os dois, o código compilado cresceu 1,6% e o pico com o mesmo teto subiu de 91 a 186 MB:
+
+| | #2568 | Pacote BM |
+|---|---|---|
+| Módulos no servidor | 13.730 | 13.805 |
+| Código dos módulos, sem cópias | 105,5 MB | 106,1 MB |
+| Código dos módulos, com cópias | 248,4 MB | 254,8 MB |
+| JavaScript do servidor | 282,9 MB | 287,3 MB |
+| Pico com teto de 4608 | 5.177 MB | 5.268 e 5.363 MB |
+
+- O que mais cresceu, com cópias: `lib/importacao/motor.ts` (1,1 MB), `lib/compras/item-medida-server.ts` (0,3 MB) e
+  `app/api/ia/acoes/route.ts` (0,3 MB).
+- Em 38 builds da CI entre os dois, o pico ficou entre 5.497 e 5.770 MB, sem subir com o tempo.
+
+**A causa:** o heap vivo da compilação fica perto de 3,5 GB. O resto é memória que o Node só recolhe quando o teto aperta.
+Com teto de 5632 a sobra é grande e varia de uma rodada para outra.
+
+**O que mudou:** o teto do heap na Vercel e no build do CI passou de 5632 para **4608 MB** (`HEAP_VERCEL_MB`). O código
+gerado é o mesmo.
+
+**Medição** (Pacote BM, regras da Vercel, 4 CPUs, build limpo, pico no log do build):
+
+| Teto do heap | Pico | Terminou |
+|---|---|---|
+| 5632 | 5.671 MB | sim |
+| 5120 | 5.490 MB | sim |
+| **4608** | **5.268 MB** | sim |
+| 4608, com `VERCEL=1` | 5.285 MB | sim |
+| 4096 | 5.055 MB | sim |
+| 3584 | 4.898 MB | sim |
+| **4608, na master com o BN** (`7500e536f`) | **5.346 MB** | sim |
+
+- **Folga:** o build termina com 3584. O teto de 4608 deixa 1 GB para crescer antes de "heap out of memory".
+- **Tempo:** igual. Dois builds seguidos do mesmo código: 706 s com 5632 e 699 s com 4608.
+- **Juntar mais módulos no arquivo comum não ajuda:** com o mínimo em 40 telas e 40 rotas, o pico deu 5.843 MB.
+
+**O aviso de crescimento** (`scripts/memoria-do-build.mjs`), no log e no resumo do job do CI. Não reprova:
+- **Pico acima de 5888 MB** (era 7168). A reprovação continua em 7680 MB.
+- **Código compilado acima de 313 MB:** 5% a mais que os 298 MB de hoje. É igual em toda rodada, e o pico não é: perto do
+  teto, o Node segura o pico e a compilação cresce sem aparecer nele.
+
+**Quando o aviso aparecer:** procurar o que cresceu. Se for crescimento normal do produto, medir de novo e atualizar
+`CODIGO_MEDIDO_MB`.
+
 ## Plano B
 
 Se o build do CI reprovar pelo pico de memória, há duas saídas:
@@ -321,4 +369,30 @@ Testes, build e robô passaram no mesmo commit. A master passava por margem: 12,
 | Sem o #2682 | 7,3 GB, 202 s | 10,3 GB, 203 s | 10,1 GB, 207 s | 612 s |
 | **Com o #2682** | 7,3 GB, 199 s | 8,6 GB, 153 s | **8,7 GB**, 151 s | 503 s |
 
-**Quando crescer de novo:** subir `PARTES` em `scripts/typecheck.mjs`. O comando mostra o pico de cada parte no log.
+### Cada parte carrega só o que usa
+
+Nas 3 partes acima, cada processo carregava o projeto inteiro para conferir um terço dele. Agora carrega os seus arquivos, o
+que eles importam e os que valem para o projeto todo (`.d.ts`, `declare global`, `declare module` e o que não é módulo). São
+6 partes de tamanho parecido, em bytes. O teto de cada uma desceu de 12288 para **7168 MB**.
+
+| | Pico do processo | Tempo |
+|---|---|---|
+| `tsc --noEmit` inteiro, com o #2682 | 10,9 GB de heap | 467 s |
+| 3 partes, projeto inteiro em cada uma | 8,7 GB | 503 s |
+| **6 partes, duas por vez (CI)** | **5,3 GB** | **381 s** |
+
+- **Numa máquina de 8 GB:** `npm run typecheck` roda uma parte por vez. No CI, `FRIVO_TIPOS_PROCESSOS=2`.
+- **Mesmos erros:** com cinco erros plantados (assinatura de `anoBR` trocada, tipo da sessão, tela, teste e semente), as
+  partes e o `tsc` inteiro deram as mesmas 828 linhas.
+- **Mesmos arquivos:** os 11.171 do programa inteiro estão na união das partes.
+
+**O que pesa:** só carregar o cliente do Prisma (80 MB de tipos, 1,5 milhão de linhas, 396 tabelas) usa 1,9 GB em cada parte.
+O primeiro arquivo que usa o cliente em cada parte aparece com cerca de 100 mil tipos: é o custo de entrada, não do arquivo.
+
+**O aviso de crescimento** (`AVISO`, em `scripts/typecheck.mjs`), no log e no resumo do job. Não reprova:
+- parte acima de 6144 MB (hoje, 5,3 GB);
+- mais de 7,2 milhões de tipos na soma das partes (hoje, 6,57 milhões);
+- um arquivo sozinho com mais de 300 mil tipos. O teste do #2682, com 1,9 milhão, apareceria aqui.
+
+**Quando o aviso aparecer:** olhar os arquivos mais caros na linha "Peso". Se for crescimento normal do produto, subir
+`PARTES` e medir de novo.

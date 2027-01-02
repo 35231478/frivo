@@ -42,7 +42,7 @@ interface BuscaSelectProps {
   disabled?: boolean;
   /** Rótulo para o leitor de tela (o <label> da tela, quando existe, já basta) */
   rotulo?: string;
-  /** Ação no pé da lista ("＋ Novo produto…"): o chamador abre o cadastro rápido, com o que foi pesquisado sem achar */
+  /** Ação no pé da lista ("＋ Novo produto…"): o chamador abre o cadastro rápido, com o que foi pesquisado */
   acao?: { rotulo: string; onClick: (pesquisado: string) => void };
   /** `data-*` do campo (os testes de cada tela usam) */
   atributos?: Record<string, string | boolean | undefined>;
@@ -130,7 +130,7 @@ export function BuscaSelect({
   // Pelo Enter, o foco segue para o próximo campo; pelo mouse e pelo toque, fica neste
   const escolher = (v: string, peloTeclado = false) => { onChange(v); fechar(true); if (peloTeclado) seguirParaOProximo(ref.current); };
   // O foco volta ao campo antes de a janela abrir: é para ele que ela devolve ao fechar
-  const abrirAcao = () => { const pesquisado = visiveis.length ? "" : query.trim(); fechar(true); acao?.onClick(pesquisado); };
+  const abrirAcao = () => { const pesquisado = query.trim(); fechar(true); acao?.onClick(pesquisado); };
   // Dentro de um FormField com erro: borda vermelha + aria-invalid + aria-describedby
   const campo = useCampo();
   // Dentro de um Controller o id do rótulo não chega como prop: vem do FormField (o rótulo vira o nome do seletor)

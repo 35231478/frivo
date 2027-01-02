@@ -130,6 +130,26 @@ describe("Novo colaborador", () => {
   });
 });
 
+describe("Novo colaborador que usa o app, em empresa que já trabalha", () => {
+  const salvar = async (usaApp: boolean) => {
+    const { ColaboradorForm } = await import("@/components/forms/colaborador-form");
+    respostas["POST /api/tecnicos"] = { status: 201, corpo: { id: "t9" } };
+    nav.push.mockClear();
+    await montar(createElement(ColaboradorForm, { podeAcesso: true, comecando: false } as any));
+    await digitar($<HTMLInputElement>("input[name='nome']")!, "Marcos Nunes");
+    await digitar($<HTMLInputElement>("input[name='cpf']")!, "529.982.247-25");
+    await digitar($<HTMLInputElement>("input[name='telefone']")!, "(11) 98888-7777");
+    if (!usaApp) await clicar($("[data-usa-app-campo] [role=switch], [data-usa-app-campo] input"));
+    await clicar([...document.querySelectorAll("button")].find((b) => /^(Cadastrar|Salvar)/.test(txt(b))) ?? null);
+    await flush();
+    expect(chamadas.find((c) => c.metodo === "POST")?.url).toBe("/api/tecnicos");
+  };
+  it("salvar abre a ficha em Acesso ao app, onde sai o convite", async () => {
+    await salvar(true);
+    expect(nav.push).toHaveBeenCalledWith("/colaboradores/t9/editar?aba=acesso");
+  });
+});
+
 describe("Implantação", () => {
   it("quem não tem planilha cadastra pela tela; a contagem de um fica no singular", async () => {
     const [{ PainelImplantacao }, { montarEtapas, progresso }] = await Promise.all([import("@/components/implantacao/painel-implantacao"), import("@/lib/implantacao/etapas")]);

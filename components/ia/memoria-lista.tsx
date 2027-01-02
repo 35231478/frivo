@@ -159,7 +159,7 @@ function Conteudo({ linhas, contagem, aba, q, total, pagina, porPagina, nenhuma,
       <CabecalhoLista titulo="Memória da empresa" voltar="/configuracoes?aba=empresa" ajuda={<Dica rotulo="Memória da empresa" lado="direita" texto={AJUDA} />} />
       {semTabela && <p role="alert" className="text-sm text-atencao-texto" data-memoria-sem-tabela>A memória da empresa ainda não está disponível. Fale com o suporte do Frivo.</p>}
       {nenhuma ? (
-        <div className="card"><PrimeiraVez frase="Nenhuma regra aprendida." texto="Depois de três correções iguais num cartão da Frivo IA, ele pergunta se deve passar a fazer assim." data-memoria-vazia /></div>
+        <div className="card"><PrimeiraVez frase="Nenhuma regra aprendida." texto="Depois de três correções iguais, o cartão da Frivo IA pergunta se vira regra." data-memoria-vazia /></div>
       ) : (
         <>
           <LinhaPesquisa busca={<BuscaSimplesUrl placeholder="Pesquisar" rotulo="Pesquisar na memória da empresa" />} maisFiltros={<MaisFiltros filtros={filtros} navegar={navegar} />} />

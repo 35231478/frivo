@@ -146,7 +146,7 @@ describe.skipIf(!URL_PG)("Envio do relatório ao cliente (PostgreSQL real)", () 
     await prisma.tecnico.create({ data: { id: "t1", empresaId: "e1", nome: "João Silva", cpf: "1", telefone: "1", email: "joao@x.com" } });
     await prisma.cliente.createMany({ data: [
       { id: "c1", empresaId: "e1", nome: "Hospital Fictício Ltda", nomeFantasia: "Hospital Fictício", cpfCnpj: "1", email: "cadastro@hospital.exemplo" },
-      { id: "cSem", empresaId: "e1", nome: "Padaria Sem Contato", cpfCnpj: "2", email: "padaria@exemplo.com" },
+      { id: "cSem", empresaId: "e1", nome: "Padaria Sem Contato", cpfCnpj: "2" },
       { id: "cNaoEmail", empresaId: "e1", nome: "Colégio Só WhatsApp", cpfCnpj: "3", emailReceberRelatorios: false },
       { id: "cE2", empresaId: "e2", nome: "Cliente da Outra", cpfCnpj: "4" },
     ] });
@@ -564,6 +564,50 @@ describe.skipIf(!URL_PG)("Envio do relatório ao cliente (PostgreSQL real)", () 
       expect((await contarRelatoriosSemContato("e1")).relatoriosSemContato).toBe(0);
       await prisma.comunicacaoPreferencia.deleteMany({ where: { contatoId: "kPad" } });
       await prisma.contatoCliente.delete({ where: { id: "kPad" } });
+    });
+
+    it("ninguém marcado, mas o cadastro tem e-mail ou celular: não é pendência, e o relatório vai para eles", async () => {
+      const { contarRelatoriosSemContato } = await import("@/lib/relatorio-envio/server");
+      const quantos = async () => (await contarRelatoriosSemContato("e1")).relatoriosSemContato;
+      const muda = (data: object) => prisma.cliente.update({ where: { id: "cSem" }, data });
+      const x = await os({ clienteId: "cSem" });
+      const ver = async () => (await chamar(R_ENVIO, "GET", { id: x.id, atividadeId: x.a })).json.destinatarios;
+      expect([await quantos(), await ver()]).toEqual([1, []]);
+      await muda({ celular: "(11) 97777-1111" });
+      expect(await quantos()).toBe(0);
+      expect(await ver()).toMatchObject([{ contatoId: "CADASTRO", nome: "Padaria Sem Contato", canais: ["WHATSAPP"], doCadastro: true }]);
+      await muda({ celular: "", email: "contato@padaria.exemplo" });
+      expect(await quantos()).toBe(0);
+      const r = await enviar(x, { canal: "EMAIL", contatoIds: ["CADASTRO"] });
+      expect(r.status).toBe(201);
+      expect(resend.enviados).toHaveLength(1);
+      // no registro, sem contato: o destino é o do cadastro
+      expect(await prisma.relatorioEnvio.findFirst({ where: { ordemServicoId: x.id } })).toMatchObject({ contatoId: null, destino: "contato@padaria.exemplo", destinatarioNome: "Padaria Sem Contato" });
+      await os({ clienteId: "cSem" });
+      // cliente que não recebe relatório por e-mail e sem celular: continua pendente
+      await muda({ emailReceberRelatorios: false });
+      expect(await quantos()).toBe(1);
+      // o contato principal vem antes do cadastro
+      await muda({ emailReceberRelatorios: true });
+      await prisma.contatoCliente.create({ data: { id: "kPri", empresaId: "e1", clienteId: "cSem", nome: "Dona Marta", whatsapp: "(11) 98888-2222", principal: true } });
+      expect(await ver()).toMatchObject([{ contatoId: "kPri", nome: "Dona Marta", email: "contato@padaria.exemplo", canais: ["EMAIL", "WHATSAPP"] }]);
+      // alguém marcado: só a escolha da aba Comunicação
+      await prisma.comunicacaoPreferencia.create({ data: { empresaId: "e1", clienteId: "cSem", contatoId: "kPri", tipo: "ORDENS", canal: "WHATSAPP" } });
+      expect((await ver())[0]).toMatchObject({ contatoId: "kPri", canais: ["WHATSAPP"] });
+      expect((await ver())[0].doCadastro).toBeUndefined();
+      await prisma.contatoCliente.delete({ where: { id: "kPri" } });
+      await muda({ email: null, celular: null });
+    });
+
+    it("AUTOMATICO sem ninguém marcado: sai um e-mail para o do cadastro, uma vez", async () => {
+      await prisma.cliente.update({ where: { id: "cSem" }, data: { email: "contato@padaria.exemplo" } });
+      await prisma.configuracao.upsert({ where: { empresaId: "e1" }, create: { empresaId: "e1", relatorioEnvioModo: "AUTOMATICO" }, update: { relatorioEnvioModo: "AUTOMATICO" } });
+      const x = await os({ clienteId: "cSem" });
+      const { relatorioConcluido } = await import("@/lib/relatorio-envio/server");
+      expect((await relatorioConcluido("e1", x.a)).enviados).toBe(1);
+      expect((await relatorioConcluido("e1", x.a)).enviados).toBe(0);
+      expect(resend.enviados).toHaveLength(1);
+      await prisma.cliente.update({ where: { id: "cSem" }, data: { email: null } });
     });
 
     it("aparece no painel de pendências de quem envia o relatório, e não para quem só vê OS", async () => {

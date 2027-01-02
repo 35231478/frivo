@@ -7,6 +7,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
+import { chaveHojeBR } from "@/lib/fuso";
 import { NextRequest } from "next/server";
 import { permissoesTotais, type Permissoes } from "@/lib/permissoes";
 
@@ -172,7 +173,7 @@ describe.skipIf(!URL_PG)("Limite de desconto (PostgreSQL real)", () => {
     const v = await criar("vend", 5);
     await prisma.orcamento.update({ where: { id: v.id }, data: { status: "APROVADO", dataVenda: new Date() } });
     const antes = await ler(v.id);
-    const r = await salvar(v.id, 25, 1000, { dataVenda: new Date().toISOString().slice(0, 10) });
+    const r = await salvar(v.id, 25, 1000, { dataVenda: chaveHojeBR() });
     expect(r.status, JSON.stringify(r.json)).toBe(403);
     expect(r.json.erro).toContain("limite de 10%");
     expect(Number((await ler(v.id)).totalGeral)).toBe(Number(antes.totalGeral));

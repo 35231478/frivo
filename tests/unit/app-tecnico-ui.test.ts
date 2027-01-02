@@ -267,7 +267,7 @@ describe("Meu dia", () => {
     expect(window.location.search).toBe("?ver=os&a=aA");
   });
 
-  it("SEM SINAL: mostra o Meu dia guardado e o aviso diz 'Sem internet' com a hora da lista", async () => {
+  it("SEM SINAL: mostra o Meu dia guardado e o aviso diz 'Sem sinal' com a hora da lista", async () => {
     await motor.baixarLista("meuDia", "/api/tecnico/meu-dia");
     online = false;
     const { MeuDia } = await import("@/components/tecnico/meu-dia");
@@ -276,7 +276,7 @@ describe("Meu dia", () => {
     await esperarAte(() => situacao() === "offline", "offline");
     await esperarAte(() => !!$("[data-aviso-conexao=sem-internet]"), "aviso sem internet");
     expect($("[data-aviso-conexao]")!.getAttribute("data-origem")).toBe("aparelho");
-    expect($("[data-aviso-conexao]")!.textContent).toMatch(/^Sem internet\. Lista guardada às \d\d:\d\d\.$/);
+    expect($("[data-aviso-conexao]")!.textContent).toMatch(/^Sem sinal\. Lista guardada às \d\d:\d\d\.$/);
   });
 });
 
@@ -509,7 +509,7 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
     expect([...$("[data-secao-encerradas]")!.querySelectorAll("[data-cartao]")].map((c) => c.getAttribute("data-cartao"))).toEqual(["aB"]);
     expect($$("[data-proxima]").map((c) => c.getAttribute("data-cartao"))).toEqual(["aA"]);
     await esperarAte(() => !!$("[data-aviso-conexao=sem-internet]"), "aviso sem internet");
-    expect($("[data-aviso-conexao]")!.textContent).toMatch(/^Sem internet\. Lista guardada às \d\d:\d\d\. 1 gravação no celular, sobe quando voltar\.$/);
+    expect($("[data-aviso-conexao]")!.textContent).toMatch(/^Sem sinal\. Lista guardada às \d\d:\d\d\. 1 gravação no celular, sobe quando voltar\.$/);
   });
 
   it("o contador do topo conta só os serviços de HOJE: a OS parada de outro dia fica na seção dela (print real de 20/12)", async () => {

@@ -43,7 +43,7 @@ export function WhatsappComando() {
     setDados(d); toast(ativo ? "Pedidos da equipe ligados." : "Pedidos da equipe desligados.");
   }
   async function desconectar(c: Estado["celulares"][number]) {
-    if (!(await confirmar({ titulo: "Desconectar celular", mensagem: `O celular de ${c.nome} deixa de mandar pedidos.`, confirmarTexto: "Desconectar" }))) return;
+    if (!(await confirmar({ titulo: "Desconectar celular", mensagem: `O celular de ${c.nome} deixa de enviar pedidos.`, confirmarTexto: "Desconectar" }))) return;
     if (!(await mandar("DELETE", { usuarioId: c.usuarioId }))) return;
     setDados((x) => x && { ...x, celulares: x.celulares.filter((y) => y.usuarioId !== c.usuarioId) });
     toast("Celular desconectado.");

@@ -10,6 +10,8 @@ export function mensagemCobranca(d: {
   linhaDigitavel?: string | null; pix?: string | null; empresa?: string | null; vencida?: boolean;
   /** O Pix do próprio boleto ("copia e cola"), quando o banco devolveu */
   pixBoleto?: string | null;
+  /** O link do boleto em aberto, para quando o banco não devolveu a linha digitável (com boleto, a chave PIX não daria baixa nele) */
+  linkBoleto?: string | null;
 }): string {
   const situacao = d.vencida ? `venceu em ${d.vencimento} e está em aberto` : `vence em ${d.vencimento}`;
   const linhas = [
@@ -23,7 +25,8 @@ export function mensagemCobranca(d: {
   if (linha) {
     linhas.push("", `Linha digitável do boleto: ${linha}`);
     if (pixBoleto) linhas.push("", `Ou pague por Pix (copia e cola): ${pixBoleto}`);
-  } else if (pix) linhas.push("", `Chave PIX: ${pix}`);
+  } else if (d.linkBoleto) linhas.push("", `Boleto: ${d.linkBoleto}`);
+  else if (pix) linhas.push("", `Chave PIX: ${pix}`);
   linhas.push("", "Se o pagamento já foi feito, desconsidere esta mensagem.");
   const empresa = d.empresa?.trim();
   if (empresa) linhas.push("", empresa);

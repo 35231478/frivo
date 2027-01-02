@@ -277,6 +277,16 @@ describe("o campo Obra na conta a pagar", () => {
     expect($("[data-campo-nome='projetoId']")!.hasAttribute("data-campo-com-erro")).toBe(true);
   });
 
+  it("na Nova despesa, a obra fica na linha da categoria, depois do código de referência", async () => {
+    respostas["GET /api/projetos"] = { status: 200, corpo: [{ id: "p1", rotulo: "OBR-7 — Sede (fictícia)" }] };
+    const [{ NovaDespesa }, { PermissoesProvider }] = await Promise.all([import("@/components/financeiro/lancamento/nova-despesa"), import("@/components/providers/permissoes-provider")]);
+    await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(NovaDespesa, { contaPadraoId: null } as never) }));
+    const obra = $("[data-campo-obra-conta]")!, codigo = $("[data-campo-nome='codigoReferencia']")!;
+    expect($$("[data-campo-obra-conta]")).toHaveLength(1);
+    expect(obra.closest("[data-encaixe=categoria]")!.parentElement).toBe(codigo.parentElement);
+    expect(codigo.compareDocumentPosition(obra) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("sem aceitar obra, o campo não aparece", async () => {
     await editar({ aceitaObra: false });
     expect($("[data-campo-obra-conta]")).toBeNull();

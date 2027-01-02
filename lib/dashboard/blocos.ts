@@ -43,8 +43,10 @@ export interface BlocoDef {
 const fin = (p: Permissoes | undefined, r: string | undefined, acao: string) => pode(p, "financeiro", "visualizar", r) && pode(p, "financeiro", acao as never, r);
 
 /** Os módulos que alimentam "Vence nos próximos dias", com a permissão de ver cada um */
-export const FONTES_VENCIMENTOS = ["pmoc", "documentosEmpresa", "equipamentos", "veiculos", "contratos"] as const;
+export const FONTES_VENCIMENTOS = ["pmoc", "documentosEmpresa", "equipamentos", "veiculos", "contratos", "retornos"] as const;
 export type FonteVencimento = (typeof FONTES_VENCIMENTOS)[number];
+/** Quem vê cada fonte. A próxima manutenção abre em Confirmar manutenção, que pede a permissão de gerenciar */
+export const veFonte = (m: FonteVencimento, podeVer: (modulo: string, acao?: string) => boolean) => podeVer(m, m === "retornos" ? "gerenciar" : "visualizar");
 
 export const BLOCOS: BlocoDef[] = [
   /* ───────── Painel operacional (o Início do Field) ───────── */
@@ -65,8 +67,8 @@ export const BLOCOS: BlocoDef[] = [
   },
   {
     id: "vencimentos", painel: "operacional", titulo: "Vence nos próximos dias", grupo: "baixo", peso: 1, algumModulo: [...FONTES_VENCIMENTOS],
-    descricao: "PMOC, documentos, garantias, frota e contratos",
-    visivel: (p, r) => FONTES_VENCIMENTOS.some((m) => pode(p, m, "visualizar", r)),
+    descricao: "PMOC, documentos, garantias, frota, contratos e manutenções",
+    visivel: (p, r) => FONTES_VENCIMENTOS.some((m) => veFonte(m, (modulo, acao) => pode(p, modulo, acao as never, r))),
   },
   /* ───────── Painel financeiro (a Visão geral do Conta Azul) ───────── */
   {

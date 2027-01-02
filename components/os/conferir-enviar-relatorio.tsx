@@ -139,7 +139,7 @@ export function ConferirEnviarRelatorio({ osId, atividadeId, onFechar, onEnviado
               <h3 className="section-title">Quem recebe</h3>
               {dados.destinatarios.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-surface-border p-3 text-sm text-ink-muted space-y-2" data-sem-destinatario>
-                  <p>{dados.clienteNome} não tem contato marcado para receber relatório.</p>
+                  <p>{dados.clienteNome} não tem contato marcado, e-mail nem celular para receber relatório.</p>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                     <a href={linkComunicacao} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary-600 hover:text-primary-700" data-marcar-contato>
                       <UserPlus className="w-4 h-4" aria-hidden /> {podeEditarCliente ? "Marcar contato do cliente" : "Ver contatos do cliente"} <ExternalLink className="w-3 h-3" aria-hidden />
@@ -188,6 +188,11 @@ export function ConferirEnviarRelatorio({ osId, atividadeId, onFechar, onEnviado
                     </p>
                   )}
                 </>
+              )}
+              {dados.destinatarios.some((d) => d.doCadastro) && (
+                <p className="text-xs text-ink-muted" data-destinatario-do-cadastro>
+                  Dados do cadastro do cliente. <a href={linkComunicacao} target="_blank" rel="noopener noreferrer" className="text-primary-600 hover:text-primary-700">{podeEditarCliente ? "Marcar contato" : "Ver contatos"}</a>
+                </p>
               )}
               {!dados.recebeEmail && dados.destinatarios.some((d) => d.email) && (
                 <p className="text-xs text-atencao-texto" data-cliente-sem-email>O cliente está marcado para não receber relatório por e-mail.</p>

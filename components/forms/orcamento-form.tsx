@@ -1114,8 +1114,9 @@ function Formulario({
       if (!semFoto && podeEnviarAoSalvar && enviarAoSalvar && saved?.id && !avulsaDireta) {
         try {
           const { ok, dados } = await pedirEnvio(saved.id, "EMAIL");
-          const r = ok ? resultadoEmail(dados) : { tipo: "erro" as const, msg: dados.erro ?? "Não foi possível enviar o e-mail. Tente de novo." };
-          guardarAvisoDoEnvio(saved.id, { tipo: r.tipo === "ok" ? "sucesso" : "erro", msg: ok ? r.msg : `Orçamento salvo, mas não enviado: ${r.msg}` });
+          const saiu = ok && !!dados.emailEnviado;
+          const motivo = ok ? dados.erroEmail ?? resultadoEmail({ ...dados, mailtoUrl: null }).msg : dados.erro ?? "Não foi possível enviar o e-mail. Tente de novo.";
+          guardarAvisoDoEnvio(saved.id, saiu ? { tipo: "sucesso", msg: resultadoEmail(dados).msg } : { tipo: "erro", msg: `Orçamento salvo, mas não enviado: ${motivo}${dados.mailtoUrl ? " Use Compartilhar." : ""}` });
         } catch {
           guardarAvisoDoEnvio(saved.id, { tipo: "erro", msg: "Orçamento salvo, mas não enviado: erro de conexão. Use Compartilhar." });
         }

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
+import { chaveHojeBR } from "@/lib/fuso";
 import { NextRequest } from "next/server";
 import { PRESETS, permissoesTotais } from "@/lib/permissoes";
 const URL_PG = process.env.PG_TESTE_URL, SCHEMA = `teste_cosd_${process.pid}`, RAIZ = path.resolve(__dirname, "../..");
@@ -18,7 +19,7 @@ async function api(rota: string, metodo: string, params: Record<string, string> 
   return { s: res.status, j: await res.json().catch(() => null) as any };
 }
 const L = (...a: unknown[]) => console.log("##", ...a.map((x) => typeof x === "string" ? x : JSON.stringify(x)));
-const hojeIso = new Date().toISOString().slice(0, 10);
+const hojeIso = chaveHojeBR();
 const PERIODO = { de: "2026-12-01", ate: "2027-12-31" };
 describe.skipIf(!URL_PG)("A compra direta para a OS entra no custo dela (PostgreSQL real)", () => {
   let prisma: any, N: typeof import("@/lib/compras/notas"), M: typeof import("@/lib/financeiro/margem-server"), dv: (s: string) => unknown;

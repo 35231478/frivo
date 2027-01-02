@@ -51,14 +51,14 @@ function CampoPedidoCompra({ fornecedorId, valor, onChange }: { fornecedorId: st
 }
 
 /** Obra (Projetos O-3): o custo real da obra. `incluir`: a obra que a conta já tem (no Editar, mesmo encerrada) */
-export function CampoObra({ valor, onChange, incluir }: { valor: string; onChange: (v: string) => void; incluir?: string | null }) {
+export function CampoObra({ valor, onChange, incluir, naLinha = false }: { valor: string; onChange: (v: string) => void; incluir?: string | null; /** Na linha da categoria: a largura é a da coluna */ naLinha?: boolean }) {
   const [obras, setObras] = useState<{ id: string; rotulo: string }[]>([]);
   useEffect(() => {
     fetch(`/api/projetos${incluir ? `?incluir=${encodeURIComponent(incluir)}` : ""}`).then((r) => r.json()).then((d) => setObras(Array.isArray(d) ? d : [])).catch(() => {});
   }, [incluir]);
   return (
     // Um quarto da linha, como os outros campos; ao lado do documento o formulário é estreito, e o quarto não cabe "Sem obra"
-    <div className="w-full lg:w-[max(25%,15rem)] max-w-full">
+    <div className={naLinha ? "w-full" : "w-full lg:w-[max(25%,15rem)] max-w-full"}>
       <FormField label="Obra" name="projetoId">
         <Select value={valor} onChange={(e) => onChange(e.target.value)} data-campo-obra-conta>
           <option value="">Sem obra</option>
@@ -169,14 +169,15 @@ export function NovaDespesa({ contaPadraoId, cartaoId = null, copia, cabecalho, 
           : avisoAnexo ? <p className="text-sm text-atencao-texto" role="status" data-aviso-anexo>{avisoAnexo}</p> : null,
         // Pedido de compra é do fornecedor: com um colaborador escolhido, não há o que buscar
         aoLadoDaContraparte: (e) => <CampoPedidoCompra fornecedorId={contraparteDaDespesa(e.contraparteId).fornecedorId ?? ""} valor={pedidoCompraId} onChange={setPedidoCompraId} />,
-        // Obra e, quando a conta vem de uma NF-e lida, a chave dela no campo dela
+        // Obra na linha da categoria; quando a conta vem de uma NF-e lida, embaixo, com a chave dela no campo dela
+        naLinhaDaCategoria: comObra && !chaveNfe ? <CampoObra valor={projetoId} onChange={setProjetoId} naLinha /> : null,
         fimDasInformacoes: chaveNfe ? (
           <div className="flex flex-wrap gap-4">
             {comObra && <CampoObra valor={projetoId} onChange={setProjetoId} />}
             {/* Os 44 números numa linha só: sem lugar ao lado da obra, a chave desce para a linha dela */}
             <div className="flex-1 min-w-full sm:min-w-[min(100%,28rem)]"><CampoChaveNfe chave={chaveNfe} /></div>
           </div>
-        ) : comObra ? <CampoObra valor={projetoId} onChange={setProjetoId} /> : null,
+        ) : null,
         abaixoDaForma: (e) => comBoleto(e) ? (
           // id: o "Adicionar boleto" do detalhe abre a edição aqui (#boleto)
           <div id="boleto" className="max-w-xl scroll-mt-20">

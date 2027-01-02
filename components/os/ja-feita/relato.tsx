@@ -87,7 +87,7 @@ export function Relato({ g, mudar, online }: { g: JaFeitaGuardada; mudar: (v: Pa
   const ativo = voz.ouvindo || !!gravando;
   const tocar = voz.pode || voz.ouvindo ? voz.alternar : grava ? () => (gravando ? parar.current?.() : void gravar()) : null;
   const estado = voz.ouvindo ? "Ouvindo. Toque para parar." : gravando ? `Gravando ${gravando} s. Toque para parar.`
-    : voz.pode ? "Toque e fale" : grava ? (online ? "Toque para gravar um áudio" : "Sem conexão: o áudio fica guardado") : null;
+    : voz.pode ? "Toque e fale" : grava ? (online ? "Toque para gravar um áudio" : g.app ? "Sem sinal: o áudio fica guardado" : "Sem conexão: o áudio fica guardado") : null;
   const NOMES = { qr: "QR Code lido", etiqueta: "Foto da etiqueta: lida quando o sinal voltar" } as const;
 
   return (
@@ -116,7 +116,7 @@ export function Relato({ g, mudar, online }: { g: JaFeitaGuardada; mudar: (v: Pa
               className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded text-ink-subtle hover:text-atrasado"><X className="h-4 w-4" aria-hidden /></button>
           </div>
         ))}
-        {g.audios.length > 0 && !g.fala.trim() && <p className="text-sm text-atencao-texto" data-audio-sem-texto>O áudio não vira texto sozinho. {online ? "Ouça e fale pelo microfone, ou digite." : "Quando o sinal voltar, ouça e dite."}</p>}
+        {g.audios.length > 0 && !g.fala.trim() && <p className="text-sm text-atencao-texto" data-audio-sem-texto>Áudio sem texto. {online ? "Ouça e fale pelo microfone, ou digite." : "Quando o sinal voltar, ouça e dite."}</p>}
       </section>
 
       {modulos.tem("equipamentos") && (

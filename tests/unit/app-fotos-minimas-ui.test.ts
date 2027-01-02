@@ -104,6 +104,7 @@ async function abrir(r: RetratoAtividade, o: { e?: string; permissoes?: Permisso
   await esperarAte(() => vista() === (o.e ? "equipamento" : "os"), "tela aberta");
   await esperar();
 }
+const desmontar = async () => { act(() => root!.unmount()); root = null; caixa.remove(); };
 const salasDoAviso = () => $$("[data-aviso-fotos-minimas] [data-sala-sem-foto]").map((c) => `${texto(c.querySelector("[data-sala-equip]"))}: ${texto(c.querySelector("[data-falta-foto]"))}`);
 
 describe("o contador da OS: P-18, o atendido conta mesmo sem foto; a falta fica embaixo do contador e no chip", () => {
@@ -229,6 +230,35 @@ describe("o Concluir com sala sem foto", () => {
     await clicar($("[data-confirmar-conclusao]"));
     await esperarAte(() => !$("[data-confirmar-conclusao]"), "concluído");
     expect((await fila()).some((o) => o.tipo === "concluir")).toBe(true);
+  });
+  it("uma pergunta só: “Seguir sem foto” no equipamento já responde; o Concluir abre no resumo, com a linha e o “Ver”", async () => {
+    await abrir(retrato({ comAFazer: true }), { e: "e2", role: "ADMIN" });
+    await clicar($("[data-concluir-equipamento]"));
+    await esperarAte(() => !!$("[data-seguir-sem-foto]"), "aviso");
+    await clicar($("[data-seguir-sem-foto]"));
+    await esperarAte(() => $("[data-vista]")?.getAttribute("data-equipamento") === "e4", "foi para a Sala 104");
+    await desmontar();
+    await abrir(retrato(), { role: "ADMIN" });
+    await abrirConcluir();
+    expect($("[data-aviso-fotos-minimas]")).toBeNull();
+    expect(texto($("[data-fotos-puladas]"))).toMatch(/^Sem as fotos mínimas: Sala 102 e Sala 103 ?Ver$/);
+    // "Ver" traz a lista de volta, com os atalhos
+    await clicar($("[data-ver-fotos-puladas]"));
+    expect(salasDoAviso()).toHaveLength(2);
+    await clicar($("[data-concluir-mesmo-assim]"));
+    expect($("[data-confirmar-conclusao]")).toBeTruthy();
+  });
+  it("sem a permissão, a resposta do equipamento não dispensa a trava do fim", async () => {
+    await abrir(retrato({ comAFazer: true }), { e: "e2" });
+    await clicar($("[data-concluir-equipamento]"));
+    await esperarAte(() => !!$("[data-seguir-sem-foto]"), "aviso");
+    await clicar($("[data-seguir-sem-foto]"));
+    await esperarAte(() => $("[data-vista]")?.getAttribute("data-equipamento") === "e4", "foi para a Sala 104");
+    await desmontar();
+    await abrir(retrato());
+    await abrirConcluir();
+    expect(salasDoAviso()).toHaveLength(2);
+    expect($("[data-concluir-mesmo-assim]")).toBeNull();
   });
   it("mínimo 0: o Concluir abre direto no resumo, como antes", async () => {
     await abrir(retrato({ fotosMinimas: { antes: 0, depois: 0 } }));
