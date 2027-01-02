@@ -21,7 +21,7 @@ import {
 } from "@/lib/tecnico/etiqueta-sem-sinal";
 import { registrarEtiquetaDeCampo } from "@/lib/equipamento/alteracoes-campo-server";
 import type { CampoCorrigivel } from "@/lib/equipamento/alteracoes-campo";
-import type { ContextoExecucao } from "@/lib/execucao/contexto";
+import { horaDaGravacao, type ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import { DO_APP } from "@/lib/colaborador/app";
 
@@ -102,7 +102,7 @@ export async function preencherPelaEtiqueta(ctx: ContextoExecucao, equipamentoId
   const valores = campos.map((c) => (c === "capacidade" ? capacidadeGravada(efetivo.capacidade!) : efetivo[c] as string));
   await prisma.osHistorico.create({
     data: {
-      ordemServicoId: ctx.atividade.ordemServico.id, usuarioId, acao: ACAO_ETIQUETA_CAMPO,
+      ordemServicoId: ctx.atividade.ordemServico.id, usuarioId, acao: ACAO_ETIQUETA_CAMPO, criadoEm: horaDaGravacao(ctx),
       detalhes: `${titulo}: ${textoCampos(campos)}${p.destino === "externa" ? " da unidade externa" : ""} (${valores.join(", ")}), lidos da etiqueta depois do cadastro ${DO_APP}.`,
     },
   });

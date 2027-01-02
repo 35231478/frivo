@@ -6,7 +6,7 @@ import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { DO_APP } from "@/lib/colaborador/app";
 import { nomeOuFabricante } from "@/lib/equipamento-descricao";
 import { faltaDaEtiqueta } from "@/lib/tecnico/cadastro-equipamento";
-import type { ContextoExecucao } from "@/lib/execucao/contexto";
+import { horaDaGravacao, type ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import { ACAO_ETIQUETA_ILEGIVEL, CAMPO_ILEGIVEL, ORIGEM_ILEGIVEL, VALOR_ILEGIVEL } from "@/lib/equipamento/etiqueta-ilegivel";
 
@@ -33,7 +33,7 @@ export async function avisarEtiquetaIlegivel(ctx: ContextoExecucao, equipamentoI
     prisma.equipamentoAlteracaoCampo.create({
       data: { empresaId, equipamentoId, campo: CAMPO_ILEGIVEL, valorAntes: null, valorDepois: VALOR_ILEGIVEL, origem: ORIGEM_ILEGIVEL, aplicada: true, situacao: "PENDENTE", porId: usuarioId, ordemServicoId },
     }),
-    prisma.osHistorico.create({ data: { ordemServicoId, usuarioId, acao: ACAO_ETIQUETA_ILEGIVEL, detalhes: `${nomeOuFabricante(eq)} ${DO_APP}.` } }),
+    prisma.osHistorico.create({ data: { ordemServicoId, usuarioId, acao: ACAO_ETIQUETA_ILEGIVEL, detalhes: `${nomeOuFabricante(eq)} ${DO_APP}.`, criadoEm: horaDaGravacao(ctx) } }),
   ]);
   return feito(true);
 }

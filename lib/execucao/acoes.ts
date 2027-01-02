@@ -32,7 +32,7 @@ import { MAX_DOCUMENTO_PERGUNTA, MAX_IMAGENS_PERGUNTA, imagensDaResposta, normal
 import { camposDoArquivo, criarComArquivo, guardar } from "@/lib/arquivos/servidor";
 import { guardarFotoAtendimento } from "@/lib/arquivos/foto-atendimento";
 import { carregarExecucao } from "@/lib/execucao/dados";
-import { itemDoEquipamento, marcarAtendido, travaDiaFuturo, type ContextoExecucao } from "@/lib/execucao/contexto";
+import { horaDaGravacao, itemDoEquipamento, marcarAtendido, travaDiaFuturo, type ContextoExecucao } from "@/lib/execucao/contexto";
 import { validarAudio } from "@/lib/execucao/audio";
 import { itemNaFaixaDoEquipamento } from "@/lib/equipamento/temperatura";
 import { alimentaCalculo, fotoDaFaixa, recalcularCalculadas } from "@/lib/execucao/faixas-server";
@@ -151,7 +151,7 @@ export async function responderItem(ctx: ContextoExecucao, itemId: string, d: Re
     ? fotoDaFaixa(itemNaFaixaDoEquipamento(item, vinculo.equipamento), valor !== undefined ? valor : atual?.valor?.toNumber() ?? null, unidade !== undefined ? unidade : atual?.unidade ?? item.unidade ?? null)
     : {};
 
-  const agora = new Date();
+  const agora = horaDaGravacao(ctx);
   const r = await prisma.checklistResposta.upsert({
     where: { atividadeId_equipamentoId_itemId: { atividadeId, equipamentoId, itemId } },
     create: {
@@ -169,7 +169,7 @@ export async function responderItem(ctx: ContextoExecucao, itemId: string, d: Re
     },
     select: { itemId: true, status: true, observacao: true, valor: true, unidade: true, foraDaFaixa: true },
   });
-  if (r.status || r.observacao || r.valor !== null) await marcarAtendido(vinculo);
+  if (r.status || r.observacao || r.valor !== null) await marcarAtendido(vinculo, horaDaGravacao(ctx));
   // Insuflamento, retorno (ou água): o ΔT do equipamento se refaz
   const calculadas = alimentaCalculo(grandeza) && (valor !== undefined || status !== undefined || unidade !== undefined)
     ? await recalcularCalculadas({ empresaId: ctx.empresaId, atividadeId, equipamentoId, tipoEquipamentoId: vinculo.equipamento.tipoEquipamentoId, usuarioId: ctx.usuarioId })
@@ -202,12 +202,12 @@ export async function gravarAudio(ctx: ContextoExecucao, itemId: string, dataUrl
     where: chave,
     create: {
       empresaId: ctx.empresaId, atividadeId, equipamentoId, itemId, textoItem: item.texto, audioUrl,
-      respondidoPorId: ctx.usuarioId, respondidoEm: new Date(),
+      respondidoPorId: ctx.usuarioId, respondidoEm: horaDaGravacao(ctx),
     },
-    update: { audioUrl, respondidoPorId: ctx.usuarioId, respondidoEm: new Date(), ...guardaPrimeiro(atual, ctx.usuarioId) },
+    update: { audioUrl, respondidoPorId: ctx.usuarioId, respondidoEm: horaDaGravacao(ctx), ...guardaPrimeiro(atual, ctx.usuarioId) },
     select: { id: true, itemId: true },
   });
-  if (audioUrl) await marcarAtendido(vinculo);
+  if (audioUrl) await marcarAtendido(vinculo, horaDaGravacao(ctx));
   await espelharChecklistDaAtividade(prisma, ctx.empresaId, atividadeId);
   return ok({ itemId: r.itemId, audioId: audioUrl ? r.id : null, feito: vinculo.feito });
 }
@@ -238,13 +238,13 @@ export async function tudoOk(ctx: ContextoExecucao) {
   const comStatus = new Set(respostas.filter((r) => r.status).map((r) => r.itemId));
   const marcar = itens.filter((i) => !comStatus.has(i.id));
   const gravadas = new Map(respostas.map((r) => [r.itemId, r]));
-  const agora = new Date();
+  const agora = horaDaGravacao(ctx);
   await prisma.$transaction(marcar.map((i) => prisma.checklistResposta.upsert({
     where: { atividadeId_equipamentoId_itemId: { atividadeId, equipamentoId, itemId: i.id } },
     create: { empresaId: ctx.empresaId, atividadeId, equipamentoId, itemId: i.id, textoItem: i.texto, status: "OK", respondidoPorId: ctx.usuarioId, respondidoEm: agora },
     update: { status: "OK", textoItem: i.texto, respondidoPorId: ctx.usuarioId, respondidoEm: agora, ...guardaPrimeiro(gravadas.get(i.id), ctx.usuarioId) },
   })));
-  if (marcar.length) await marcarAtendido(vinculo);
+  if (marcar.length) await marcarAtendido(vinculo, horaDaGravacao(ctx));
   if (marcar.length) await espelharChecklistDaAtividade(prisma, ctx.empresaId, atividadeId);
   return ok({ marcados: marcar.map((i) => i.id), feito: vinculo.feito });
 }
@@ -328,7 +328,7 @@ export async function responderFormulario(ctx: ContextoExecucao, d: z.infer<type
   if (!valor.ok) return valor;
   const { resposta, arquivoUrl } = valor.dados;
 
-  const agora = new Date();
+  const agora = horaDaGravacao(ctx);
   // Grava na tabela de hoje (o relatório, o PMOC e o desempenho leem dela) e, com a cópia feita, no modelo novo
   const r = await prisma.$transaction(async (tx) => {
     const gravada = await tx.respostaFormularioEquipamento.upsert({
@@ -347,7 +347,7 @@ export async function responderFormulario(ctx: ContextoExecucao, d: z.infer<type
     await espelharResposta(tx, ctx.empresaId, { ...gravada, atividadeId, equipamentoId, formularioId, usuarioId: ctx.usuarioId });
     return { campoId: gravada.campoId, resposta: gravada.resposta, arquivoUrl: gravada.arquivoUrl };
   });
-  if ((r.resposta ?? "").trim() || r.arquivoUrl) await marcarAtendido(vinculo);
+  if ((r.resposta ?? "").trim() || r.arquivoUrl) await marcarAtendido(vinculo, horaDaGravacao(ctx));
   return ok({ ...r, feito: vinculo.feito });
 }
 
@@ -369,7 +369,7 @@ export async function responderFormularioDaAtividade(ctx: ContextoExecucao, d: z
   const valor = conferirResposta(campo.tipo, d);
   if (!valor.ok) return valor;
   const { resposta, arquivoUrl } = valor.dados;
-  const quem = { respondidoEm: new Date(), respondidoPorId: ctx.usuarioId };
+  const quem = { respondidoEm: horaDaGravacao(ctx), respondidoPorId: ctx.usuarioId };
   const r = await prisma.$transaction(async (tx) => {
     const gravada = await tx.atividadeResposta.upsert({
       where: { atividadeId_campoId: { atividadeId, campoId } },
@@ -426,12 +426,12 @@ export async function adicionarFoto(ctx: ContextoExecucao, d: FotoEntrada) {
     const foto = await criarComArquivo(guardada.guardados, () => prisma.fotoAtendimento.create({
       data: {
         empresaId: ctx.empresaId, atividadeId, equipamentoId, itemId, momento: d.momento ?? null, clientId: d.clientId ?? null,
-        ...guardada.campos, criadoPorId: ctx.usuarioId, ...(d.problema && { problema: true }),
+        ...guardada.campos, criadoPorId: ctx.usuarioId, criadoEm: horaDaGravacao(ctx), ...(d.problema && { problema: true }),
       },
       select,
     }));
     // Item 9: a foto do problema é da situação, que não marca o equipamento como atendido (o mesmo no aparelho)
-    if (!d.problema) await marcarAtendido(vinculo);
+    if (!d.problema) await marcarAtendido(vinculo, horaDaGravacao(ctx));
     // PMOC: a foto do item vai junto para a ocorrência automática (enquanto o escritório não mexeu nela)
     if (itemId) await semDerrubar("foto", () => sincronizarOcorrenciaDaResposta({ empresaId: ctx.empresaId, atividadeId, equipamentoId, itemId, usuarioId: ctx.usuarioId, canal: ctx.canal }));
     // a foto do item vai para "arquivos" da resposta no modelo novo
@@ -516,14 +516,14 @@ export async function adicionarFotoOs(ctx: ContextoExecucao, d: z.infer<typeof f
       data: {
         ordemServicoId: osId, atividadeId: ctx.atividade.id, equipamentoId: d.equipamentoId, legenda,
         nome: v.arquivo.nome, tipo: v.arquivo.tipo, tamanho: v.arquivo.tamanho, ...camposDoArquivo(g, v.arquivo.conteudo),
-        criadoPorId: ctx.usuarioId, clientId: d.clientId ?? null,
+        criadoPorId: ctx.usuarioId, clientId: d.clientId ?? null, criadoEm: horaDaGravacao(ctx),
         ...(d.origem === ORIGEM_GALERIA && { origem: ORIGEM_GALERIA, tiradaEm: d.tiradaEm ? new Date(d.tiradaEm) : null }),
       },
       select,
     }));
     const daGaleria = d.origem === ORIGEM_GALERIA ? ", da galeria do celular" : "";
     await prisma.osHistorico.create({
-      data: { ordemServicoId: osId, usuarioId: ctx.usuarioId, acao: "Foto adicionada", detalhes: `${legenda ? `${legenda} — ` : ""}${referencia} (${NOME_APP}${daGaleria})` },
+      data: { ordemServicoId: osId, usuarioId: ctx.usuarioId, acao: "Foto adicionada", detalhes: `${legenda ? `${legenda} — ` : ""}${referencia} (${NOME_APP}${daGaleria})`, criadoEm: horaDaGravacao(ctx) },
     });
     return ok(foto, 201);
   } catch (e) {
@@ -573,7 +573,7 @@ export async function classificarFotosOs(ctx: ContextoExecucao, d: z.infer<typeo
   await prisma.osAnexo.updateMany({ where: { id: { in: fotos.map((f) => f.id) } }, data: { equipamentoId: d.equipamentoId, legenda } });
   const n = fotos.length;
   await prisma.osHistorico.create({
-    data: { ordemServicoId: osId, usuarioId: ctx.usuarioId, acao: "Fotos classificadas", detalhes: `${n === 1 ? "1 foto" : `${n} fotos`}: ${legenda ? `${legenda} — ` : ""}${referencia} ${DO_APP}` },
+    data: { ordemServicoId: osId, usuarioId: ctx.usuarioId, acao: "Fotos classificadas", detalhes: `${n === 1 ? "1 foto" : `${n} fotos`}: ${legenda ? `${legenda} — ` : ""}${referencia} ${DO_APP}`, criadoEm: horaDaGravacao(ctx) },
   });
   return ok({ classificadas: n });
 }
@@ -592,7 +592,7 @@ export async function removerFotoOs(ctx: ContextoExecucao, ref: { fotoId?: strin
   // Só o id de volta: sem select, o delete devolve a linha inteira, com a foto (fotos fora do banco, parte b)
   await prisma.osAnexo.delete({ where: { id: foto.id }, select: { id: true } });
   await prisma.osHistorico.create({
-    data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Foto excluída", detalhes: `${foto.legenda ?? "Foto"} ${DO_APP}` },
+    data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Foto excluída", detalhes: `${foto.legenda ?? "Foto"} ${DO_APP}`, criadoEm: horaDaGravacao(ctx) },
   });
   return ok({ removidas: 1 });
 }
@@ -615,10 +615,10 @@ export async function marcarEquipamento(ctx: ContextoExecucao, d: z.infer<typeof
   const r = await prisma.atividadeEquipamento.update({
     where: { id: vinculo.id },
     data: {
-      ...(feito !== undefined && { feito, feitoEm: feito ? (vinculo.feito ? undefined : new Date()) : null }),
+      ...(feito !== undefined && { feito, feitoEm: feito ? (vinculo.feito ? undefined : horaDaGravacao(ctx)) : null }),
       ...(observacao !== undefined && { observacao }),
       // Escreveu uma observação: o equipamento passa a contar como atendido
-      ...(feito === undefined && observacao && !vinculo.feito && { feito: true, feitoEm: new Date() }),
+      ...(feito === undefined && observacao && !vinculo.feito && { feito: true, feitoEm: horaDaGravacao(ctx) }),
     },
     select: { feito: true, observacao: true },
   });
@@ -649,7 +649,7 @@ export async function vincularEquipamentos(ctx: ContextoExecucao, equipamentoIds
     const eqs = await prisma.equipamento.findMany({ where: { id: { in: novos }, empresaId: ctx.empresaId }, select: { nome: true, marca: true, modelo: true } });
     await prisma.osHistorico.create({ data: {
       ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Equipamento incluído pelo técnico (QR Code)",
-      detalhes: `"${ctx.atividade.titulo}": ${eqs.map(nomeEquipamento).join("; ")} ${DO_APP}`.slice(0, 1000),
+      detalhes: `"${ctx.atividade.titulo}": ${eqs.map(nomeEquipamento).join("; ")} ${DO_APP}`.slice(0, 1000), criadoEm: horaDaGravacao(ctx),
     } });
   }
   return ok({ vinculados: validos });
@@ -678,7 +678,7 @@ export async function vincularPorQr(ctx: ContextoExecucao, valorLido: string) {
   const nome = nomeEquipamento(eq);
   const vinculo = await prisma.atividadeEquipamento.findFirst({ where: { atividadeId, equipamentoId }, select: { id: true } });
   if (vinculo) {
-    await prisma.atividadeEquipamento.update({ where: { id: vinculo.id }, data: { feito: true, feitoEm: new Date() } });
+    await prisma.atividadeEquipamento.update({ where: { id: vinculo.id }, data: { feito: true, feitoEm: horaDaGravacao(ctx) } });
     return ok({ ok: true, vinculado: false, vinculoId: vinculo.id, equipamentoId, nome });
   }
   if (eq.unidade?.clienteId !== ctx.atividade.ordemServico.clienteId) return erro(409, `O ${nome} é de outro cliente: não entra nesta OS.`);
@@ -688,7 +688,7 @@ export async function vincularPorQr(ctx: ContextoExecucao, valorLido: string) {
   if (!conf.ok) return erro(conf.status, conf.erro, { conflitos: conf.conflitos });
   const novo = await prisma.atividadeEquipamento.upsert({
     where: { atividadeId_equipamentoId: { atividadeId, equipamentoId } },
-    create: { atividadeId, equipamentoId, feito: true, feitoEm: new Date(), ...(ctx.canal === "app" && { vinculadoEmCampoPorId: ctx.usuarioId }) },
+    create: { atividadeId, equipamentoId, feito: true, feitoEm: horaDaGravacao(ctx), ...(ctx.canal === "app" && { vinculadoEmCampoPorId: ctx.usuarioId }) },
     update: { feito: true },
     select: { id: true },
   });
@@ -753,7 +753,7 @@ export async function salvarAdicional(ctx: ContextoExecucao, d: z.infer<typeof a
       : await prisma.servicoAdicional.create({
         data: {
           ...dados, empresaId: ctx.empresaId, ordemServicoId: ctx.atividade.ordemServico.id, atividadeId: ctx.atividade.id,
-          clientId: d.clientId ?? null, criadoPorId: ctx.usuarioId,
+          clientId: d.clientId ?? null, criadoPorId: ctx.usuarioId, criadoEm: horaDaGravacao(ctx),
         },
         select: selectAdicional,
       });
@@ -802,7 +802,7 @@ export async function fotoAdicional(ctx: ContextoExecucao, d: z.infer<typeof fot
   try {
     // Se a linha não for criada, os arquivos recém-enviados são apagados (nada fica órfão no armazenamento)
     const f = await criarComArquivo(guardada.guardados, () => prisma.servicoAdicionalFoto.create({
-      data: { empresaId: ctx.empresaId, servicoId: s.id, ...guardada.campos, clientId: d.clientId ?? null, criadoPorId: ctx.usuarioId },
+      data: { empresaId: ctx.empresaId, servicoId: s.id, ...guardada.campos, clientId: d.clientId ?? null, criadoPorId: ctx.usuarioId, criadoEm: horaDaGravacao(ctx) },
       select,
     }));
     return ok({ ...f, servicoId: s.id }, 201);
@@ -848,7 +848,7 @@ export async function iniciarAtividade(ctx: ContextoExecucao, relogio: { em?: st
     // histórico da OS). Sem isto, a OS concluía sem ninguém fazer o equipamento, e o feito saía com "precisa voltar"
     await prisma.atividadeEquipamento.updateMany({ where: { atividadeId: ctx.atividade.id, feito: false, observacao: { startsWith: PREFIXO_NAO_CONCLUIDA } }, data: { observacao: null } });
     await prisma.osHistorico.create({
-      data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Status da atividade alterado", detalhes: `"${ctx.atividade.titulo}": AGENDADA → EM_ANDAMENTO ${DO_APP}` },
+      data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Status da atividade alterado", detalhes: `"${ctx.atividade.titulo}": AGENDADA → EM_ANDAMENTO ${DO_APP}`, criadoEm: iniciadaEm },
     });
     // Reserva do "Cheguei": quem começou a atividade sem tocar em "Cheguei" compareceu agora
     await marcarComparecimento(prisma, ctx.atividade.ordemServico.id, horarioDoToque(relogio.em, Date.now(), relogio.agoraAparelho).registradoEm);
@@ -856,7 +856,7 @@ export async function iniciarAtividade(ctx: ContextoExecucao, relogio: { em?: st
   ctx.atividade.status = "EM_ANDAMENTO";
   // D10: congela o modelo de checklist de cada tipo de equipamento desta atividade (a OS não troca de checklist no meio)
   if (count) await congelarModelosAoIniciar(ctx.empresaId, ctx.atividade.id);
-  if (count) await sincronizarStatusOs(ctx.atividade.ordemServico.id, ctx.empresaId, ctx.usuarioId);
+  if (count) await sincronizarStatusOs(ctx.atividade.ordemServico.id, ctx.empresaId, ctx.usuarioId, iniciadaEm);
   return ok({ status: "EM_ANDAMENTO" });
 }
 
@@ -940,15 +940,15 @@ export async function concluirAtividade(ctx: ContextoExecucao, d: z.infer<typeof
   await congelarAoConcluir(ctx.empresaId, atividade.id, ctx.usuarioId)
     .catch((e) => { console.error("[projetos] custo por hora não congelado", e); return false; });
   await prisma.osHistorico.create({
-    data: { ordemServicoId: atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Status da atividade alterado", detalhes: `"${atividade.titulo}": ${atividade.status} → CONCLUIDA` },
+    data: { ordemServicoId: atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Status da atividade alterado", detalhes: `"${atividade.titulo}": ${atividade.status} → CONCLUIDA`, criadoEm: toque },
   });
   if (d.terminoEm || informado) {
-    await prisma.osHistorico.create({ data: { ordemServicoId: atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Horário de término informado", detalhes: `"${atividade.titulo}": ${historicoTermino(concluidaEm, toque)}` } });
+    await prisma.osHistorico.create({ data: { ordemServicoId: atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Horário de término informado", detalhes: `"${atividade.titulo}": ${historicoTermino(concluidaEm, toque)}`, criadoEm: toque } });
   }
   atividade.status = "CONCLUIDA";
   // F (Pronto pra janeiro 2): a última atividade aberta concluída marca os itens da OS como executados (o escritório desmarca)
   await marcarItensAoConcluirUltima(ctx.empresaId, atividade.ordemServico.id, ctx.usuarioId, concluidaEm);
-  await sincronizarStatusOs(atividade.ordemServico.id, ctx.empresaId, ctx.usuarioId);
+  await sincronizarStatusOs(atividade.ordemServico.id, ctx.empresaId, ctx.usuarioId, toque);
   // Projetos (O-2): a quantidade executada que o técnico informou ao concluir vai para a obra (a trilha diz que veio do
   // campo). Depois da conclusão e sem travá-la: obra inativa, módulo desligado ou OS fora de obra só não registram.
   if (d.quantidadeObra !== undefined && d.quantidadeObra !== null) {

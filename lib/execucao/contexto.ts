@@ -41,7 +41,12 @@ export interface ContextoExecucao {
   saiu?: boolean;
   /** N9: a atividade foi concluída enquanto quem grava estava sem sinal */
   atrasada?: boolean;
+  /** A hora do toque no aparelho (a fila pode chegar horas depois); ausente = gravado agora, no escritório */
+  momento?: Date;
 }
+
+/** A hora do que está sendo gravado: a do toque no aparelho ou, sem ela, agora */
+export const horaDaGravacao = (ctx: Pick<ContextoExecucao, "momento">): Date => ctx.momento ?? new Date();
 
 /** 23/12: por quantos dias a gravação guardada no celular do técnico trocado ainda entra */
 export const DIAS_DEPOIS_DA_TROCA = 3;
@@ -166,9 +171,9 @@ export async function contextoExecucao(osId: string, atividadeId: string, equipa
 }
 
 /** Respondeu algo do equipamento: ele passa a contar como ATENDIDO nesta atividade. */
-export async function marcarAtendido(vinculo: { id: string; feito: boolean }) {
+export async function marcarAtendido(vinculo: { id: string; feito: boolean }, quando: Date = new Date()) {
   if (vinculo.feito) return;
-  await prisma.atividadeEquipamento.update({ where: { id: vinculo.id }, data: { feito: true, feitoEm: new Date() } });
+  await prisma.atividadeEquipamento.update({ where: { id: vinculo.id }, data: { feito: true, feitoEm: quando } });
   vinculo.feito = true;
 }
 

@@ -17,7 +17,7 @@ import {
   ACAO_MATERIAL_SUGERIDO, detalheMaterialSugerido, type MaterialPadraoRetrato, type PrevistoSemEquipamento, type RegraMaterialPadrao,
 } from "@/lib/tecnico/material-padrao";
 import { modoMateriais, previstoAoConcluir } from "@/lib/tecnico/materiais-concluir";
-import type { ContextoExecucao } from "@/lib/execucao/contexto";
+import { horaDaGravacao, type ContextoExecucao } from "@/lib/execucao/contexto";
 import { porDaLinha } from "@/lib/materiais/regras";
 
 /**
@@ -160,7 +160,7 @@ export async function registrarMaterialSugerido(ctx: ContextoExecucao): Promise<
   const linhas = await previstoDaAtividade(ctx);
   if (!linhas.length) return false;
   await prisma.osHistorico.create({
-    data: { ordemServicoId: atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: ACAO_MATERIAL_SUGERIDO, detalhes: detalheMaterialSugerido(atividade.titulo, linhas).slice(0, 4000) },
+    data: { ordemServicoId: atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: ACAO_MATERIAL_SUGERIDO, detalhes: detalheMaterialSugerido(atividade.titulo, linhas).slice(0, 4000), criadoEm: horaDaGravacao(ctx) },
   });
   return true;
 }

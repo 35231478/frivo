@@ -55,6 +55,7 @@ import { concluirSemEquipamento } from "@/lib/execucao/concluir-sem-equipamento"
 import { motivoSemEquipamentoSchema } from "@/lib/os/sem-equipamento";
 import { lerAoResponderTecnico } from "@/lib/chat/pessoas-servidor";
 import { conferirSimultanea } from "@/lib/execucao/simultaneas-server";
+import { momentoDaConclusao } from "@/lib/os/conclusao-atividade";
 import { precisaOrcamentoSchema } from "@/lib/tecnico/precisa-orcamento";
 import { acompanhanteSchema } from "@/lib/tecnico/acompanhante";
 import { gravarAcompanhante } from "@/lib/execucao/acompanhante";
@@ -399,6 +400,8 @@ async function aplicar(ator: Ator, op: Operacao, lote: OpcoesLote, visto: { ctx?
   if (!ctx.ok) return { ok: false, status: ctx.status, erro: ctx.erro };
   if ((ctx.saiu || ctx.atrasada) && await respondidoPorOutro(ctx, op)) return { ok: true, status: 200, dados: { mantida: true } };
   visto.ctx = ctx;
+  // Sem sinal, a fila chega horas depois: tudo o que esta gravação cria leva a hora do toque no aparelho
+  ctx.momento = momentoDaConclusao({ em: op.em, agoraAparelho: lote.agoraAparelho });
   // OS simultâneas (leva campo, item 18): "A caminho", "Cheguei" e "Retomar" voltam a ocupar o técnico — a regra da
   // empresa é conferida aqui de novo (o aparelho decidiu com o que sabia sem sinal)
   if (op.tipo === "avisoCliente" || op.tipo === "retomar") {
@@ -530,7 +533,7 @@ async function aplicar(ator: Ator, op: Operacao, lote: OpcoesLote, visto: { ctx?
     }
     case "aceite":
       if (lote.podeColherAceite === false) return { ok: false, status: 403, erro: MSG_SEM_PERMISSAO_ACEITE };
-      return aceiteNoLocal(ctx, op.dados, { ip: lote.ip, userAgent: lote.userAgent });
+      return aceiteNoLocal(ctx, op.dados, { ip: lote.ip, userAgent: lote.userAgent }, ctx.momento);
     case "aceiteRecusado":
       if (lote.podeColherAceite === false) return { ok: false, status: 403, erro: MSG_SEM_PERMISSAO_ACEITE };
       return recusaNoLocal(ctx, op.dados, horarioDoToque(op.em, Date.now(), lote.agoraAparelho).registradoEm);
