@@ -16,7 +16,7 @@ import { AnoComSetas, BotaoAtualizar, EscolhaRelatorio } from "@/components/rela
 import { GavetaLancamentosDoValor, ValorClicavel } from "@/components/relatorios/lancamentos-valor";
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
 import { GraficoFluxoMensal } from "@/components/financeiro/grafico-fluxo-mensal";
-import { AlternarVisaoFluxo } from "@/components/financeiro/alternar-visao-fluxo";
+import { AlternarVisaoFluxo, ROTULOS_DA_BARRA } from "@/components/financeiro/alternar-visao-fluxo";
 
 export interface FluxoMensalViewProps {
   ano: number;
@@ -102,7 +102,7 @@ export function FluxoMensalView(p: FluxoMensalViewProps) {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-3 print:hidden" data-barra-fluxo>
+      <div className={cn("flex flex-wrap items-end gap-3 max-md:gap-y-2 print:hidden", ROTULOS_DA_BARRA)} data-barra-fluxo>
         <AnoComSetas ano={p.ano} ir={(ano) => ir({ ano })} />
         <AlternarVisaoFluxo visao="mensal" hrefDiario={hrefFluxoDiario(p.mesDoDiario, contas)} hrefMensal={hrefFluxoMensal(p.ano, contas, p.ver, p.centros)} />
         <SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={(m) => { if (m.contas !== undefined) ir({ contas: m.contas }); }} titulo="Filtrar por conta" />
@@ -111,7 +111,7 @@ export function FluxoMensalView(p: FluxoMensalViewProps) {
         <BotaoAtualizar atualizar={() => iniciar(() => router.refresh())} carregando={carregando} />
       </div>
 
-      <MolduraRelatorio id="fluxo-mensal" titulo="Fluxo de caixa mensal" grupo="Fluxo de caixa" carregando={carregando} exportar={exportar}
+      <MolduraRelatorio id="fluxo-mensal" compacto titulo="Fluxo de caixa mensal" grupo="Fluxo de caixa" carregando={carregando} exportar={exportar}
         sub={p.centros ? "Com filtro de centro de custo, a tabela mostra o resultado do mês, sem o saldo das contas." : undefined}
         grafico={<GraficoFluxoMensal meses={p.meses} ver={p.ver} contasParam={p.contasParam} semSaldo={!!p.centros} />}
         niveis={{ tudoAberto, alternar: () => setAbertos(tudoAberto ? new Set() : new Set(queAbrem)), vazio: !queAbrem.length }}>

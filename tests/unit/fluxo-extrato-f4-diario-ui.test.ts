@@ -128,3 +128,17 @@ describe("F4: a tela do fluxo diário", () => {
     for (const f of ["pdf", "xlsx", "csv"]) expect($(`[data-exportar='${f}']`)?.getAttribute("href")).toBe(`/api/financeiro/fluxo-caixa/exportar?mes=2026-12&contas=inter&formato=${f}`);
   });
 });
+
+describe("02/01: a barra do fluxo numa linha", () => {
+  it("o mês, Diário e Mensal e a conta ficam na mesma barra; o rótulo do mês continua para o leitor de tela", async () => {
+    const { ROTULOS_DA_BARRA } = await import("@/components/financeiro/alternar-visao-fluxo");
+    await montar(base);
+    const rotulo = $("[data-periodo-rotulo-tela]")!;
+    expect(txt(rotulo)).not.toBe("");
+    const barra = rotulo.closest(`[class*="data-seletor-contas"]`)!;
+    expect(barra.querySelector("[data-seletor-contas]")).toBeTruthy();
+    expect(txt(barra)).toContain("Diário");
+    expect(txt(barra)).toContain("Mensal");
+    expect(ROTULOS_DA_BARRA).toContain("[&_[data-periodo-rotulo-tela]]:sr-only");
+  });
+});

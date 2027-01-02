@@ -58,7 +58,7 @@ export function GraficoFluxoDiario({ dias, contasParam }: { dias: DiaFluxo[]; co
       {/* -mt-2 pt-2: a caixa que rola corta o que passa dela, e a primeira marca do eixo saía pela metade */}
       <div className="overflow-x-auto -mx-1 px-1 -mt-2 pt-2">
         <div className="flex gap-2 min-w-[1180px] lg:min-w-[1000px]">
-          <div className="relative h-56 w-14 sm:w-16 shrink-0" aria-hidden="true" data-eixo-y>
+          <div className="relative h-44 w-14 sm:w-16 shrink-0" aria-hidden="true" data-eixo-y>
             {marcas.map((m) => (
               <span key={m} className="absolute right-0 -translate-y-1/2 text-[10px] sm:text-[11px] text-ink-muted tabular-nums whitespace-nowrap" style={{ top: `${y(m)}%` }}>
                 {moedaCurta(m)}
@@ -66,7 +66,7 @@ export function GraficoFluxoDiario({ dias, contasParam }: { dias: DiaFluxo[]; co
             ))}
           </div>
           <div className="flex-1 min-w-0">
-            <div className="relative h-56" onMouseLeave={() => setAtivo(null)}>
+            <div className="relative h-44" onMouseLeave={() => setAtivo(null)}>
               {marcas.map((m) => (
                 <div key={m} className={cn("absolute inset-x-0 border-t", m === 0 ? "border-surface-campo" : "border-surface-linha")} style={{ top: `${y(m)}%` }} />
               ))}
@@ -130,7 +130,7 @@ export function GraficoFluxoDiario({ dias, contasParam }: { dias: DiaFluxo[]; co
       </div>
 
       {/* A legenda no meio, embaixo do gráfico, como no Conta Azul */}
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-ink-muted mt-3" data-legenda>
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-ink-muted mt-2" data-legenda>
         {SERIES.map((s) => (
           <span key={s.id} className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm" style={s.amostra} aria-hidden /> {s.rotulo}</span>
         ))}
