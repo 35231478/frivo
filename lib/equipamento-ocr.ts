@@ -1,3 +1,4 @@
+import { UNIDADES_CAPACIDADE } from "@/lib/equipamento/capacidade";
 import { z } from "zod";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { ErroOcr, chamarClaude, lerDataUrl, texto, umDe } from "@/lib/ocr-ia";
@@ -41,7 +42,7 @@ const SCHEMA_ETIQUETA = {
         numero_serie: texto,
         tipo: umDe(Object.keys(LABELS_TIPO_EQUIPAMENTO)),
         capacidade_valor: texto,
-        capacidade_unidade: umDe(["BTU/h", "TR"]),
+        capacidade_unidade: umDe([...UNIDADES_CAPACIDADE]),
         tensao: texto,
         fase: umDe(["Monofásico", "Bifásico", "Trifásico"]),
         fluido: texto,
@@ -70,7 +71,7 @@ Extraia SOMENTE o que estiver escrito e legível na etiqueta. Regras:
 - Se leu um valor mas há dúvida (letra/dígito borrado, reflexo, parte cortada), preencha e inclua o nome do campo em "duvidosos".
 - "legivel": false se a foto não for de uma etiqueta de equipamento ou estiver ruim demais para ler (borrada, escura, com reflexo, cortada). Nesse caso descreva o problema em "problema_imagem" em português, curto (ex.: "foto borrada", "reflexo sobre o texto", "etiqueta cortada", "não é uma etiqueta"). Se estiver boa, "problema_imagem": null.
 - Normalizações:
-  - capacidade: só o número em "capacidade_valor" (ex.: "12000"; "5" para 5 TR) e a unidade em "capacidade_unidade" ("BTU/h" ou "TR"). Se vier em kW/W de refrigeração, deixe capacidade null e cite em "outras_informacoes".
+  - capacidade: só o número em "capacidade_valor" (ex.: "12000"; "5" para 5 TR) e a unidade em "capacidade_unidade" ("BTU/h", "TR", "HP" ou "kW"). É a capacidade de refrigeração, nunca a potência elétrica. Não converta: copie a unidade da etiqueta. Com mais de uma, prefira BTU/h, depois TR, HP e kW. Só em W ou kcal/h: deixe capacidade null e cite em "outras_informacoes".
   - tensao: no formato "220V" (faixas como "220-240V" viram "220V"; trifásico 380V → "380V").
   - fase: "Monofásico" (1~, 1Ph), "Bifásico" (2~) ou "Trifásico" (3~, 3Ph).
   - fluido: o código do gás refrigerante (ex.: "R410A", "R32", "R22").
@@ -114,7 +115,7 @@ export async function lerEtiqueta(dataUrl: unknown, empresaId?: string): Promise
   const campos = r.data.campos;
   // tipo fora da lista vira null (o schema já restringe; aqui é defesa)
   if (campos.tipo && !(campos.tipo in LABELS_TIPO_EQUIPAMENTO)) campos.tipo = null;
-  if (campos.capacidade_unidade && !["BTU/h", "TR"].includes(campos.capacidade_unidade)) campos.capacidade_unidade = null;
+  if (campos.capacidade_unidade && !(UNIDADES_CAPACIDADE as readonly string[]).includes(campos.capacidade_unidade)) campos.capacidade_unidade = null;
   // Correção T3: a série que só veio no texto livre, com rótulo (S/N, Serial, Nº de série…) — entra como duvidosa
   const serieNoTexto = campos.numero_serie ? null : serieDoTexto(r.data.outras_informacoes);
   if (serieNoTexto) { campos.numero_serie = serieNoTexto; r.data.duvidosos.push("numero_serie"); }

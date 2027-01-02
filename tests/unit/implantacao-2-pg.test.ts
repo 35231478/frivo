@@ -133,7 +133,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 2 — equipamentos (PostgreSQL rea
     expect(r.json).toMatchObject({ criados: 6, atualizados: 0, comErro: 4 });
     const erro = (n: number) => r.json.erros.find((e: any) => e.linha === n).erros.join(" ");
     expect(erro(7)).toMatch(/unidade: “Filial Norte” não existe neste cliente\. Importe a planilha de locais antes/);
-    expect(erro(8)).toMatch(/capacidade: “60” sem unidade. Escreva BTU ou TR/);
+    expect(erro(8)).toMatch(/capacidade: “60” sem unidade. Escreva BTU, TR, HP ou kW/);
     expect(erro(9)).toMatch(/tipo “Tipo antigo” não existe/);
     expect(erro(11)).toMatch(/nenhum cliente com o CPF/);
 

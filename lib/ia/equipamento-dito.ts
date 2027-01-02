@@ -65,7 +65,7 @@ export function equipamentoNaFala(fala: string): { tipo: boolean; marca: boolean
   return {
     tipo: TIPOS.some(([re]) => re.test(t)) || /\b(ar|ares|arzinho|aparelhos?|maquinas?)\b/.test(t),
     marca: t.split(" ").some((p) => marcaDita(p, []) !== null),
-    capacidade: /\b\d+ ?(k|mil|trs?|btus?)\b|\b\d{4,5}\b/.test(t),
+    capacidade: /\b\d+ ?(k|mil|trs?|btus?|hp|kw)\b|\b\d{4,5}\b/.test(t),
   };
 }
 

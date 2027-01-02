@@ -19,7 +19,7 @@ import type { ConhecimentoTipos } from "@/lib/tecnico/tipo-sugestao";
 export const MAX_FOTOS_CADASTRO = 3;
 /** A partir de quantos caracteres a série é conferida (menos que isso dá coincidência demais) */
 export const SERIE_MIN = 3;
-export const UNIDADES_CAPACIDADE = ["BTU/h", "TR"] as const;
+export { UNIDADES_CAPACIDADE } from "@/lib/equipamento/capacidade";
 
 export const MSG_CADASTRO_DESLIGADO = "O cadastro de equipamento pelo app está desligado nesta empresa.";
 export const MSG_SEM_UNIDADE = "Esta OS não tem local: peça ao escritório.";

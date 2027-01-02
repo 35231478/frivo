@@ -56,7 +56,7 @@ Cliente e unidade vêm da OS — **não são pedidos**.
 | Etiqueta do equipamento | Foto opcional. Com sinal, é lida e preenche **só o que estiver vazio** (o que o técnico digitou vale). |
 | Nº de série | Recomendado, não obrigatório. |
 | Marca / modelo | Opcionais. |
-| Capacidade | Opcional (número + BTU/h ou TR). |
+| Capacidade | Opcional (número + BTU/h, TR, HP ou kW). |
 | Setor / ambiente | Opcionais, com sugestão dos que já existem na unidade. |
 | Foto do equipamento | Opcional (vira a capa na ficha). |
 | QR Code | Opcional: ler a etiqueta QR já colada; sem etiqueta, o número é gerado ao salvar. |

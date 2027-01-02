@@ -98,7 +98,7 @@ export async function carregarAlvo(empresaId: string, alvo: Pick<AlvoArt, "artId
     : [];
   const tr = totalTr(equips.map((e) => e.capacidade));
   const sistemas = [...new Set(equips.map((e) => e.tipoEquipamento?.nome ?? LABELS_TIPO_EQUIPAMENTO[e.tipo] ?? e.tipo))];
-  const trTotal = equips.length && tr.tr > 0 ? `${formatarTr(tr.tr)}${tr.semCapacidade ? ` (${plural(tr.semCapacidade, "equipamento", "equipamentos")} sem capacidade cadastrada)` : ""}` : null;
+  const trTotal = equips.length && tr.tr > 0 ? `${formatarTr(tr.tr)}${tr.semCapacidade ? ` (${plural(tr.semCapacidade, "equipamento", "equipamentos")} sem capacidade em BTU/h ou TR)` : ""}` : null;
 
   const termino = item ? (item.termino ?? art.termino) : art.termino;
   const inicio = item ? (item.inicio ?? art.inicio) : art.inicio;

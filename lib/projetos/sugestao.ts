@@ -181,7 +181,7 @@ export function localDoPmoc(d: { unidadeIdObra: string | null; semCobertura: rea
 }
 
 export const textoTotalLocal = (btuh: number) => `Total no local: ${formatarCapacidade(String(btuh))}`;
-export const textoSemCapacidade = (n: number) => `${n} ${n === 1 ? "equipamento sem capacidade cadastrada" : "equipamentos sem capacidade cadastrada"}`;
+export const textoSemCapacidade = (n: number) => `${n} ${n === 1 ? "equipamento sem capacidade em BTU/h ou TR" : "equipamentos sem capacidade em BTU/h ou TR"}`;
 
 /* ───────── o texto e os links ───────── */
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { exemploCapacidade, separarCapacidade, UNIDADES_CAPACIDADE } from "@/lib/equipamento/capacidade";
 import { CamposTemperatura, errosDaTemperatura, temperaturaNoCampo } from "@/components/equipamentos/campos-temperatura";
 import { temFaixaDeTemperatura } from "@/lib/equipamento/temperatura";
 import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
@@ -102,14 +103,12 @@ function toDateInput(date: any): string {
   return date ? chaveDiaCivil(date) : "";
 }
 const dataBR = (d: any): string => formatarData(d);
-const UNIDADES_CAPACIDADE = ["BTU/h", "TR"];
 
-/** Separa "12.000 BTU/h" / "5 TR" em valor + unidade (valores antigos sem unidade = BTU/h). */
-function separarCapacidade(cap?: string | null): { valor: string; unidade: string } {
-  const txt = (cap ?? "").trim();
-  const m = txt.match(/^(.*?)\s*(BTU\/h|BTU|TR)$/i);
-  if (!m) return { valor: txt, unidade: "BTU/h" };
-  return { valor: m[1].trim(), unidade: m[2].toUpperCase() === "TR" ? "TR" : "BTU/h" };
+/** O número com a unidade. O que não foi mexido volta como estava gravado, também o que não dá para separar */
+function capacidadeDoForm(form: { capacidade: string; capacidadeUnidade: string }, gravada?: string | null): string | undefined {
+  const antes = separarCapacidade(gravada);
+  if (gravada?.trim() && form.capacidade === antes.valor && form.capacidadeUnidade === antes.unidade) return gravada;
+  return form.capacidade.trim() ? `${form.capacidade.trim()} ${form.capacidadeUnidade}` : undefined;
 }
 
 function opcoesComValor(base: string[], valor?: string) {
@@ -361,7 +360,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
         numeroSerie: form.numeroSerie.trim() || undefined,
         patrimonio: form.patrimonio || undefined,
         anoFabricacao: form.anoFabricacao || undefined,
-        capacidade: form.capacidade.trim() ? `${form.capacidade.trim()} ${form.capacidadeUnidade}` : undefined,
+        capacidade: capacidadeDoForm(form, initialData?.capacidade),
         fluido: form.fluido || undefined,
         tensao: form.tensao || undefined,
         potencia: form.potencia || undefined,
@@ -556,7 +555,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
           <FormGrid cols={3}>
             <FormField label="Capacidade">
               <div className="flex gap-2">
-                <Input aria-label="Capacidade" value={form.capacidade} onChange={(e) => set("capacidade", e.target.value)} placeholder={form.capacidadeUnidade === "TR" ? "Ex: 5" : "Ex: 12.000"} inputMode="decimal" />
+                <Input aria-label="Capacidade" value={form.capacidade} onChange={(e) => set("capacidade", e.target.value)} placeholder={exemploCapacidade(form.capacidadeUnidade)} inputMode="decimal" />
                 <Select aria-label="Unidade da capacidade" value={form.capacidadeUnidade} onChange={(e) => set("capacidadeUnidade", e.target.value)} className="w-28 shrink-0">
                   {UNIDADES_CAPACIDADE.map((u) => (<option key={u} value={u}>{u}</option>))}
                 </Select>
@@ -803,7 +802,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
                 </FormField>
                 <FormField label="Capacidade térmica">
                   <div className="flex gap-2">
-                    <Input value={form.capacidade} onChange={(e) => set("capacidade", e.target.value)} placeholder={form.capacidadeUnidade === "TR" ? "Ex: 5" : "Ex: 12.000"} inputMode="decimal" />
+                    <Input value={form.capacidade} onChange={(e) => set("capacidade", e.target.value)} placeholder={exemploCapacidade(form.capacidadeUnidade)} inputMode="decimal" />
                     <Select value={form.capacidadeUnidade} onChange={(e) => set("capacidadeUnidade", e.target.value)} className="w-28 shrink-0">
                       {UNIDADES_CAPACIDADE.map((u) => (<option key={u} value={u}>{u}</option>))}
                     </Select>

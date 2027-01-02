@@ -1,5 +1,6 @@
 "use client";
 
+import { exemploCapacidade } from "@/lib/equipamento/capacidade";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, ChevronDown, Copy, Loader2, RefreshCw, ScanLine, WifiOff, X } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
@@ -690,7 +691,7 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
         <div className="space-y-1">
           <span className={rotulo}>Capacidade</span>
           <div className="grid grid-cols-[1fr_7rem] gap-2">
-            <input value={capacidade} onChange={(e) => setCapacidade(e.target.value.replace(/[^\d.,]/g, ""))} maxLength={12} inputMode="decimal" aria-label="Capacidade" data-capacidade placeholder="Ex.: 12000" className={campo} />
+            <input value={capacidade} onChange={(e) => setCapacidade(e.target.value.replace(/[^\d.,]/g, ""))} maxLength={12} inputMode="decimal" aria-label="Capacidade" data-capacidade placeholder={exemploCapacidade(unidadeCap)} className={campo} />
             <select value={unidadeCap} onChange={(e) => setUnidadeCap(e.target.value)} aria-label="Unidade da capacidade" className={campo}>
               {UNIDADES_CAPACIDADE.map((u) => <option key={u} value={u}>{u}</option>)}
             </select>

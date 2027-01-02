@@ -4,6 +4,7 @@
  * Item 12 (2ª rodada, A31): os campos da UNIDADE EXTERNA — um bloco só, usado no cadastro em campo (T3, split 1 para 1)
  * e na tela da unidade externa depois do cadastro (components/tecnico/unidade-externa).
  */
+import { exemploCapacidade } from "@/lib/equipamento/capacidade";
 import { cn } from "@/lib/utils";
 import { ESCOLHIDO } from "@/components/tecnico/escolha";
 import { FLUIDOS_SUGERIDOS, UNIDADES_CAP_EXTERNA, type FormExterna } from "@/lib/tecnico/unidade-externa";
@@ -37,7 +38,7 @@ export function CamposDaExterna({ form, onChange, locais }: { form: FormExterna;
         <span className={rotulo}>Capacidade</span>
         <div className="grid grid-cols-[1fr_7rem] gap-2">
           <input value={form.capacidade} onChange={(ev) => onChange({ ...form, capacidade: ev.target.value.replace(/[^\d.,]/g, "") })} maxLength={12} inputMode="decimal"
-            aria-label="Capacidade da unidade externa" data-externa-capacidade placeholder="Ex.: 36000" className={campo} />
+            aria-label="Capacidade da unidade externa" data-externa-capacidade placeholder={exemploCapacidade(form.unidadeCap)} className={campo} />
           <select value={form.unidadeCap} onChange={mudar("unidadeCap")} aria-label="Unidade da capacidade da unidade externa" className={campo}>
             {UNIDADES_CAP_EXTERNA.map((u) => <option key={u} value={u}>{u}</option>)}
           </select>

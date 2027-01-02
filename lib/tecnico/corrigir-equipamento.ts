@@ -69,13 +69,7 @@ export function valoresDoEquipamento(e: EquipamentoInfo): ValoresCorrecao {
   };
 }
 
-/** "12000 BTU/h" → { valor: "12000", unidade: "BTU/h" }; o que não dá para separar: o texto inteiro no valor */
-export function separarCapacidade(cap: string | null | undefined): { valor: string; unidade: "BTU/h" | "TR" } {
-  const txt = (cap ?? "").trim();
-  const m = /^([\d.,]+)\s*(BTU\/h|BTU|TR)?$/i.exec(txt);
-  if (!m) return { valor: txt, unidade: "BTU/h" };
-  return { valor: m[1], unidade: (m[2] ?? "").toUpperCase() === "TR" ? "TR" : "BTU/h" };
-}
+export { separarCapacidade } from "@/lib/equipamento/capacidade";
 
 /**
  * O que muda de fato, pela regra do servidor (mudancasDaCorrecao: maiúsculas, acentos e espaços não contam; marca,
