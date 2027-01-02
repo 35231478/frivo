@@ -26,8 +26,8 @@ describe("auditoria Field, lote 3", () => {
     const p = ler("app/(dashboard)/orcamentos/page.tsx");
     expect(p).not.toContain("<AcoesLinhaOrcamento");
     expect(p).not.toContain("<InativarRegistro");
-    expect(p).toContain("<AcoesDaNegociacao linha={linhaDaAcao(o)} />");
-    expect(p).toContain("<AcoesDaNegociacao linha={linhaDaAcao(o)} cartao />");
+    expect(p).toContain("<AcoesDaNegociacao linha={linhaDaAcao(o)} retornos={vendoRetornos} />");
+    expect(p).toContain("<AcoesDaNegociacao linha={linhaDaAcao(o)} cartao retornos={vendoRetornos} />");
     expect(p).toContain('{ id: "acoes", titulo: "Ações", fixa: true');
     const painel = ler("components/orcamento/painel-orcamento.tsx");
     expect(painel).toContain("Gerar PDF ou imprimir");

@@ -11,6 +11,8 @@ export interface LinhaNegociacao {
   proposta: boolean;
   /** O desconto acima do limite: a situação e por que esta pessoa não decide (null = sem desconto a decidir) */
   desconto?: { situacao: SituacaoDesconto; naoDecide: string | null } | null;
+  /** Enviado e sem resposta: o próximo retorno (sem data, `em` nulo); null = não cabe retorno */
+  retorno?: { em: string | null; nota: string | null } | null;
 }
 /** Por que nada sai para o cliente (null = sai) */
 export const travaDaLinha = (l: Pick<LinhaNegociacao, "desconto">) => travaDoDesconto({ descontoAprovacao: l.desconto?.situacao });

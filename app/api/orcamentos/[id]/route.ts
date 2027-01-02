@@ -17,6 +17,7 @@ import { camposDaVenda, conferirVenda } from "@/lib/orcamentos/venda-server";
 import { camposCondicoes, montarValoresOrcamento, montarCamposProposta } from "@/lib/orcamento-helpers";
 import { nomeDoOrcamento } from "@/lib/orcamentos/nome-server";
 import { validarDestinatario } from "@/lib/orcamentos/padroes-server";
+import { retornoAoEnviar } from "@/lib/orcamentos/retorno-server";
 import { CICLO_RECOMECA, MOTIVO_RECUSA_MAX, msgEnvioVencido, podeMudarStatus } from "@/lib/orcamentos/ciclo";
 import { diaCivilPassou } from "@/lib/fuso";
 import { guardarAntesDeReabrir } from "@/lib/orcamentos/versoes-server";
@@ -127,6 +128,7 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
       data: {
         status: novo as typeof existente.status,
         ...(novo === "ENVIADO" && (existente.status === "REPROVADO" ? { ...CICLO_RECOMECA, enviadoEm: agora } : { enviadoEm: existente.enviadoEm ?? agora })),
+        ...(novo === "ENVIADO" && await retornoAoEnviar(existente, agora)),
         // Voltar para rascunho (para corrigir e reenviar): o ciclo recomeça; a linha do tempo guarda o histórico
         ...(novo === "RASCUNHO" && CICLO_RECOMECA),
         ...(novo === "CANCELADO" && { lembretesAtivos: false }),

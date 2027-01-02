@@ -5,7 +5,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { buildPublicUrl, buildMailtoLink } from "@/lib/orcamento-helpers";
-import { contatosDoAssunto } from "@/lib/cliente/contato-marcado";
+import { retornoAoEnviar, whatsappDoOrcamento } from "@/lib/orcamentos/retorno-server";
 import { whatsappLink } from "@/lib/utils";
 import { emailConfigAtiva, enviarOrcamento, orcamentoTemEmail } from "@/lib/email";
 import { numeroFormalOrcamento } from "@/lib/orcamentos/proposta";
@@ -62,13 +62,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const contato = orcamento.contatoCliente?.ativo === false ? null : orcamento.contatoCliente;
   const emailDest = contato?.email || orcamento.cliente.email || "";
   const mailtoUrl = emailDest ? buildMailtoLink(emailDest, empresaNome, `Nº ${numero}`, publicUrl) : null;
-  let telefone = contato?.whatsapp || contato?.telefone || "", quemRecebe = contato?.nome ?? null;
-  if (!telefone) {
-    const { whatsapp, principal } = await contatosDoAssunto(orcamento.clienteId, "ORCAMENTOS", { unidadeId: orcamento.unidadeId });
-    const reserva = whatsapp?.numero ?? principal?.whatsapp ?? principal?.telefone;
-    if (reserva) { telefone = reserva; quemRecebe = (whatsapp ?? principal)!.nome; }
-    else telefone = orcamento.cliente.celular || orcamento.cliente.telefone || "";
-  }
+  const { telefone, quemRecebe } = await whatsappDoOrcamento(orcamento);
   const ola = saudacao(quemRecebe);
   const msgWhats =
     `${ola}\n\nSegue o ${venda ? "pedido de venda" : "orçamento"} Nº ${numero} de ${empresaNome}:\n${publicUrl}` +
@@ -94,6 +88,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       ...(!venda && { status: "ENVIADO" }),
       // O recusado que sai de novo é um ciclo novo; o reenvio do que ainda espera resposta guarda a 1ª data
       ...(orcamento.status === "REPROVADO" ? { ...CICLO_RECOMECA, enviadoEm: new Date() } : { enviadoEm: orcamento.enviadoEm ?? new Date() }),
+      ...(!venda && await retornoAoEnviar(orcamento)),
     },
   }).catch((e) => { if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") return null; throw e; });
   if (!atualizado) return NextResponse.json({ erro: "O orçamento mudou agora há pouco. Atualize a página." }, { status: 409 });

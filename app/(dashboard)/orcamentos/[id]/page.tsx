@@ -50,6 +50,7 @@ import { ContratanteOrcamento, MarcadoresOrcamento } from "@/components/orcament
 import { PainelOrcamento } from "@/components/orcamento/painel-orcamento";
 import { rotuloCondicaoPagamento, rotuloTipoDeVenda } from "@/lib/orcamentos/condicao-pagamento";
 import { PilulaEtapa } from "@/components/orcamento/ciclo-orcamento";
+import { CartaoRetorno } from "@/components/orcamento/retorno-orcamento";
 import { AvisoAjustePedido } from "@/components/orcamento/aviso-ajuste-pedido";
 import { AvisoRecusado } from "@/components/orcamento/aviso-recusado";
 import { ajusteEmAberto } from "@/lib/orcamentos/ajuste";
@@ -239,6 +240,10 @@ export default async function OrcamentoDetalhePage({
             {...(situacaoDesconto === "AGUARDANDO"
               ? { por: orcamento.descontoPedidoPor?.nome ?? null, em: orcamento.descontoPedidoEm, observacao: orcamento.descontoPedidoPorId === u.id && podeAprovarDesconto(u) ? naoDecide : null }
               : { por: orcamento.descontoDecididoPor?.nome ?? null, em: orcamento.descontoDecididoEm })} />
+        )}
+        {orcamento.status === "ENVIADO" && (
+          <CartaoRetorno orcamentoId={orcamento.id} codigo={orcamento.codigo} podeEditar={pode(u.permissoes, "orcamentos", "editar", u.role)}
+            retorno={{ em: orcamento.retornoEm?.toISOString() ?? null, nota: orcamento.retornoNota }} />
         )}
         {ajuste && <AvisoAjustePedido ajuste={ajuste} />}
         {etapa === "RECUSADO" && orcamento.recusaMotivo && <AvisoRecusado quem={orcamento.recusadoPor} motivo={orcamento.recusaMotivo} em={orcamento.recusadoEm} />}

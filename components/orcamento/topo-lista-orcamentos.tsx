@@ -18,6 +18,7 @@ import { ROTULO_CARD_ORCAMENTOS } from "@/components/orcamento/orcamentos-period
 import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
 import { URL_SITUACAO_ORCAMENTOS } from "@/lib/financeiro/situacao-orcamentos";
 import { lerLista, type ParamChip } from "@/lib/orcamentos/filtros-chips";
+import { FILTRO_RETORNO, ROTULO_RETORNOS } from "@/lib/orcamentos/retorno";
 import { FILTRO_A_FATURAR, FILTRO_VENCENDO, lerSemResposta } from "@/lib/orcamentos/ciclo";
 import { cn, LABELS_TIPO_ORCAMENTO } from "@/lib/utils";
 import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
@@ -29,7 +30,7 @@ type Opcao = { value: string; label: string };
 export interface ChipDef { param: ParamChip; rotulo: string; opcoes: Opcao[]; busca?: boolean; /** O filtro Cliente: a lista inteira vem quando o painel abre; aqui, só os escolhidos */ clientes?: boolean; /** O que dizer quando ainda não há opção */ vazio?: string }
 
 /** Os parâmetros que não são do painel: o cartão de funil, o atalho Aguardando pedido e os links do sino e das pendências */
-const PARAMS_ATALHOS = ["card", "pedido", "resposta", "validade", "semResposta", "faturar"];
+const PARAMS_ATALHOS = ["card", "pedido", "resposta", "validade", "semResposta", "retorno", "faturar"];
 
 /** Quantas opções a lista desenha de uma vez */
 const TETO_LISTA = 60;
@@ -142,6 +143,7 @@ export function TopoListaOrcamentos({ total, podeCriar, podeVender = podeCriar, 
     ...(sp.get("resposta") === "nova" ? [{ id: "resposta", texto: "Respostas novas do cliente", remover: () => navegar({ resposta: null }) }] : []),
     ...(sp.get("validade") === FILTRO_VENCENDO ? [{ id: "vencendo", texto: diasVencendo != null ? `Vencem em até ${diasVencendo} dias` : "Vencendo", remover: () => navegar({ validade: null }) }] : []),
     ...(lerSemResposta(sp.get("semResposta")) ? [{ id: "sem-resposta", texto: `Sem resposta há ${sp.get("semResposta")} dias`, remover: () => navegar({ semResposta: null }) }] : []),
+    ...(sp.get("retorno") === FILTRO_RETORNO ? [{ id: "retorno", texto: ROTULO_RETORNOS, remover: () => navegar({ retorno: null }) }] : []),
     ...(sp.get("faturar") === FILTRO_A_FATURAR ? [{ id: "faturar", texto: "A faturar", remover: () => navegar({ faturar: null }) }] : []),
   ];
   // "Limpar filtros" tira os filtros e os atalhos; a busca e o período ficam
