@@ -41,6 +41,7 @@ import { FERRAMENTAS_SEMANA } from "@/lib/ia/ferramentas-semana";
 import { FERRAMENTAS_FORMULARIOS } from "@/lib/ia/ferramentas-formularios";
 import { FERRAMENTAS_OS } from "@/lib/ia/ferramentas-os";
 import { FERRAMENTAS_ATRASO } from "@/lib/ia/avisar-atraso-server";
+import { FERRAMENTAS_CHAMADO } from "@/lib/ia/aceitar-chamado-server";
 import { FERRAMENTAS_COMERCIAL } from "@/lib/ia/ferramentas-comercial";
 import { FERRAMENTAS_COMPRA } from "@/lib/ia/ferramentas-compra";
 import { FERRAMENTAS_CADASTRO } from "@/lib/ia/ferramentas-cadastro";
@@ -488,6 +489,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   // Tarefas pelo chat, grupo 2: OS e agenda (lib/ia/ferramentas-os prepara; lib/ia/ferramentas-operacao só lê)
   ...FERRAMENTAS_OS,
   ...FERRAMENTAS_ATRASO,
+  ...FERRAMENTAS_CHAMADO,
   // Orçamento, faturamento, contrato, cadastro e estoque (grupo 3 das tarefas pelo chat)
   ...FERRAMENTAS_COMERCIAL,
   ...FERRAMENTAS_CADASTRO,

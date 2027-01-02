@@ -16,6 +16,8 @@
 import { falaDespesa } from "@/lib/ia/pedido-despesa";
 import { normalizarFala } from "@/lib/ia/contar";
 import { semEntrada } from "@/lib/ia/entrada-da-fala";
+import { PEDE_AVISO_DE_ATRASO } from "@/lib/ia/pedido-atraso";
+import { PEDE_ACEITE } from "@/lib/ia/pedido-chamado";
 import { valoresFalados } from "@/lib/ia/valor-falado";
 import { PEDE_AVISO_DE_ATRASO } from "@/lib/ia/pedido-atraso";
 import { semCapacidade, semPrazoNemMedida } from "@/lib/ia/orcar-fala";
@@ -134,6 +136,7 @@ const PEDIDO: Record<string, Pick<RegExp, "test">> = {
   preparar_troca_tecnico: /\b(tro[ckq]\w*|q?u?em vai|substitu\w*|mud[ae]r?|coloc\w*|poe|bot[ae]r?|mand[ae]r?|no lugar|pass?[ae]r?|assum\w*|deix[ae]r?)\b/,
   preparar_visita: /\b(marc[ao]r?|marqu\w*|agend\w*|encaix\w*|(?:mais uma|outra|nova) vi[sz]ita)\b/,
   preparar_aviso_atraso: PEDE_AVISO_DE_ATRASO,
+  preparar_aceite_chamado: PEDE_ACEITE,
   preparar_cancelamento_visita: /\b(can[cs]el\w*|desmarc\w*|suspend\w*|tir[ae]r?)\b/,
   preparar_ajuste_os: /\b(poe|coloc\w*|bot[ae]r?|mud[ae]r?|alter[ae]r?|deix[ae]r?|pass?[ae]r?|sub[ei]r?|baix[ae]r?|tro[ckq]\w*|aument\w*|estend\w*|prorrog\w*|adi[ae]r?)\b.{0,60}\b(ur[gj]\w*|priori\w*|prazo\w*|critic\w*|emergenc\w*|alta|baixa|normal)\b|\bprioriz\w*|\be urgente\b/,
   // "fecha a OS da padaria", "conclui a 107", "terminei no Sabor da Terra, usei 2 m de tubo", "dá baixa na OS". "Já foi concluída?" não é pedido

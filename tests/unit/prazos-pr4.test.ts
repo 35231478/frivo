@@ -346,6 +346,8 @@ describe("Prazo de atendimento — ninguém calcula nem grava por fora da regra 
     expect(comTexto(/\bsomarHoras\(|\blimitesDoAtendimento\(/)).toEqual([SERVIDOR, MOTOR]);
     // contrato e prioridade definidos: o aceite do chamado, a OS lançada como chamado e a edição da própria OS
     expect(comTexto(/\bfixarLimitesDaOs\(/, [SERVIDOR])).toEqual(["app/api/ordens/[id]/route.ts", "app/api/ordens/route.ts", "app/api/solicitacoes/[id]/aceitar/route.ts"]);
+    // o aceite desfeito devolve os que a solicitação tinha enquanto pendente, e só ele
+    expect(comTexto(/\bdevolverLimitesDaOs\(/, [SERVIDOR])).toEqual(["lib/solicitacoes-aceite-server.ts"]);
     // salvar o contrato (ou gerar um da proposta) troca as promessas — e nunca chama o que mexe em OS
     const salvam = ["app/api/contratos/[id]/route.ts", "app/api/contratos/route.ts", "app/api/orcamentos/[id]/gerar-contrato/route.ts"];
     expect(comTexto(/\bsalvarRegrasDoContrato\(/, [SERVIDOR])).toEqual(salvam);
