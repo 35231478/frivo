@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /** O botão "Trocar técnico" na janela da demissão e na barra da lista de OS sem técnico */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, createElement, type ReactElement } from "react";
+import { act, createElement, type ReactElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
 import { SEM_TECNICO_ATIVO } from "@/lib/despacho/regras";
@@ -75,7 +75,7 @@ describe("trocar técnico das visitas abertas", () => {
     ]);
     await montar(createElement(SelecaoMassaProvider, { entidade: "ordens", idsPagina: ["o1", "o3"], total: 2, children: [
       createElement(CheckboxLinha, { key: 1, id: "o1" }), createElement(CheckboxLinha, { key: 2, id: "o3" }),
-      createElement(BarraAcoesMassa, { key: 3, extra: createElement(TrocarTecnicoDasOs) }),
+      createElement<{ extra: ReactNode }>(BarraAcoesMassa, { key: 3, extra: createElement(TrocarTecnicoDasOs) }),
     ] }));
     for (const c of document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) await act(async () => { c.click(); });
     await esperar();
