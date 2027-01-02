@@ -493,7 +493,7 @@ export default async function OrcamentoDetalhePage({
         aba={aba}
         abas={[{ id: "geral" }, { id: "itens", total: totalComDespesas }, { id: "anexos", total: orcamento.anexos.length }, { id: "historico" }, { id: "os", total: orcamento.ordensServico.length }, { id: "cobranca", total: veFinanceiro || podeFaturar ? Math.max(contasReceber.length, faturamento?.faturas.length ?? 0) : undefined }]}
         topo={{
-          id: orcamento.id, codigo: orcamento.codigo, nome: orcamento.nome, etapa, tokenPublico: orcamento.tokenPublico, podeEditar: podeEditar || podeEditarVenda || podeEditarReabrindo, venda: !!orcamento.dataVenda,
+          id: orcamento.id, codigo: orcamento.codigo, nome: orcamento.nome, etapa, proposta: orcamento.tipo === "PROPOSTA_CONTRATO", tokenPublico: orcamento.tokenPublico, podeEditar: podeEditar || podeEditarVenda || podeEditarReabrindo, venda: !!orcamento.dataVenda,
           contatos: quemAprova, agendarOs, desconto: situacaoDesconto && { situacao: situacaoDesconto, naoDecide }, total: formatarMoeda(valorDaNegociacao(orcamento)),
           atualizadoEm: formatarData(orcamento.atualizadoEm, "dd/MM/yyyy HH:mm"),
         }}

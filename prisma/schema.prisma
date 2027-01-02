@@ -560,6 +560,7 @@ model Empresa {
   orcamentoIaMensagens    OrcamentoIaMensagem[]
   orcamentoIaItens        OrcamentoIaItem[]
   orcamentoPrecoCusto     OrcamentoPrecoCusto?
+  orcamentoModelos OrcamentoModelo[]
   orcamentoEventos        OrcamentoEvento[]
   pedidoCompraEventos     PedidoCompraEvento[]
   pedidoCompraVinculos    PedidoCompraVinculo[]
@@ -6027,6 +6028,23 @@ model OrcamentoPrecoCusto {
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
 
   @@map("orcamento_preco_custo")
+}
+
+/// Modelo de orçamento: os itens, o prazo, as garantias, o não incluso e as normas (lib/orcamentos/modelos). Sem preço
+model OrcamentoModelo {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  nome         String
+  conteudo     Json
+  /// Quem salvou o modelo (id do usuário, sem vínculo: a pessoa pode sair e o modelo fica)
+  criadoPorId  String?  @map("criado_por_id")
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, nome])
+  @@map("orcamento_modelos")
 }
 
 /// Linha do tempo do orçamento: envio (e-mail, WhatsApp, link), visualização, aprovação, recusa,

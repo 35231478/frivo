@@ -91,7 +91,7 @@ export function prazoPorExtenso(meses: number): string {
 
 /** Na ordem: a primeira que casa vale. O que não casa é cadastro ou configuração, que não vence. */
 const POR_NOME: [Assunto, RegExp][] = [
-  ["CADASTROS", /^(Tecnico|Equipe|Usuario|AdmissaoConfig|DocumentoModelo|DesempenhoConfig|DesempenhoTipoRetorno|DesempenhoPerfil|DesempenhoRegra|DesempenhoPremiacao|ComissaoRegra|ComissaoTeto|PmocConfiguracao|OsMarcador|ProjetoModelo|ProjetoModeloEtapa|ProjetoCapituloPadrao|ProjetoComposicao|ProjetoComposicaoItem|OcorrenciaRegra|WhatsappConta|WhatsappModelo|ContaBancaria|CategoriaFinanceira|CentroCusto|DreGrupo|ConciliacaoPreferencia|ConciliacaoAutomacao|NfeSerie|DocumentoEmpresaConfig|ContaReceberRecorrencia|ContaPagarRecorrencia|PedidoCompraRecorrencia(Item)?)$/],
+  ["CADASTROS", /^(Tecnico|Equipe|Usuario|AdmissaoConfig|DocumentoModelo|DesempenhoConfig|DesempenhoTipoRetorno|DesempenhoPerfil|DesempenhoRegra|DesempenhoPremiacao|ComissaoRegra|ComissaoTeto|PmocConfiguracao|OsMarcador|OrcamentoModelo|ProjetoModelo|ProjetoModeloEtapa|ProjetoCapituloPadrao|ProjetoComposicao|ProjetoComposicaoItem|OcorrenciaRegra|WhatsappConta|WhatsappModelo|ContaBancaria|CategoriaFinanceira|CentroCusto|DreGrupo|ConciliacaoPreferencia|ConciliacaoAutomacao|NfeSerie|DocumentoEmpresaConfig|ContaReceberRecorrencia|ContaPagarRecorrencia|PedidoCompraRecorrencia(Item)?)$/],
   ["FOTOS", /^(FotoAtendimento|ServicoAdicionalFoto|OsAnexo)$/],
   ["CHAT", /^(Whatsapp(Conversa|Mensagem|Vinculo|Leitura)|OsComentario.*|Conversa(Leitura|LeituraCanal|Transferencia))$/],
   ["NOTAS", /^(NotaFiscal.*|NotaCompra.*|NotaRecebida|MedicaoNf|NfseRascunho)$/],
