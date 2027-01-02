@@ -5,7 +5,7 @@ import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Ban, CalendarPlus, CheckCircle2, Copy, ExternalLink, Info, PenLine, Pencil, Printer, RotateCcw, Send, Share2, X, XCircle } from "lucide-react";
+import { Ban, CalendarPlus, CheckCircle2, Copy, ExternalLink, FileStack, Info, PenLine, Pencil, Printer, RotateCcw, Send, Share2, X, XCircle } from "lucide-react";
 import { escFechaPainelOs } from "@/lib/os/painel";
 import { CAMADA } from "@/lib/ui/camadas";
 import { cn } from "@/lib/utils";
@@ -16,6 +16,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { JanelaClienteAprovou } from "@/components/orcamento/aprovacao-equipe";
 import { JanelaAssinarAgora } from "@/components/orcamento/assinar-agora";
 import { JanelaClienteRecusou } from "@/components/orcamento/registrar-recusa";
+import { JanelaNomeDoModelo } from "@/components/orcamento/modelos-de-orcamento";
 import { CancelarOrcamento } from "@/components/orcamento/cancelar-orcamento";
 import { ReabrirVencido } from "@/components/orcamento/reabrir-vencido";
 import { editaReabrindo, mostraReabrir, pedeValidadeAoReabrir } from "@/lib/orcamentos/reabrir";
@@ -53,6 +54,8 @@ export interface DadosTopo {
   nome: string;
   atualizadoEm: string;
   etapa: EtapaCiclo;
+  /** Proposta de contrato não vira modelo de orçamento */
+  proposta?: boolean;
   tokenPublico: string;
   /** Rascunho com Orçamentos › Editar, ou venda aprovada também com Aprovar */
   podeEditar: boolean;
@@ -277,6 +280,7 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
 
   const [recusando, setRecusando] = useState(false);
   const [cancelando, setCancelando] = useState(false);
+  const [salvandoModelo, setSalvandoModelo] = useState(false);
 
   const pdf = `/orcamento/${topo.tokenPublico}/imprimir`;
   return (
@@ -305,6 +309,7 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
             <RotateCcw className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Reabrir</span>
           </button>
         )}
+        {salvandoModelo && <JanelaNomeDoModelo orcamentoId={topo.id} sugestao={topo.nome} onFechar={() => setSalvandoModelo(false)} />}
         <CancelarOrcamento id={topo.id} codigo={topo.codigo} venda={venda} aprovado={topo.etapa === "APROVADO"} aberto={cancelando} onFechar={() => setCancelando(false)} onCancelado={() => router.refresh()} />
         <ReabrirVencido orcamentoId={topo.id} aberto={reabrindoVencido} onFechar={() => setReabrindoVencido(false)} onReaberto={() => router.refresh()} />
         {/* Rascunho ou enviado: aprovar é o próximo passo (a OS e a cobrança nascem daí); no celular fica nas abas vazias e em Mais opções */}
@@ -325,6 +330,11 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
               <ItemMenu id="clonar" icone={Copy} href={`/orcamentos/novo?copiarDe=${encodeURIComponent(topo.id)}`} onClick={f}
                 desabilitado={!pode("orcamentos", "criar")} motivo={pode("orcamentos", "criar") ? null : "Sem permissão para criar orçamentos. Fale com o administrador."}
                 dados={{ "data-clonar-orcamento": "" }}>{venda ? "Clonar venda" : "Clonar orçamento"}</ItemMenu>
+              {!topo.proposta && (
+                <ItemMenu id="salvar-modelo" icone={FileStack} onClick={() => { f(); setSalvandoModelo(true); }}
+                  desabilitado={!pode("orcamentos", "criar")} motivo={pode("orcamentos", "criar") ? null : "Sem permissão para criar orçamentos. Fale com o administrador."}
+                  dados={{ "data-salvar-como-modelo": "" }}>Salvar como modelo</ItemMenu>
+              )}
               {(assina || resposta.aprovou || resposta.recusou) && <SeparadorMenu />}
               {assina && (
                 <ItemMenu id="assinar-agora" icone={PenLine} dados={{ "data-assinar-agora": "" }} onClick={() => { f(); setAssinando(true); }}>Assinar agora</ItemMenu>

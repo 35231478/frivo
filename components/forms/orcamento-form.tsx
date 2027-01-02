@@ -47,6 +47,9 @@ import { CampoArt } from "@/components/arts/campo-art";
 import { PropostaCampos, PROPOSTA_VAZIA, type PropostaState } from "@/components/orcamento/proposta-campos";
 import { cn, formatarData } from "@/lib/utils";
 import type { TipoDesconto, TipoOrcamento } from "@prisma/client";
+import { BotaoModelo } from "@/components/orcamento/modelos-de-orcamento";
+import { avisoSemPreco } from "@/lib/orcamentos/modelos";
+import type { ModeloNoFormulario } from "@/lib/orcamentos/modelos-server";
 import { Lock, Sparkles, RefreshCw, MessageCircle, ClipboardList, CalendarClock, Copy, Camera, RotateCcw } from "lucide-react";
 import { AVISO_EDITA_REABRINDO } from "@/lib/orcamentos/reabrir";
 import { TipoDaVenda } from "@/components/orcamento/tipo-da-venda";
@@ -263,6 +266,8 @@ interface OrcamentoFormProps {
   /** Frente F, item 1: o orçamento novo é a cópia deste (lib/orcamentos/copia.ts). `inicial` traz o conteúdo; a
    * validade é a do padrão, os preços da tabela do cliente valem como item novo, e a trilha do novo diz de onde veio */
   copiaDe?: { id: string; codigo: string };
+  /** /orcamentos/novo?modelo=…: o orçamento novo já abre com este modelo (lib/orcamentos/modelos) */
+  modeloInicial?: string;
   /** A empresa manda e-mail pelo Frivo (Configurações › E-mail)? Sem isso, "Enviar por e-mail ao salvar" fica desligado */
   emailAtivo?: boolean;
   /** Limite de desconto do perfil de quem está na tela (ou o já aprovado neste orçamento, se maior); null = sem limite */
@@ -342,6 +347,8 @@ interface DadosDoRascunho {
 }
 interface GuardadoNoAparelho { chave: string | null; rascunho: Rascunho<DadosDoRascunho> | null; descartar: () => void }
 
+const SEM_MODELO = "Não foi possível abrir o modelo. Tente de novo.";
+
 /** O formulário com o rascunho do aparelho: a página recarregada (o celular troca de aplicativo e mata a aba) volta preenchida */
 export function OrcamentoForm(props: OrcamentoFormProps) {
   const { empresaId, usuarioId } = usePermissoes();
@@ -396,6 +403,7 @@ function Formulario({
   ocorrencias,
   retornoProgramado,
   copiaDe,
+  modeloInicial,
   emailAtivo = false,
   limiteDesconto = null,
 }: OrcamentoFormProps & { guardado: GuardadoNoAparelho }) {
@@ -819,6 +827,49 @@ function Formulario({
       ordensIds, motivoPrecoTabela, desconto, descontosPavimento, querDetalhar, tipoPedido, venda: venda.paraGuardar,
     },
   });
+
+  // Começar por um modelo: os itens entram como itens novos, com o preço do cadastro e a tabela do cliente; cliente, nome e
+  // pagamento ficam como estão. Os preços de venda dos materiais seguem o cliente escolhido depois, menos o digitado à mão
+  const [modelo, setModelo] = useState<Pick<ModeloNoFormulario, "nome" | "materiaisFora"> | null>(null);
+  const materiaisDoModelo = useRef<{ clienteId: string; precos: Record<string, number> } | null>(null);
+  async function usarModelo(id: string) {
+    if (linhasDigitadas.length && !(await confirmar({ titulo: "Trocar os itens?", mensagem: "Os itens e as condições desta tela serão trocados pelos do modelo.", confirmarTexto: "Trocar" }))) return;
+    try {
+      const res = await fetch(`/api/orcamentos/modelos/${encodeURIComponent(id)}/usar${clienteId ? `?clienteId=${encodeURIComponent(clienteId)}` : ""}`, { cache: "no-store" });
+      const m = await res.json().catch(() => null) as (ModeloNoFormulario & { erro?: string }) | null;
+      if (!res.ok || !m) { toast(m?.erro ?? SEM_MODELO, "erro"); return; }
+      const novas = (l: ModeloNoFormulario["servicos"]): ItemTabela[] => marcarItensDaTabela(l.map((x): ItemTabela => {
+        const linha = novoId();
+        return { ...x, id: linha, ...(x.materiais && { materiais: x.materiais.map((mt, i) => ({ ...mt, id: `${linha}:m${i}` })) }) };
+      }), tabelaPreco?.itens, podeAlterarPrecoTabela);
+      materiaisDoModelo.current = { clienteId, precos: Object.fromEntries(m.servicos.flatMap((s) => (s.materiais ?? []).flatMap((x) => (x.produtoId ? [[x.produtoId, x.valorVendaUnit]] : [])))) };
+      setServicos(novas(m.servicos)); setProdutos(novas(m.produtos));
+      setPrazoExecucao(m.prazoExecucao ?? ""); setGarantiaServico(m.garantiaServico ?? ""); setGarantiaPecas(m.garantiaPecas ?? "");
+      setNaoIncluso(m.naoIncluso ?? ""); setNormas(m.normas); setQuerDetalhar(true); setModelo(m);
+    } catch { toast(SEM_MODELO, "erro"); }
+  }
+  const abriuModelo = useRef(!!r);
+  useEffect(() => {
+    if (!modeloInicial || abriuModelo.current) return;
+    abriuModelo.current = true;
+    void usarModelo(modeloInicial);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    const m = materiaisDoModelo.current, ids = m && Object.keys(m.precos);
+    if (!m || m.clienteId === clienteId || !ids?.length) return;
+    let vale = true;
+    fetch(`/api/orcamentos/materiais-padrao?precos=${ids.join(",")}${clienteId ? `&clienteId=${encodeURIComponent(clienteId)}` : ""}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null)).then((d: { precos?: Record<string, number> } | null) => {
+        if (!vale || !d?.precos) return;
+        const novos = d.precos, antes = m.precos;
+        setServicos((prev) => prev.map((s) => (s.materiais?.some((x) => x.produtoId && novos[x.produtoId] !== undefined && x.valorVendaUnit === antes[x.produtoId])
+          ? { ...s, materiais: s.materiais.map((x) => (x.produtoId && novos[x.produtoId] !== undefined && x.valorVendaUnit === antes[x.produtoId] ? { ...x, valorVendaUnit: novos[x.produtoId] } : x)) } : s)));
+        materiaisDoModelo.current = { clienteId, precos: { ...antes, ...novos } };
+      }).catch(() => undefined);
+    return () => { vale = false; };
+  }, [clienteId]);
+  const semPrecoNoModelo = modelo ? linhasDigitadas.filter((l) => !(Number(l.valorUnitario) > 0)).length : 0;
 
   // Medir ambiente (24/12): o aparelho, a instalação com os metros medidos e a tubulação entram como linhas comuns
   const [fotosMedidas, setFotosMedidas] = useState<FotoDoAmbiente[]>([]);
@@ -1292,6 +1343,15 @@ function Formulario({
           <span>Cópia do {copiaDe.codigo}. Para outro cliente ou local, troque abaixo antes de criar. O {copiaDe.codigo} não muda.</span>
         </p>
       )}
+
+      {mode === "novo" && !copiaDe && !ehRecorrente && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-faixa-do-modelo>
+          <BotaoModelo onUsar={(id) => void usarModelo(id)} />
+          {modelo && <span className="text-sm text-ink-muted" data-modelo-usado>Modelo: {modelo.nome}. Preços atuais do cadastro.</span>}
+        </div>
+      )}
+      {semPrecoNoModelo > 0 && <p className="text-sm text-atencao-texto" role="status" data-modelo-sem-preco>{avisoSemPreco(semPrecoNoModelo)}</p>}
+      {!!modelo?.materiaisFora.length && <p className="text-sm text-atencao-texto" role="status" data-modelo-material-fora>Fora do cadastro, não incluído: {modelo.materiaisFora.join(", ")}.</p>}
 
       {mode === "novo" && conversaWhatsapp && (
         <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-orcamento-da-conversa={conversaWhatsapp.id}>
