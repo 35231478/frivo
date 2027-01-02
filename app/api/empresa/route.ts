@@ -26,7 +26,7 @@ const ROTULOS: Record<string, string> = {
   nome: "Razão social", nomeFantasia: "Nome fantasia", cnpj: "CNPJ", email: "E-mail", telefone: "Telefone", celular: "Celular", site: "Site",
   cep: "CEP", endereco: "Endereço", numero: "Número", complemento: "Complemento", bairro: "Bairro", cidade: "Cidade", estado: "Estado",
   bancoNome: "Banco", bancoAgencia: "Agência", bancoConta: "Conta", bancoTipoConta: "Tipo da conta", bancoTitular: "Titular", pixChave: "Chave PIX",
-  inscricaoEstadual: "Inscrição estadual", cnaePrincipal: "CNAE principal", dataFundacao: "Data de fundação",
+  inscricaoEstadual: "Inscrição estadual", registroCrea: "Registro no CREA", cnaePrincipal: "CNAE principal", dataFundacao: "Data de fundação",
 };
 const ENDERECO = [["cep", "endereco", "numero", "complemento", "bairro", "cidade", "estado", "latitude", "longitude"]] as const;
 
@@ -59,6 +59,7 @@ const empresaUpdateSchema = z.object({
   pixChave: textoBanco(120),
   // Timbre do orçamento: inscrições e responsável técnico padrão (vazio = sem)
   inscricaoEstadual: textoBanco(30),
+  registroCrea: textoBanco(40),
   // CF-08 (Edione, 17/12): a inscrição municipal se edita só em Dados fiscais (/api/fiscal/emitente); aqui não grava
   // CNAE principal: aceita "4321-5/00", grava os 7 dígitos (vazio = sem). Alterar exige Financeiro › Fiscal.
   cnaePrincipal: z.union([z.string(), z.number(), z.null()]).optional().transform((v, ctx) => {
@@ -101,7 +102,7 @@ export async function GET() {
       cidade: true, estado: true, cep: true, latitude: true, longitude: true,
       ...(gerencia && {
         bancoNome: true, bancoAgencia: true, bancoConta: true, bancoTipoConta: true, bancoTitular: true, pixChave: true,
-        inscricaoEstadual: true, inscricaoMunicipal: true, cnaePrincipal: true, dataFundacao: true, vendeProduto: true, vendeServico: true, responsavelTecnicoId: true,
+        inscricaoEstadual: true, inscricaoMunicipal: true, registroCrea: true, cnaePrincipal: true, dataFundacao: true, vendeProduto: true, vendeServico: true, responsavelTecnicoId: true,
         plano: true,
       }),
     },

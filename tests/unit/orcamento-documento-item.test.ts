@@ -101,44 +101,33 @@ describe("documento: hierarquia do item (DOM)", () => {
     e.hasAttribute("data-nome-item") ? "nome" : e.hasAttribute("data-descricao-item") ? "descricao" : "obs", e.textContent,
   ]);
 
-  it("nome → descrição (menor, cinza) → observação (menor, cinza, itálico, sem o rótulo 'Obs.:'), em Serviços e Produtos", async () => {
+  it("nome → embaixo, menor e cinza, a descrição e a observação, cada uma com o seu ponto, em Serviços e Produtos", async () => {
     const d = await montar();
-    const celula = (g: string, i: number) => d.querySelectorAll(`[data-grupo-documento='${g}'] tr[data-linha-item]`)[i].querySelectorAll("td")[1];
-    expect(partes(celula("serviços", 0))).toEqual([
-      ["nome", "Limpeza de Filtro"], ["descricao", "Higienização completa do filtro e bandeja"], ["obs", "Aparelhos do 2º andar"],
+    const celula = (g: string, i: number) => d.querySelectorAll(`tr[data-linha-item='${g}']`)[i].querySelectorAll("td")[1];
+    expect(partes(celula("servico", 0))).toEqual([
+      ["nome", "Limpeza de Filtro"], ["descricao", "Higienização completa do filtro e bandeja."], ["obs", "Aparelhos do 2º andar."],
     ]);
-    expect(partes(celula("produtos", 0))).toEqual([
-      ["nome", "Capacitor 35uF"], ["descricao", "Capacitor duplo para compressor"], ["obs", "Trocar os dois"],
+    expect(partes(celula("produto", 0))).toEqual([
+      ["nome", "Capacitor 35uF"], ["descricao", "Capacitor duplo para compressor."], ["obs", "Trocar os dois."],
     ]);
-    expect(partes(celula("produtos", 1))).toEqual([["nome", "Tubo — 1/4 pol"], ["descricao", "Cobre flexível"]]);
+    expect(partes(celula("produto", 1))).toEqual([["nome", "Tubo — 1/4 pol"], ["descricao", "Cobre flexível."]]);
     // Item à mão fica inteiro; observação em branco não aparece
-    expect(partes(celula("serviços", 1))).toEqual([["nome", "Instalação — 2 aparelhos"]]);
-    expect(partes(celula("serviços", 2))).toEqual([["nome", "Carga de gás"]]);
+    expect(partes(celula("servico", 1))).toEqual([["nome", "Instalação — 2 aparelhos"]]);
+    expect(partes(celula("servico", 2))).toEqual([["nome", "Carga de gás"]]);
 
-    const nome = celula("serviços", 0).querySelector("[data-nome-item]")!;
-    const desc = celula("serviços", 0).querySelector("[data-descricao-item]")!;
-    const obs = celula("serviços", 0).querySelector("[data-observacao-item]")!;
-    expect(nome.className).toContain("text-ink"); // destaque: o tamanho/cor da tabela, como antes
-    expect(nome.className).not.toContain("text-ink-muted");
-    expect(desc.tagName).toBe("P"); // linha própria, abaixo do nome
-    for (const el of [desc, obs]) {
-      expect(el.className).toContain("text-[11px]");
-      expect(el.className).toContain("print:text-[10px]");
-      expect(el.className).toContain("text-ink-muted");
-    }
-    expect(desc.className).not.toContain("italic"); // descrição ≠ observação
-    expect(obs.className).toContain("italic");
-    // o rótulo "Obs.:" saiu (pedido do dono: redundante); o texto da observação fica inteiro
+    const nome = celula("servico", 0).querySelector("[data-nome-item]")!;
+    const desc = celula("servico", 0).querySelector("[data-descricao-item]")!;
+    const obs = celula("servico", 0).querySelector("[data-observacao-item]")!;
+    expect(nome.tagName).toBe("B");
+    for (const el of [desc, obs]) expect(el.closest(".orc-apoio")).toBeTruthy();
+    expect(nome.closest(".orc-apoio")).toBeNull();
     expect(obs.textContent).not.toMatch(/Obs\.?:/);
-    expect(obs.querySelector("span")).toBeNull();
   });
 
   it("o resto da linha não muda: qtd × unitário no celular continua abaixo, valores com ISS embutido", async () => {
     const d = await montar();
-    const tr = d.querySelector("[data-grupo-documento='produtos'] tr[data-linha-item]")!;
-    const td = tr.querySelectorAll("td")[1];
-    expect([...td.children].map((e) => e.getAttribute("data-nome-item") !== null ? "nome" : e.getAttribute("data-descricao-item") !== null ? "descricao"
-      : e.getAttribute("data-observacao-item") !== null ? "obs" : e.getAttribute("data-qtd-unitario-celular") !== null ? "qtd" : "?")).toEqual(["nome", "descricao", "obs", "qtd"]);
+    const tr = d.querySelector("tr[data-linha-item='produto']")!;
+    expect(tr.querySelectorAll("td")[1].lastElementChild!.hasAttribute("data-qtd-unitario-celular")).toBe(true);
     expect(tr.querySelector("[data-total-item]")!.textContent).toBe("60,00");
   });
 
@@ -149,7 +138,7 @@ describe("documento: hierarquia do item (DOM)", () => {
       orcamento: { ...orcamento, tipo: "PROPOSTA_CONTRATO", equipamentosCobertos: [] }, empresa, cliente, responsavelTecnico: null, equipamentos: [],
     }));
     const td = [...d.querySelectorAll("tbody tr")].find((tr) => tr.textContent?.includes("Limpeza de Filtro"))!.querySelector("td")!;
-    expect(partes(td)).toEqual([["nome", "Limpeza de Filtro"], ["descricao", "Higienização completa do filtro e bandeja"], ["obs", "Aparelhos do 2º andar"]]);
+    expect(partes(td)).toEqual([["nome", "Limpeza de Filtro"], ["descricao", "Higienização completa do filtro e bandeja."], ["obs", "Aparelhos do 2º andar."]]);
   });
 
   it("QA-18: contratante com o fantasia igual à razão social aparece uma vez; diferente, as duas linhas", async () => {
@@ -210,16 +199,16 @@ describe("documento da venda (com a data da venda)", () => {
 
   it("sai como Venda do cabeçalho ao rodapé, com os vencimentos", async () => {
     const d = await abrir({ dataVenda: new Date("2026-12-22T00:00:00Z"), parcelasPlano: plano });
-    expect(d.textContent!.toLowerCase()).toContain("pedido de venda");
-    expect(d.textContent).toContain("Venda Nº 2454");
-    expect(d.textContent).not.toContain("Orçamento Nº");
+    expect(d.textContent!.toLowerCase()).toContain("data da venda");
+    expect(d.textContent).toContain("Venda2454");
+    expect(d.textContent).not.toContain("Orçamento");
     const v = d.querySelector("[data-vencimentos-documento]")!;
-    expect([...v.querySelectorAll("dd")].map((x) => x.textContent!.replace(/\s/g, " "))).toEqual(["01/01/2027 · R$ 500,00", "01/02/2027 · R$ 350,00"]);
+    expect([...v.querySelectorAll("tr")].map((x) => x.textContent!.replace(/\s/g, " "))).toEqual(["Parcela 1 de 201/01/2027R$ 500,00", "Parcela 2 de 201/02/2027R$ 350,00"]);
   });
 
   it("orçamento: nada muda, e plano gravado não aparece", async () => {
     const d = await abrir({ parcelasPlano: plano });
-    expect(d.textContent).toContain("Orçamento Nº 2454");
+    expect(d.textContent).toContain("Orçamento2454");
     expect(d.querySelector("[data-vencimentos-documento]")).toBeNull();
   });
 });

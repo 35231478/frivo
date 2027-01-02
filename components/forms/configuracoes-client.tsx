@@ -149,6 +149,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
     bancoTitular: initialEmpresa.bancoTitular ?? "",
     pixChave: initialEmpresa.pixChave ?? "",
     inscricaoEstadual: initialEmpresa.inscricaoEstadual ?? "",
+    registroCrea: initialEmpresa.registroCrea ?? "",
     cnaePrincipal: formatarCnae(initialEmpresa.cnaePrincipal),
     dataFundacao: initialEmpresa.dataFundacao ? new Date(initialEmpresa.dataFundacao).toISOString().slice(0, 10) : "",
     vendeProduto: initialEmpresa.vendeProduto ?? true,
@@ -403,6 +404,11 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
               </FormField>}
             </FormGrid>
           </div>}
+          <FormGrid>
+            <FormField label="Registro no CREA" name="registroCrea" dica="O registro da empresa, impresso no cabeçalho do orçamento. Em branco, não é exibido.">
+              <Input value={emp.registroCrea} onChange={(e) => updateEmp("registroCrea", e.target.value)} maxLength={40} placeholder="CREA 12345/D-GO" />
+            </FormField>
+          </FormGrid>
           <FormGrid cols={3}>
             <FormField label="Telefone" name="telefone" formato="telefone">
               <PhoneInput value={emp.telefone} onChange={(e: any) => updateEmp("telefone", e.target.value)} placeholder="(00) 0000-0000" />

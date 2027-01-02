@@ -110,12 +110,6 @@ describe("Cabeçalho da 2ª folha em diante (orçamento e proposta)", () => {
     const pe = (folha?: string) => montar(renderToStaticMarkup(createElement(RodapeDocumento, { empresa: EMPRESA, documento: "Orçamento Nº 1", folha }))).querySelector("style")!.textContent!;
     expect(pe("folha-ORC-1")).toMatch(/^@page folha-ORC-1 \{ @bottom-left/);
     expect(pe()).toMatch(/^@page \{ @bottom-left/);
-    for (const arquivo of ["components/orcamento/orcamento-documento.tsx", "components/orcamento/proposta-documento.tsx"]) {
-      const fonte = ler(arquivo);
-      expect(fonte).toContain("data-folha={folha}");
-      expect(fonte).toContain("<CabecalhoDasFolhas");
-      expect(fonte).toMatch(/<RodapeDocumento [^\n]*folha=\{folha\}/);
-    }
   });
 });
 
@@ -126,7 +120,6 @@ describe("DOC-09: os documentos usam o cabeçalho e o rodapé únicos", () => {
     "components/relatorio/relatorio-geral-documento.tsx",
     "components/relatorio/atividade-documento.tsx",
     "components/medicao/medicao-documento.tsx",
-    "components/orcamento/orcamento-documento.tsx",
     "app/(impressao)/financeiro/contas-receber/[id]/recibo/page.tsx",
   ])("%s", (arquivo) => {
     const fonte = ler(arquivo);

@@ -37,6 +37,8 @@ function codigo(dir: string, saida: string[] = []): string[] {
 const woff2 = readdirSync(PASTA).filter((f) => f.endsWith(".woff2")).sort();
 const modulo = ler("app/fonts/index.ts");
 const subconjuntos = ler("app/fonts/subconjuntos.css");
+/** O documento do orçamento tem a própria letra, declarada no CSS dele */
+const folhaDoOrcamento = ler("components/orcamento/folha-orcamento.css");
 const todasAsFaces = [...subconjuntos.matchAll(/@font-face \{([^}]*)\}/g)].map((m) => m[1]);
 /** As fontes de reserva: a Arial do aparelho com as medidas ajustadas (sem arquivo). */
 const reservas = todasAsFaces.filter((b) => b.includes('local("Arial")'));
@@ -57,11 +59,11 @@ describe("as fontes moram no projeto", () => {
     expect(ofensores).toEqual([]);
   });
 
-  it("os dez arquivos estão lá, são woff2 de verdade e têm o tamanho de uma fonte", () => {
+  it("os arquivos estão lá, são woff2 de verdade e têm o tamanho de uma fonte", () => {
     expect(woff2).toEqual([
       "archivo-latim-ext.woff2", "archivo-latim.woff2", "archivo-vietnamita.woff2",
       "inter-cirilico-ext.woff2", "inter-cirilico.woff2", "inter-grego-ext.woff2", "inter-grego.woff2",
-      "inter-latim-ext.woff2", "inter-latim.woff2", "inter-vietnamita.woff2",
+      "inter-latim-ext.woff2", "inter-latim.woff2", "inter-vietnamita.woff2", "source-sans-3-latim.woff2",
     ]);
     for (const f of woff2) {
       const bytes = readFileSync(path.join(PASTA, f));
@@ -71,12 +73,12 @@ describe("as fontes moram no projeto", () => {
   });
 
   it("todo arquivo é usado, e todo arquivo usado existe (nenhum solto, nenhum faltando)", () => {
-    const usados = new Set([...modulo.matchAll(/"\.\/([a-z-]+\.woff2)"/g)].map((m) => m[1]).concat(faces.map((f) => f.arquivo)));
+    const usados = new Set([...modulo.matchAll(/"\.\/([a-z-]+\.woff2)"/g)].map((m) => m[1]).concat(faces.map((f) => f.arquivo), [...folhaDoOrcamento.matchAll(/app\/fonts\/([a-z0-9-]+\.woff2)"/g)].map((m) => m[1])));
     expect([...usados].sort()).toEqual(woff2);
   });
 
   it("as licenças acompanham as fontes", () => {
-    for (const f of ["OFL-inter.txt", "OFL-archivo.txt"]) expect(ler(`app/fonts/${f}`), f).toContain("SIL Open Font License, Version 1.1");
+    for (const f of ["OFL-inter.txt", "OFL-archivo.txt", "OFL-source-sans-3.txt"]) expect(ler(`app/fonts/${f}`), f).toContain("SIL Open Font License, Version 1.1");
   });
 });
 
