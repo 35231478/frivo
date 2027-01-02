@@ -159,3 +159,19 @@ describe("todo relatório do catálogo com o topo", () => {
     expect(css).toContain(':has(> [data-cabecalho-relatorio]) :is(.overflow-x-auto, [data-rolagem-relatorio]) > table > thead');
   });
 });
+
+describe("02/01: o topo compacto", () => {
+  it("os links dividem a linha com o texto do título; sem a opção, continuam embaixo", async () => {
+    const { CabecalhoRelatorio } = await import("@/components/relatorios/cabecalho-relatorio");
+    const linha = async (extra: Record<string, unknown>) => {
+      await act(async () => { root.render(createElement(CabecalhoRelatorio, { id: "baixas", icone: null, titulo: "Baixas", sub: "Uma linha.", ...extra } as any)); });
+      const links = $("[data-acessar-outro]")!.closest(".text-sm.flex-wrap")!;
+      return { texto: links.parentElement!.textContent, emLinha: links.parentElement!.className.includes("md:flex") };
+    };
+    expect(await linha({})).toMatchObject({ emLinha: false });
+    const compacto = await linha({ compacto: true });
+    expect(compacto.emLinha).toBe(true);
+    expect(compacto.texto).toContain("Uma linha.");
+    expect(compacto.texto).toContain("Acessar outro relatório");
+  });
+});
